@@ -1,0 +1,10 @@
+﻿# Research clones of third-party repositories (inspection only, never part of patriki)
+.research/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/*
+!.vscode/extensions.json
