@@ -4,9 +4,9 @@
 // Checks every Markdown file in README*.md and docs/**:
 //   1. relative links point to existing files and existing heading anchors (GitHub slug rules);
 //   2. every referenced identifier (D-, Q-, SP-, TR-, security S-, source S-, X-) is defined;
-//   3. Persian text uses Persian code points (U+06CC yeh, U+06A9 kaf); lines pairing both forms are examples.
-//
-//   4. optional (--external): every external link answers; needs network access.
+//   3. Persian text uses Persian code points (U+06CC yeh, U+06A9 kaf; lines pairing both forms are examples)
+//      and zero-width non-joiners where Persian typesetting requires them;
+//   4. optional (--external): every external link answers (needs network access).
 //
 // Usage: node tools/docs-qa/check-docs.mjs [repoRoot] [--external]
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -111,14 +111,24 @@ for (const [kind, { pattern, defined }] of Object.entries(definitions)) {
   }
 }
 
-// 3. Persian code points (Arabic yeh U+064A / kaf U+0643 are only allowed in normalization examples)
+// 3. Persian text
+//    a. code points: Arabic yeh U+064A / kaf U+0643 are only allowed in normalization examples;
+//    b. zero-width non-joiner (ZWNJ, U+200C) where Persian typesetting requires it.
+const persianTypography = [
+  [/(?<![\u0600-\u06FF])(ن?می) (?=[\u0600-\u06FF])/u, "verb prefix می/نمی followed by a space instead of a ZWNJ"],
+  [/(?<=[\u0600-\u06FF]) (ها|های|هایی)(?![\u0600-\u06FF])/u, "plural suffix written as a separate word instead of after a ZWNJ"],
+  [/(?<=[\u0600-\u06FF]) (تر|ترین)(?![\u0600-\u06FF])/u, "comparative suffix written as a separate word instead of after a ZWNJ"],
+  [/\u200c\u200c|\u200c | \u200c/u, "doubled ZWNJ or a ZWNJ next to a space"],
+];
 for (const file of files) {
   readFileSync(file, "utf8").split(/\r?\n/).forEach((line, index) => {
+    const where = `${relative(root, file)}:${index + 1}`;
     const strayYeh = line.includes("\u064A") && !line.includes("\u06CC");
     const strayKaf = line.includes("\u0643") && !line.includes("\u06A9");
     // Lines that show the Persian and Arabic forms together are normalization examples, not errors.
-    if (strayYeh || strayKaf) {
-      problems.push(`${relative(root, file)}:${index + 1}: Arabic yeh/kaf code point in Persian text`);
+    if (strayYeh || strayKaf) problems.push(`${where}: Arabic yeh/kaf code point in Persian text`);
+    for (const [pattern, message] of persianTypography) {
+      if (pattern.test(line)) problems.push(`${where}: ${message}`);
     }
   });
 }

@@ -343,5 +343,5 @@ After Phase 0 was first delivered, every document was re-read and every importan
 | Mermaid 11 parser | 20 diagrams, 0 failures |
 | TypeScript 6.0.3 strict on the SDK proposals | 12 code blocks, 0 diagnostics |
 | WCAG contrast | All 25 design-token pairings and all 25 text/background pairs of the deck theme pass AA |
-| Persian code points | Pass (Arabic forms appear only in normalization examples) |
+| Persian text (code points and zero-width non-joiners) | Pass (Arabic forms appear only in normalization examples) |
 | Slide decks | 36 slides reviewed in HTML at 1280 × 720 and 36 PDF pages rendered with pdf.js; 18 speaker notes per deck |

@@ -65,4 +65,4 @@
 node tools/docs-qa/check-docs.mjs
 ```
 
-The script checks links, anchors, identifiers and Persian code points, and it has no dependencies. Add `--external` to also check every external link (needs network). To rebuild the slide decks, run `node tools/presentation/build-decks.mjs` ([details](presentation/README.md#building)). The other checks used in the Phase 0 review (markdownlint, cspell, Mermaid parsing, TypeScript type-check of the SDK proposals, contrast calculation) are listed in [TESTING_STRATEGY.md §12](TESTING_STRATEGY.md#12-documentation-quality-checks-in-use-since-phase-0).
+The script checks links, anchors, identifiers and Persian text (code points and zero-width non-joiners), and it has no dependencies. Add `--external` to also check every external link (needs network). To rebuild the slide decks, run `node tools/presentation/build-decks.mjs` ([details](presentation/README.md#building)). The other checks used in the Phase 0 review (markdownlint, cspell, Mermaid parsing, TypeScript type-check of the SDK proposals, contrast calculation) are listed in [TESTING_STRATEGY.md §12](TESTING_STRATEGY.md#12-documentation-quality-checks-in-use-since-phase-0).

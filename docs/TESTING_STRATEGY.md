@@ -258,7 +258,7 @@ The Phase 0 documentation itself is tested; the same checks move into CI in Phas
 | Diagrams | Mermaid 11 parser (all `mermaid` blocks) | All 20 diagrams parse |
 | SDK interface proposals | TypeScript 6.0.3 `--strict` on the extracted code blocks | 0 diagnostics |
 | Color tokens | WCAG contrast formula | All semantic pairings pass after two fixes ([UI_GUIDELINES.md §2.2](UI_GUIDELINES.md#22-verified-contrast)) |
-| Persian text | Code-point check (Persian `ی`/`ک` instead of Arabic variants) | Pass |
+| Persian text | Same script: Persian `ی`/`ک` instead of Arabic variants, and zero-width non-joiners in verb prefixes and plural or comparative suffixes (rules tested against a file with known violations) | Pass |
 | Slide decks | `tools/presentation/build-decks.mjs`, then a visual review of every slide (HTML) and every PDF page (rendered with pdf.js) | Both decks build; one PDF defect and one contrast defect found and fixed ([presentation/README.md](presentation/README.md#quality-checks-done-in-phase-0)) |
 
 Run locally with `node tools/docs-qa/check-docs.mjs` (add `--external` to check external links).

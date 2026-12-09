@@ -45,7 +45,7 @@ Supplementary material:
 
 ## Repository notes
 
-- **Verifying the documentation:** `node tools/docs-qa/check-docs.mjs` checks links, anchors, cross-document identifiers and Persian code points. It has no dependencies; add `--external` to also check external links (needs network).
+- **Verifying the documentation:** `node tools/docs-qa/check-docs.mjs` checks links, anchors, cross-document identifiers and Persian text (code points and zero-width non-joiners). It has no dependencies; add `--external` to also check external links (needs network).
 - **Rebuilding the slide decks:** `node tools/presentation/build-decks.mjs` ([details](docs/presentation/README.md#building)).
 - **`.research/`** (git-ignored) holds read-only clones of the audited third-party repositories and raw research notes. It is evidence for Phase 0 only; nothing in it may be copied into patriki without a license review ([docs/LICENSE_AUDIT.md](docs/LICENSE_AUDIT.md)).
 - **License:** patriki's own license has not been chosen yet (Open Question Q-01 in [docs/PHASE_0_REPORT.md](docs/PHASE_0_REPORT.md)).
