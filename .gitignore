@@ -1,4 +1,4 @@
-﻿# Research clones of third-party repositories (inspection only, never part of patriki)
+# Phase 0 research: read-only clones of third-party repositories, raw notes and local QA tooling (never part of patriki)
 .research/
 
 # OS / editor noise
@@ -8,3 +8,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Temporary copies made while screenshotting slide decks
+docs/presentation/_qa-*.html
