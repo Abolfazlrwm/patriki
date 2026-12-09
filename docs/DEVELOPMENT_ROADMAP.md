@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Phase 0 complete; **Phase 1 awaits explicit approval** |
+| **Status** | Phase 0 complete and reviewed; **Phase 1 awaits explicit approval** |
 | **Estimates** | Durations assume 2 full-time engineers plus part-time design and QA (**Assumption** — team size is Open Question Q-18). They are planning ranges, not commitments. |
 
 > **Labels:** **Verified** · **Recommended** · **Assumption** · **Open Question** · **Risk**.
@@ -35,12 +35,14 @@ flowchart LR
 ## 2. Phase 1 — Foundation and spikes
 
 **Goals**
+
 1. A working monorepo with quality gates on day one.
 2. The **walking skeleton**: Four in a Row played offline against the AI in the web and desktop shells, with the Android debug build launching the same app.
 3. Proof that the SDK contract works end to end: engine → runtime → local authority → session client → renderer → AI worker.
 4. Platform spikes that turn the riskiest assumptions into recorded decisions.
 
 **Scope (in):**
+
 - tooling;
 - app shells;
 - `game-sdk` v0;
@@ -55,6 +57,7 @@ flowchart LR
 **Scope (out):** accounts, rooms, matchmaking, chat, ratings, chess, backgammon, Draw & Guess, production assets, store releases.
 
 **Exit criteria**
+
 - CI green on `ubuntu`, `windows` and `macos` runners: lint, typecheck, dependency rules, license policy, i18n keys, unit tests, web e2e, desktop smoke and Android debug build.
 - Offline Four in a Row vs AI playable in the browser, desktop (3 OS) and Android shells. Status reaches "Smoke-tested", not "Supported" ([TESTING_STRATEGY.md §11](TESTING_STRATEGY.md#11-platform-support-status-vocabulary)).
 - The authority-independence test passes (loopback vs local vs in-process server harness).
@@ -145,4 +148,17 @@ The exact checklist is in [PHASE_0_REPORT.md §7](PHASE_0_REPORT.md#7-phase-1-im
 | Licensing | Policy check in CI; asset register; notices screen |
 | Localization | Native Persian copy review each phase; glossary maintenance |
 | Accessibility | Checks in each phase's exit criteria |
-| Documentation | ADR updates; spike reports; API docs generated from schemas |
+| Documentation | ADR updates; spike reports; API docs generated from schemas; `tools/docs-qa` checks run in CI from Phase 1 |
+
+## 10. Decision deadlines
+
+Open questions block specific work. Answering them by these milestones keeps the roadmap on schedule.
+
+| Needed by | Questions | What they unblock |
+|---|---|---|
+| Start of Phase 1 | Q-05 (package name), Q-18 (team and timeline) | Scaffolding `games/connect-four` or `games/four-in-a-row`; realistic estimates |
+| End of Phase 1 | Q-04 (LAN transport) | LAN implementation in Phase 2 (spikes SP-01 … SP-03 inform the answer) |
+| Start of Phase 2 | Q-17 (Persian copy review), Q-02 (PlotaGame authors, optional) | UI copy for the first screens; optional porting of the chess engine |
+| Start of Phase 3 | Q-06 (login method), Q-08 (geography, hosting, stores, push), Q-11 (password policy), Q-12 (username rules), Q-13 (retention), Q-14 (minimum age), Q-16 (Redis licensing) | Accounts, infrastructure, privacy documentation, chat |
+| Start of Phase 4 | Q-03 (future card games), Q-07 (word and question content), Q-10 (party-game order) | Draw & Guess content and scheduling |
+| Before public release (Phase 6) | Q-01 (patriki's license), Q-09 (code signing), Q-15 (GPL chess engine) | Distribution, signing, notices |

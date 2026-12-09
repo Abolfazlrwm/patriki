@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Status** | Phase 0 design direction. **No UI is implemented in Phase 0.** Token values are initial proposals to be validated with contrast tooling and user testing in Phase 1. |
-| **Stack** | Tailwind CSS 4 + shadcn/ui (`rtl: true`) + Radix primitives + Vazirmatn ([TECH_STACK_DECISIONS.md §3.4](TECH_STACK_DECISIONS.md#34-tailwind-css-43-and-shadcnui)) |
-| **Originality** | patriki must not imitate Plato's visual identity: no reuse of its colours, characters, layouts, iconography or copy |
+| **Stack** | Tailwind CSS 4 + shadcn/ui (`rtl: true`) + Radix primitives + Vazirmatn ([TECH_STACK_DECISIONS.md §4.4–4.5](TECH_STACK_DECISIONS.md#44-tailwind-css-43-expected-stack)) |
+| **Originality** | patriki must not imitate Plato's visual identity: no reuse of its colors, characters, layouts, iconography or copy |
 
 > **Labels:** **Verified** · **Recommended** · **Assumption** · **Open Question** · **Risk**.
 
@@ -23,13 +23,14 @@
 ## 2. Visual identity — "Firouzeh & Saffron"
 
 An original direction rooted in Persian material culture without cliché:
+
 - turquoise (*firouzeh*) and saffron (*zafaran*) accents;
 - pomegranate red;
 - lapis blue;
 - deep "ink" neutrals;
 - background textures of simple **geometric tiles inspired by girih patterns**, drawn originally and used sparingly in empty states and loading screens. They never appear behind text or game boards.
 
-### 2.1 Colour system (proposed tokens)
+### 2.1 Color system (proposed tokens)
 
 | Scale | 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -38,6 +39,8 @@ An original direction rooted in Persian material culture without cliché:
 | **Zafaran** (saffron, highlight and warning) | `#FFF8E6` | `#FFECBF` | `#FFDA85` | `#FCC54A` | `#F7B32B` | `#F2A516` | `#C9840C` | `#9C640B` | `#70480C` | `#4D320B` |
 | **Lajvard** (lapis, info and links) | `#EAF1FD` | `#CCDDFB` | `#9CBDF6` | `#6898EE` | `#437BE4` | `#2F6FDB` | `#2357B4` | `#1D458C` | `#183766` | `#122947` |
 | **Ink** (neutral) | `#F6F7FB` | `#EBEDF4` | `#D5D8E5` | `#AEB3CA` | `#8187A6` | `#5A6082` | `#3A405F` | `#262B47` | `#1B1F36` | `#121526` |
+
+Ink 950 (`#0B0D17`) extends the neutral scale for the dark-theme background.
 
 Semantic tokens are CSS variables consumed by Tailwind and shadcn:
 
@@ -54,14 +57,52 @@ Semantic tokens are CSS variables consumed by Tailwind and shadcn:
 | `--success` | Firouzeh 700 | Firouzeh 300 |
 | `--warning` | Zafaran 700 | Zafaran 300 |
 | `--info` / links | Lajvard 600 | Lajvard 300 |
-| `--border` | Ink 100 | Ink 700 |
+| `--border` (decorative dividers only) | Ink 100 | Ink 700 |
+| `--input` (boundaries of inputs and controls) | Ink 400 | Ink 400 |
 | `--ring` (focus) | Firouzeh 500 | Firouzeh 300 |
 
-- **Contrast rule:** text ≥ 4.5:1 and large text and UI components ≥ 3:1 against their actual background. Every pairing is verified with automated checks in Phase 1. The hex values above are **Assumptions** until measured.
-- **Player colours** (seat identity in multiplayer games): Firouzeh, Anar, Zafaran, Lajvard, plus four more hues defined in Phase 4. They are always paired with a **shape or pattern marker** so that colour is never the only cue.
+- **Player colors** (seat identity in multiplayer games): Firouzeh, Anar, Zafaran, Lajvard, plus four more hues defined in Phase 4. They are always paired with a **shape or pattern marker** so that color is never the only cue.
+- **Pieces on boards** must reach ≥ 3:1 against the board color, or carry a contrasting outline. Example from the review: an Anar 500 disc on a Lajvard 700 board is only 2.02:1, while a Zafaran 500 disc reaches 4.46:1, so red discs need a light outline on dark boards.
 - **Board themes** are independent of the UI theme: "Sand" (light squares `#EEE4D1`, dark `#9C7B5B`), "Firouzeh" and "Night". Each is validated for piece contrast.
 
-### 2.2 Typography
+### 2.2 Verified contrast
+
+Verified by calculation with the WCAG 2.2 relative-luminance formula (SC 1.4.3 and SC 1.4.11, [S-58](SOURCES.md#5-standards-security-and-content-primary)) during the Phase 0 review. Text needs ≥ 4.5:1; large text and UI component boundaries need ≥ 3:1.
+
+| Pairing | Theme | Colors | Ratio | Required | Result |
+|---|---|---|---|---|---|
+| Foreground Ink 900 on Paper | Light | `#121526` on `#F8F6F1` | 16.75:1 | 4.5:1 | Pass |
+| Foreground Ink 900 on White card | Light | `#121526` on `#FFFFFF` | 18.09:1 | 4.5:1 | Pass |
+| Muted Ink 600 on Paper | Light | `#3A405F` on `#F8F6F1` | 9.35:1 | 4.5:1 | Pass |
+| Muted Ink 600 on White | Light | `#3A405F` on `#FFFFFF` | 10.10:1 | 4.5:1 | Pass |
+| Primary btn White on Firouzeh 600 | Light | `#FFFFFF` on `#0B7F77` | 4.87:1 | 4.5:1 | Pass |
+| Destructive White on Anar 600 | Light | `#FFFFFF` on `#B82A3B` | 6.12:1 | 4.5:1 | Pass |
+| Success text Firouzeh 700 on White | Light | `#0B655F` on `#FFFFFF` | 6.91:1 | 4.5:1 | Pass |
+| Warning text Zafaran 700 on White | Light | `#9C640B` on `#FFFFFF` | 4.95:1 | 4.5:1 | Pass |
+| Info/link Lajvard 600 on White | Light | `#2357B4` on `#FFFFFF` | 6.79:1 | 4.5:1 | Pass |
+| Focus ring Firouzeh 500 on Paper (3:1) | Light | `#0E9C91` on `#F8F6F1` | 3.14:1 | 3:1 | Pass |
+| Foreground Ink 50 on Ink 950 | Dark | `#F6F7FB` on `#0B0D17` | 18.09:1 | 4.5:1 | Pass |
+| Foreground Ink 50 on Ink 900 card | Dark | `#F6F7FB` on `#121526` | 16.90:1 | 4.5:1 | Pass |
+| Muted Ink 300 on Ink 950 | Dark | `#AEB3CA` on `#0B0D17` | 9.32:1 | 4.5:1 | Pass |
+| Muted Ink 300 on Ink 900 | Dark | `#AEB3CA` on `#121526` | 8.70:1 | 4.5:1 | Pass |
+| Primary btn Ink 950 on Firouzeh 400 | Dark | `#0B0D17` on `#22B8AB` | 7.85:1 | 4.5:1 | Pass |
+| Destructive Anar 400 text on Ink 900 | Dark | `#E24E60` on `#121526` | 4.73:1 | 4.5:1 | Pass |
+| Success Firouzeh 300 on Ink 900 | Dark | `#55CFC3` on `#121526` | 9.56:1 | 4.5:1 | Pass |
+| Warning Zafaran 300 on Ink 900 | Dark | `#FCC54A` on `#121526` | 11.39:1 | 4.5:1 | Pass |
+| Info Lajvard 300 on Ink 900 | Dark | `#6898EE` on `#121526` | 6.30:1 | 4.5:1 | Pass |
+| Focus ring Firouzeh 300 on Ink 950 (3:1) | Dark | `#55CFC3` on `#0B0D17` | 10.24:1 | 3:1 | Pass |
+| Accent fill with text (Ink 900 on Zafaran 500) | Light | `#121526` on `#F2A516` | 8.76:1 | 4.5:1 | Pass |
+| Accent indicator (Zafaran 700 on white) | Light | `#9C640B` on `#FFFFFF` | 4.95:1 | 3:1 | Pass |
+| Input boundary (Ink 400 on white) | Light | `#8187A6` on `#FFFFFF` | 3.53:1 | 3:1 | Pass |
+| Input boundary (Ink 400 on Ink 900) | Dark | `#8187A6` on `#121526` | 5.12:1 | 3:1 | Pass |
+| Accent fill with text (Ink 950 on Zafaran 400) | Dark | `#0B0D17` on `#F7B32B` | 10.55:1 | 4.5:1 | Pass |
+
+Two problems found by this check are fixed in the tokens above:
+
+1. **Saffron (Zafaran 500) used as a standalone indicator on white is only 2.07:1.** Saffron is therefore used as a **fill with dark text** (8.76:1); standalone saffron indicators on light surfaces use Zafaran 700.
+2. **Decorative borders (Ink 100) cannot identify controls** (1.17:1). Input and control boundaries use the separate `--input` token (Ink 400: ≥ 3.5:1 light, 5.1:1 dark).
+
+### 2.3 Typography
 
 - **Typeface:** **Vazirmatn** variable font (OFL-1.1, [LICENSE_AUDIT.md §4](LICENSE_AUDIT.md#4-fonts)) for both Persian and Latin text. Its Latin glyphs come from Roboto, so both scripts match.
   - Self-host the WOFF2 (no CDN; offline) and preload weights 400 and 700.
@@ -88,7 +129,7 @@ Semantic tokens are CSS variables consumed by Tailwind and shadcn:
   - **room codes, IP addresses and ports are always Latin**, isolated in `<bdi dir="ltr">` and set in a monospace style;
   - clocks and scores use tabular figures where supported (**Assumption:** Vazirmatn `tnum` support is unverified) or fixed-width containers to prevent jitter.
 
-### 2.3 Spacing, radii, elevation, breakpoints
+### 2.4 Spacing, radii, elevation, breakpoints
 
 - **Spacing** (4 px base): `0, 1=4, 2=8, 3=12, 4=16, 5=20, 6=24, 8=32, 10=40, 12=48, 16=64, 20=80` px.
 - **Radii:** `xs 4 · sm 8 · md 12 · lg 16 · xl 24 · full`. Cards use `lg`, buttons `md`, chips `full`.
@@ -96,7 +137,7 @@ Semantic tokens are CSS variables consumed by Tailwind and shadcn:
 - **Breakpoints:** `sm 480 · md 768 · lg 1024 · xl 1280 · 2xl 1536` px. The layout is driven by available width, not by device type.
 - **Touch targets:** ≥ 44 × 44 px, which exceeds the WCAG 2.2 AA minimum of 24 × 24 px.
 
-### 2.4 Motion and sound
+### 2.5 Motion and sound
 
 - **Durations:** `fast 120 ms` (hover, press), `base 200 ms` (enter and exit), `slow 320 ms` (sheets, overlays), `play 400–600 ms` (piece drops, dice).
 - **Easing:** standard `cubic-bezier(0.2, 0, 0, 1)`; spring physics only for game pieces.
@@ -107,13 +148,14 @@ Semantic tokens are CSS variables consumed by Tailwind and shadcn:
 
 | Layer | Source | Examples |
 |---|---|---|
-| Tokens | `packages/ui/tokens.css` (CSS variables) + Tailwind preset | Colours, radii, spacing, motion |
+| Tokens | `packages/ui/tokens.css` (CSS variables) + Tailwind preset | Colors, radii, spacing, motion |
 | Primitives | shadcn/ui generated with `rtl: true` (Radix-based), owned in `packages/ui` | Button, Dialog, Sheet, Tabs, Toast, DropdownMenu, Tooltip, Avatar, Badge, Switch, Select, Skeleton |
 | patriki components | `packages/ui` | `GameCard`, `PlayerChip` (avatar, name, rating, presence dot), `TurnIndicator`, `Clock`, `RoomCodeDisplay`, `QRInvite`, `ConnectionBanner`, `EmptyState`, `ErrorState`, `ResultSummary`, `ChatPanel`, `BoardFrame` |
 | Board primitives | `packages/ui/board` | SVG grid, cell focus ring, highlight layers, coordinate labels (direction-neutral) |
 | Game renderers | `games/<id>/renderer` | Compose board primitives with game-specific art |
 
 Rules:
+
 - components are **translation-agnostic** (labels via props);
 - components accept `dir` from context;
 - no physical CSS properties;
@@ -153,14 +195,16 @@ flowchart TB
 ## 5. Layouts
 
 ### 5.1 Mobile (Android, < 768 px)
+
 - **Bottom tab bar:** Play · Rooms · Friends · Profile. The tab order follows reading direction: in RTL the first tab sits on the right.
 - **Top app bar:** context title, connection indicator, notifications (later).
 - **Bottom sheets** for chat, game menu and invites. Safe-area insets are respected; Capacitor 9 enables edge-to-edge (**Verified**).
 - **Portrait-first**, except where a game needs landscape (Backgammon offers a portrait layout with a stacked board, to be designed).
 
 ### 5.2 Desktop (Tauri, ≥ 1024 px)
+
 - A **navigation rail or sidebar on the start edge** (left in LTR, right in RTL).
-- Main content in the centre.
+- Main content in the center.
 - An optional **friends and activity panel on the end edge** at ≥ 1280 px.
 - Keyboard shortcuts with on-screen hints; window resizes down to 360 px wide gracefully (`md`/`sm` layouts apply).
 
@@ -182,7 +226,7 @@ Mobile portrait                         Desktop / landscape
 ```
 
 - **Persistent:**
-  - a turn indicator (text plus colour plus shape);
+  - a turn indicator (text plus color plus shape);
   - a mode badge (Rated / Casual / LAN / Offline);
   - a connection state.
 - **Overlays:** waiting for opponent · opponent disconnected (countdown to auto-forfeit) · reconnecting · game over (result, rating change, rematch, share replay).
@@ -232,29 +276,42 @@ Mobile portrait                         Desktop / landscape
 - Visible focus ring (2 px `--ring` + 2 px offset) on all interactive elements; logical focus order in both directions.
 - Screen-reader names and descriptions in both languages; `aria-live="polite"` announcements for moves, turn changes and chat (throttled).
 - Board games are keyboard-playable: cursor cells, Enter to select and confirm, Escape to cancel. Move input does not depend on drag.
-- Colour is never the only signal (patterns, shapes, text). Colour-blind-safe player palettes.
+- Color is never the only signal (patterns, shapes, text). Color-blind-safe player palettes.
 - Respect reduced motion and the OS font scale (layouts tested at 200% text size).
 - Target size ≥ 44 px; no time limits on non-game UI; in-game timers are announced and visible.
 
 ## 10. Voice, tone and terminology
 
 - **Tone:** friendly, concise and respectful in both languages. Persian copy is written natively and reviewed by a native editor, not machine-translated.
-- **Initial glossary** (**Recommended**, to be reviewed by a native Persian copywriter — Q-17):
+- **Initial UI glossary** (**Recommended**; to be reviewed by a native Persian copywriter — Q-17). Persian strings use the Persian letters `ی` (U+06CC) and `ک` (U+06A9) and the zero-width non-joiner where required:
 
-| English | Persian |
-|---|---|
-| Play | بازی کن |
-| Room | اتاق |
-| Room code | کد اتاق |
-| Invite | دعوت |
-| Friend request | درخواست دوستی |
-| Rated | رتبه‌ای |
-| Casual | دوستانه |
-| Rematch | بازی دوباره |
-| Resign | تسلیم |
-| Offer draw | پیشنهاد مساوی |
-| Your turn | نوبت شماست |
-| Reconnecting | در حال اتصال دوباره |
-| Offline | آفلاین |
-| Local network (LAN) | شبکه محلی |
-| Host a game | میزبانی بازی |
+| English | Persian | Notes |
+|---|---|---|
+| Play (navigation) | بازی | Tab label |
+| Play now (button) | همین حالا بازی کن | Imperative, friendly |
+| Quick match | بازی سریع | Matchmaking entry point |
+| Room | اتاق | — |
+| Room code | کد اتاق | The code itself is always shown in Latin characters |
+| Join | پیوستن | — |
+| Invite | دعوت | — |
+| Friends | دوستان | — |
+| Friend request | درخواست دوستی | — |
+| Block | مسدود کردن | — |
+| Report | گزارش تخلف | — |
+| Rated | رتبه‌ای | Mode badge |
+| Casual | دوستانه | Mode badge |
+| Rating | ریتینگ | Term familiar to Persian chess players; alternative «امتیاز» |
+| Leaderboard | جدول رده‌بندی | — |
+| Rematch | بازی دوباره | — |
+| Resign | تسلیم | — |
+| Offer draw | پیشنهاد تساوی | «مساوی» for the result itself |
+| Your turn | نوبت شماست | — |
+| Spectate | تماشا | — |
+| Reconnecting… | در حال اتصال مجدد… | — |
+| Offline | آفلاین | — |
+| Local network (LAN) | شبکهٔ محلی | — |
+| Host a game | میزبانی بازی | — |
+| Settings | تنظیمات | — |
+| Chess / Backgammon | شطرنج / تخته‌نرد | — |
+| Four in a Row | چهار در یک ردیف | Public name (Q-05) |
+| Draw & Guess | بکش و حدس بزن | Working title |

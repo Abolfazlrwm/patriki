@@ -5,7 +5,7 @@
 | **Product** | patriki — a cross-platform social gaming platform |
 | **Phase** | Phase 0 (audit, research, architecture) complete; Phase 1 pending approval |
 | **Document owner** | Technical lead / principal architect |
-| **Last updated** | 2026-12-09 |
+| **Last updated** | 2026-12-10 (Phase 0 review pass) |
 
 ---
 
@@ -22,11 +22,14 @@ All Phase 0 documents use these labels:
 | **Risk** | An identified risk with likelihood and impact and a mitigation (technical risks `TR-xx`, security risks `S-xx`) |
 
 Identifiers used across documents:
+
 - `D-xx`: decisions ([TECH_STACK_DECISIONS.md](TECH_STACK_DECISIONS.md));
 - `Q-xx`: open questions;
 - `SP-xx`: spikes ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md));
 - `TR-xx`: technical risks;
-- `S-Cx/S-Hx/S-Mx/S-Lx`: security risks ([SECURITY.md](SECURITY.md)).
+- `S-Cx/S-Hx/S-Mx/S-Lx`: security risks ([SECURITY.md](SECURITY.md));
+- `S-xx` (two digits) and `X-xx`: primary and secondary sources ([SOURCES.md](SOURCES.md));
+- `ADR-xxxx`: architecture decision records ([adr/](adr/README.md)).
 
 ---
 
@@ -53,6 +56,7 @@ Where Phase 0 found technical tension with a confirmed decision, it is documente
 ## 3. Goals and non-goals
 
 **Goals (first public beta)**
+
 1. Four initial games — Four in a Row, Chess, Backgammon, Draw & Guess — playable in every mode that makes sense for each game ([GAME_CATALOG.md](GAME_CATALOG.md)).
 2. Server-verified competitive play (rated 1v1) that is never mixed with unverified LAN or offline results.
 3. Social MVP: accounts, profiles, friends, presence, rooms (public, private, codes, invites, QR), quick match, chat, rematch, history, ratings, leaderboards, blocking, reporting and moderation basics.
@@ -61,11 +65,13 @@ Where Phase 0 found technical tension with a confirmed decision, it is documente
 6. Signed, tested builds for Windows, macOS, Linux and Android.
 
 **Non-goals (until after the beta)**
+
 - iOS release, tournaments, voice chat, monetization, arcade/physics games, user-generated content beyond chat and drawings, a public web client (the browser target exists for development and testing).
 
 ## 4. Guiding principles
 
 See [ARCHITECTURE.md §1](ARCHITECTURE.md#1-architectural-principles). In short:
+
 - rules written once;
 - one UI codebase;
 - explicit authority;
@@ -96,6 +102,19 @@ See [ARCHITECTURE.md §1](ARCHITECTURE.md#1-architectural-principles). In short:
 | 14 | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | Complete |
 | 15 | [PHASE_0_REPORT.md](PHASE_0_REPORT.md) | Complete |
 
+Supplementary material produced during the Phase 0 review:
+
+| Item | Purpose |
+|---|---|
+| [EXECUTIVE_SUMMARY.md](EXECUTIVE_SUMMARY.md) | Two-page summary for decision-makers |
+| [adr/](adr/README.md) | Nine architecture decision records (ADR-0001 … ADR-0009) |
+| [SOURCES.md](SOURCES.md) | Evidence register (58 primary sources, 4 secondary, inaccessible resources) |
+| [TRACEABILITY.md](TRACEABILITY.md) | Brief-to-document requirements matrix |
+| [GLOSSARY.md](GLOSSARY.md) | Terms and Persian UI vocabulary |
+| [presentation/](presentation/README.md) | English and Persian slide decks (HTML and PDF) |
+| [../README.fa.md](../README.fa.md) | Persian project overview |
+| `tools/docs-qa/check-docs.mjs` | Dependency-free documentation checker (links, anchors, identifiers, Persian code points) |
+
 ## 6. Phases
 
 Summary below; details and exit criteria are in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
@@ -117,7 +136,7 @@ Summary below; details and exit criteria are in [DEVELOPMENT_ROADMAP.md](DEVELOP
 - **Spike results** become decisions only after a written report in `docs/spikes/` (from Phase 1).
 - **Phase gates:** a phase is complete when its exit criteria are met and documented in a phase report; the next phase starts only with explicit approval.
 - **Platform claims:** no platform is described as "supported" before it meets the definition in [TESTING_STRATEGY.md §11](TESTING_STRATEGY.md#11-platform-support-status-vocabulary).
-- **Licensing:** no third-party code or asset enters the repository before its license is checked against [LICENSE_AUDIT.md §7](LICENSE_AUDIT.md#7-license-policy-for-patriki).
+- **Licensing:** no third-party code or asset enters the repository before its license is checked against [LICENSE_AUDIT.md §8](LICENSE_AUDIT.md#8-license-policy-for-patriki).
 
 ## 8. Definition of done (per feature, from Phase 1)
 

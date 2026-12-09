@@ -26,6 +26,7 @@
 ## 2. Reference repositories
 
 ### 2.1 PlotaGame — <https://github.com/AMiR-Mofateh/PlotaGame>
+
 - **Verified:** no `LICENSE`/`COPYING` file on the default branch (`ui-development` @ `259395d`), GitHub API `license: null`, and no license statement for Plota itself in either README.
 - **Verified:** `THIRD_PARTY_NOTICES.md` covers only:
   - Qt 6 (LGPLv3, dynamically linked);
@@ -41,6 +42,7 @@
   - the authors are AmirMohammad Mofateh and Mahdi Habibi (README) — **Open Question Q-02**.
 
 ### 2.2 Open Party Lab — <https://github.com/Hartwich/Open-Party-Lab>
+
 - **Verified:** Apache-2.0 (`LICENSE`, `package.json` `license` field).
 - **Verified:** `NOTICE.md` states that assets, names, generated media and third-party references have separate rights considerations and must be reviewed before commercial or store distribution.
 - **Verified (GitHub API)**, external game repositories:
@@ -54,18 +56,21 @@
 - **Current plan:** patterns only (guarded handlers, bounded drawing state, subpath entrypoints). No code is copied.
 
 ### 2.3 Poly Arena — <https://github.com/Ilyes-Jamoussi/cross-platform-multiplayer-game>
+
 - **Verified:** MIT, "Copyright (c) 2026 Ilyes Jamoussi and the Poly Arena contributors".
 - **Risk / Assumption:** the README describes the repo as a curated re-publication of a six-author university capstone. Whether all co-authors consented to the MIT grant is unverifiable.
 - No asset-specific licenses for `mobile_client/assets` (173 files) or the client avatars and music.
 - **Plan:** no reuse.
 
 ### 2.4 Playhouse — <https://github.com/sanjinder/MultiplayerGames>
+
 - **Verified:** no license (GitHub API `null`, no file), so all rights are reserved.
-- **Verified:** runtime content comes from Open Trivia DB (CC BY-SA 4.0 — search synthesis citing opentdb.com), The Trivia API (CC BY-NC 4.0 with paid commercial plans — search synthesis citing the-trivia-api.com), Datamuse, `random-word-api.herokuapp.com` and Giphy hotlinks.
+- **Verified (primary):** runtime content comes from Open Trivia DB (CC BY-SA 4.0, S-53), The Trivia API (CC BY-NC 4.0, commercial use requires a paid plan, S-54), Datamuse, `random-word-api.herokuapp.com` and Giphy hotlinks.
 - Google Fonts used: Fredoka, Work Sans, JetBrains Mono (OFL; **Assumption** for each, not individually verified).
 - **Plan:** no reuse.
 
 ### 2.5 Plato — <https://platoapp.com/en/games>
+
 - **Proprietary** product, used for product research only. Trademarks: "Plato", game names and art. Its catalog references third-party trademarks such as "UNO®" (**Verified** on the page).
 - patriki will not reuse names, artwork, copy, layouts or brand elements.
 
@@ -86,6 +91,7 @@
 | i18next / react-i18next / i18next-icu | 27.2.11 / 18.0.3 / 2.7.1 | MIT |
 | socket.io-client | 4.8.4 | MIT |
 | zod | 4.6.7 | MIT |
+| @noble/ciphers, @noble/hashes *(engine RNG, D-31)* | 2.5.0 | MIT (independently audited per README, S-49) |
 | dexie *(candidate)* | 4.4.7 | Apache-2.0 |
 | idb *(alternative)* | 8.0.4 | ISC |
 | perfect-freehand *(candidate)* | 1.2.3 | MIT |
@@ -153,15 +159,17 @@
 | Stockfish (`stockfish` npm, official repo) | GPL-3.0 | **Not in the MVP.** Any future use (even as a separate WASM worker) needs legal review of GPL obligations (source availability, combined-work analysis) — Q-15 |
 | GNU Backgammon | GPL (**Assumption**: GPL-3.0+, not verified this phase) | Do not use code or weights |
 | Qt | LGPLv3 | Not used (patriki is not Qt-based) |
-| Redis 8 server | Tri-license RSALv2 / SSPLv1 / **AGPLv3** (search synthesis citing redis.io/legal/licenses; GitHub API `NOASSERTION`) | Used unmodified as a backing service (see §5) |
+| Redis 8 server | Tri-license RSALv2 / SSPLv1 / **AGPLv3** at the licensee's choice (**Verified:** Redis `LICENSE.txt`, S-45; GitHub API reports `NOASSERTION`) | Used unmodified as a backing service (see §5) |
 
 ## 4. Fonts
 
 ### 4.1 Vazirmatn — primary UI typeface
+
 - **Verified:** SIL Open Font License 1.1 (GitHub API `OFL-1.1`; `OFL.txt` header "Copyright 2015 The Vazirmatn Project Authors").
 - **No Reserved Font Name is declared** in the copyright header. **Assumption:** this means renamed derivatives are not required; verify in the font's `name` table during Phase 1.
 - **Verified:** the latest upstream release is **v33.003 (2022-06-22)**; the repository was last pushed 2023-06-14 (stable, not actively developed). npm `vazirmatn` 33.0.3 is the upstream package. `@fontsource-variable/vazirmatn` 5.3.1 (OFL-1.1) also exists.
 - **Verified (README):** Latin glyphs are merged from **Roboto**, whose `googlefonts/roboto-classic` repository is OFL-1.1 (GitHub API). Non-Latin, Round-Dots and UI variants exist.
+- **Phase 0 use (Verified):** the presentation decks in [presentation/](presentation/README.md) bundle three WOFF2 subsets copied unchanged from `@fontsource-variable/vazirmatn` 5.3.1, together with `OFL.txt`. Fontsource's metadata names the Google Fonts distribution as their source; which upstream release that build corresponds to is **unverified**.
 - **OFL obligations for patriki:**
   1. Bundle `OFL.txt` with the app and show it on the in-app "Open-source licenses" screen.
   2. Keep the copyright notice.
@@ -176,24 +184,36 @@
 
 | Software | License | Notes |
 |---|---|---|
-| PostgreSQL | **PostgreSQL License** (permissive, "similar to the BSD or MIT licenses" — **Verified** at postgresql.org/about/licence) | No obligations beyond the notice |
+| PostgreSQL | **PostgreSQL License** (permissive, "similar to the BSD or MIT licenses" — **Verified** at `postgresql.org/about/licence`, S-44) | No obligations beyond the notice |
 | Redis 8 | RSALv2 / SSPLv1 / AGPLv3, at the licensee's choice | **Assumption** (to confirm with counsel): self-hosting unmodified Redis as an internal cache for patriki does not trigger AGPL source obligations (no modifications) or the RSAL/SSPL "offering as a service" restrictions (patriki does not offer Redis to third parties). Managed Redis from a cloud vendor shifts this to the vendor's terms |
 | Valkey | BSD-3-Clause (**Verified**, GitHub API) | Protocol-compatible fallback if Redis licensing becomes a blocker; **not** substituted in this plan |
+| Docker Desktop / Docker Engine | **Assumption:** Docker Desktop's subscription terms require a paid plan for larger organizations; Docker Engine (used on Linux CI runners) is open source | Project owner checks eligibility; Podman is an alternative |
 | Docker base images | Per image (Debian/Alpine packages, Node.js MIT) | Generate an image SBOM in Phase 6 |
 
-## 6. Content, assets and trademarks
+## 6. Algorithms, patents and rating systems
+
+| Item | Status (Verified) | Decision |
+|---|---|---|
+| Glicko and Glicko-2 | "The Glicko and Glicko-2 systems are in the public domain" (S-56) | Used for rated 1v1 play (D-20); implemented in-house (the `glicko2` npm package, MIT, is an optional reference) |
+| TrueSkill | US patent US8538910B2, assignee Microsoft Technology Licensing; Google Patents lists it as active with an adjusted expiration of 2029-04-09 (S-55; Google notes that legal status is not a legal conclusion). "TrueSkill" is also used as a Microsoft brand | **Avoided** (D-20) |
+| OpenSkill (Weng–Lin) | `openskill` npm 5.0.1, MIT (S-07); described by its authors as a patent-free alternative (**Assumption**, not legally verified) | Evaluated later for multiplayer ranking |
+| Elo | Published rating method, widely implemented | Not used (Glicko-2 supersedes it) |
+| ChaCha20 / SHA-256 | Public cryptographic algorithms; implementation `@noble/*` (MIT, S-49) | Used for game randomness (D-31) |
+| Chess perft node counts | Public reference data (Chess Programming Wiki) | Used as test vectors |
+
+## 7. Content, assets and trademarks
 
 | Item | Status | Requirement |
 |---|---|---|
 | Game names | "Chess", "Backgammon", "Draw & Guess" are generic. **Assumption:** "Connect Four" is a Hasbro trademark | Public name "Four in a Row" (Q-05) |
 | "UNO" and similar | Third-party trademark (Plato marks "UNO®") | Do not use |
 | Draw & Guess word lists (fa/en) | Not yet sourced | Original, CC0 or clearly licensed lists; record the source per list (Q-07) |
-| Quiz content | Not yet sourced | Open Trivia DB is CC BY-SA (share-alike obligations); The Trivia API is CC BY-NC (commercial use requires a paid plan) — Q-07 |
+| Quiz content | Not yet sourced | Open Trivia DB is CC BY-SA 4.0 (share-alike obligations, S-53); The Trivia API is CC BY-NC 4.0 (commercial use requires a paid plan, S-54) — Q-07 |
 | Icons | Lucide (ISC) | Keep the license notice |
 | Illustrations, sounds, music | Not yet created | Original or CC0/commercially licensed, tracked in `assets/ASSETS.md` (source, author, license, modifications) — process introduced in Phase 1 |
 | Chess piece set | Not yet chosen | Commission or use a clearly licensed set (several popular sets carry CC BY-SA or GPL — check each) |
 
-## 7. License policy for patriki
+## 8. License policy for patriki
 
 - **Allowed without review:** MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, Unlicense, CC0-1.0, Zlib, BlueOak-1.0.0, PostgreSQL, OFL-1.1 (fonts), MPL-2.0 (dev tools only).
 - **Allowed with review:** MPL-2.0 or LGPL in distributed code (file-level and linking obligations), CC BY-4.0 content (attribution).
@@ -202,7 +222,7 @@
 - **Attribution:** generate `THIRD_PARTY_NOTICES` for each release (JavaScript, Rust and Android dependencies) and show it on the in-app "Open-source licenses" screen.
 - **Never copy code before checking its license.** Copied snippets (even small ones) are recorded in `docs/THIRD_PARTY_CODE.md` with source, license and commit.
 
-## 8. Unverified licensing status (to resolve)
+## 9. Unverified licensing status (to resolve)
 
 | Item | Why unverified | Action |
 |---|---|---|

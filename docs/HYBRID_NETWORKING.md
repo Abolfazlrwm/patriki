@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Phase 0 design; platform behavior to be validated by Phase 1 spikes SP-01, SP-02, SP-03, SP-06 and SP-07 |
-| **Related** | [GAME_SDK.md](GAME_SDK.md) (runtime and contracts), [TECH_STACK_DECISIONS.md §4](TECH_STACK_DECISIONS.md#4-platforms) (D-12, D-13, D-14), [SECURITY.md](SECURITY.md), [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) |
+| **Related** | [GAME_SDK.md](GAME_SDK.md) (runtime and contracts), [TECH_STACK_DECISIONS.md §6 and §11](TECH_STACK_DECISIONS.md#6-platforms) (D-12, D-13, D-14, D-30), [ADR-0003](adr/ADR-0003-shared-session-runtime-and-three-authorities.md), [ADR-0004](adr/ADR-0004-stateless-online-session-authority.md), [ADR-0005](adr/ADR-0005-lan-transport-and-discovery.md), [SECURITY.md](SECURITY.md), [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) |
 
 > **Labels:** **Verified** · **Recommended** · **Assumption** · **Open Question** · **Risk**.
 
@@ -86,12 +86,30 @@ All modes exchange the same logical messages, defined as zod schemas in `package
 | A → C | `error` | `{ code, retryable }` |
 
 **Ordering and delivery rules**
+
 1. Every accepted action produces exactly one `seq` increment. Events carry the `seq` at which they occurred.
 2. Clients apply batches strictly in order:
    - batches with `seq ≤ lastSeq` are dropped as duplicates;
    - a gap (`seq > lastSeq + 1`) triggers `session.resync`.
 3. **Verified:** Socket.IO guarantees ordering per connection but only **at-most-once** delivery ([delivery guarantees](https://socket.io/docs/v4/delivery-guarantees)). patriki adds at-least-once semantics through `actionId` retries with acknowledgements and `seq`-based resync.
 4. Clients retry an unacknowledged action **with the same `actionId`** (ack timeout 5 s, 3 retries). The authority answers duplicates with the original `seq`.
+
+### 3.1 Timing parameters and limits (initial values)
+
+| Parameter | Online | LAN | Offline | Notes |
+|---|---|---|---|---|
+| Heartbeat | Socket.IO `pingInterval` 25 s, `pingTimeout` 20 s (defaults, S-40) | App-level `ping` every 5 s; peer considered lost after 15 s | — | Presence TTL in Redis: 60 s |
+| Action acknowledgement | Timeout 5 s, 3 retries with the same `actionId` | Same | In-process | — |
+| Disconnect grace | 60 s (real-time play), configurable per queue | 90 s | — | Then `onSeatVacated` |
+| Connection state recovery | `maxDisconnectionDuration` 120 s | — | — | `skipMiddlewares: false` |
+| Retained event window for resync | Last 256 batches or 30 minutes | Host memory (whole session) | — | Older gaps receive a snapshot |
+| Idempotency window | Last 256 `actionId`s in the snapshot + database unique key | Last 256 in the host snapshot | Same | — |
+| Maximum frame size | `maxHttpBufferSize` ≈ 32 KiB (default 1 MB lowered) | 16 KiB | — | Draw & Guess stroke batch ≤ 8 KiB |
+| Room code | 6 characters, 31-symbol alphabet, CSPRNG | 6 characters (displayed on the host) | — | Join attempts rate-limited |
+| Invitation and join token lifetime | Invitation 10 minutes | QR join token until rotated or the session ends | — | — |
+| Reconnect backoff | Exponential with jitter, up to 30 s between attempts | Exponential, up to 2 minutes total | — | Forced check on app `resume` |
+
+These values are starting points, tuned by spikes SP-06/SP-07 and the Phase 3 load tests.
 
 ---
 
@@ -113,7 +131,7 @@ sequenceDiagram
     LA-->>UI: session.events seq n+1
 ```
 
-- **No backend and no account.** A local profile holds a display name, avatar colour and local UUID. Multiple local profiles support hot-seat play.
+- **No backend and no account.** A local profile holds a display name, avatar color and local UUID. Multiple local profiles support hot-seat play.
 - **AI opponents** run in a Web Worker with a time budget and cancellation (resign, undo, leaving the screen).
 - **Local multiplayer:** hot-seat for turn-based games (Four in a Row, Chess, Backgammon). Draw & Guess offline is limited to an optional one-device party mode ([GAME_CATALOG.md](GAME_CATALOG.md)).
 - **Persistence:** after every action the snapshot and action are written to `LocalStore`, so an interrupted game can be resumed. Finished games go to local history with `mode: 'offline'` and `verified: false`. Settings are stored locally.
@@ -138,7 +156,7 @@ sequenceDiagram
 
 - **Rooms** are lobbies with a host, game, config, visibility (public, friends or private) and seats. Live room state is in Redis; a durable row exists in PostgreSQL for invitations, moderation and audit.
 - **Room codes:**
-  - 6 characters from a 31-symbol alphabet without ambiguous characters, generated with a CSPRNG (31^6 ≈ 8.9 × 10^8);
+  - 6 characters from the 31-symbol alphabet `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no `I`, `L`, `O`, `0` or `1`), generated with a CSPRNG (31^6 ≈ 8.9 × 10^8);
   - unique among active rooms and expiring with the room;
   - private rooms additionally require membership or an invitation. Join attempts by code are rate-limited (S-H4).
 - **Invitations:** to friends (`user:{id}` notification) or by **share link / QR** (`patriki://join/<code>` plus an https fallback link).
@@ -224,7 +242,7 @@ sequenceDiagram
     S-->>C: session.presence seat connected (grace timer cancelled)
 ```
 
-- On the Capacitor `resume` event the client immediately checks the connection and resyncs. **Verified:** WebView JavaScript pauses in the background, so sockets usually drop.
+- On the Capacitor `resume` event (S-18) the client immediately checks the connection and resyncs. **Assumption (X-02):** WebView JavaScript is paused or throttled in the background, so sockets usually drop; SP-06 measures this, and the design above does not depend on the outcome.
 - The retained event window is the last 256 event batches or 30 minutes, whichever is smaller, kept in Redis.
 
 ---
@@ -283,16 +301,16 @@ sequenceDiagram
 | | Windows | macOS | Linux | Android |
 |---|---|---|---|---|
 | Host socket | Rust listener | Rust listener | Rust listener | Kotlin listener |
-| Discovery | `mdns-sd`; **Assumption:** coexists with the Windows mDNS responder on UDP 5353, spike SP-01 | `mdns-sd` or Bonjour | `mdns-sd`; Avahi coexistence | `NsdManager`; Android 17 system picker (`FLAG_SHOW_PICKER`) |
-| Permission and firewall | **Verified:** Defender Firewall prompts on first listen (private/public); denial blocks joiners; per-user installs cannot pre-add rules | **Verified (search synthesis citing TN3179):** Local Network privacy prompt on macOS 15+; requires `NSLocalNetworkUsageDescription` + `NSBonjourServices`; application firewall may prompt | ufw/firewalld may block the port and 5353/udp; documented troubleshooting | **Verified:** `ACCESS_LOCAL_NETWORK` runtime permission when targeting API 37; without it connections fail silently (`ERR_LOCAL_NETWORK_PERMISSION_MISSING`) |
-| Joiner socket path | Native bridge (`tauri-plugin-websocket`); WebView `ws://` probably works from `http://tauri.localhost` | Native bridge (mixed-content behavior of `tauri://` unverified) | Native bridge | Native bridge (WebView `ws://` from `https://localhost` is blocked as mixed content by default — **Verified** config default) |
-| Background | Not an issue | App Nap may throttle; hold an activity assertion while hosting (**Assumption**, spike) | Not an issue | JS paused; keep-awake while hosting |
+| Discovery | `mdns-sd`; **Assumption:** coexists with the Windows mDNS responder on UDP 5353 (SP-01) | `mdns-sd` or Bonjour | `mdns-sd`; Avahi coexistence | `NsdManager`; on Android 17 a system device picker can replace the permission (**Verified**, S-19; exact API name X-01) |
+| Permission and firewall | **Verified (S-22, legacy page):** the firewall prompts when the app accepts incoming connections and unblocking needs administrator rights; per-user installs cannot pre-add rules; Windows 11 behavior re-tested in SP-01 | **Verified (TN3179, S-21):** since macOS 15, outgoing TCP to local addresses and sending multicast/broadcast need Local Network permission; **accepting incoming TCP does not**. A host can accept joiners without the prompt, but its mDNS advertising and every joiner trigger it. Declare `NSLocalNetworkUsageDescription` + `NSBonjourServices` | ufw/firewalld may block the port and 5353/udp; documented troubleshooting | **Verified (S-14, S-19):** `ACCESS_LOCAL_NETWORK` runtime permission (in the `NEARBY_DEVICES` group) when targeting API 37; without it connections fail silently (`ERR_LOCAL_NETWORK_PERMISSION_MISSING`, S-15). **Assumption:** hosting (accepting connections) may not need it; SP-02 tests this |
+| Joiner socket path | Native bridge (`tauri-plugin-websocket`); WebView `ws://` probably works from `http://tauri.localhost` | Native bridge (mixed-content behavior of `tauri://` unverified) | Native bridge | Native bridge (WebView `ws://` from `https://localhost` is blocked as mixed content by default — **Verified**, S-17) |
+| Background | Not an issue | App Nap may throttle; hold an activity assertion while hosting (**Assumption**, SP-01) | Not an issue | JavaScript likely paused (**Assumption** X-02, SP-06); keep-awake while hosting |
 
 **Recommended UX:** a pre-flight "LAN check" screen that requests permissions with an explanation, then shows the host's addresses, discovery status and a "Can't find the game?" helper with QR and manual options.
 
 ### 6.5 LAN trust and security model
 
-- LAN mode assumes a **trusted local network** and a **trusted host**: the host runs the authority and could cheat. Therefore LAN results are **never rated** and are labelled "LAN — unrated".
+- LAN mode assumes a **trusted local network** and a **trusted host**: the host runs the authority and could cheat. Therefore LAN results are **never rated** and are labeled "LAN — unrated".
 - **No account credentials or online tokens are ever sent over LAN.** Identity is a local profile plus a host-issued `peerId` and resume token.
 - **Joining requires the room code or the QR join token.** Discovery alone does not admit a peer, which prevents drive-by joins. Code attempts are limited to 5 per minute per source address, after which there is a temporary lockout.
 - **MVP transport is plaintext WebSocket.** The UI states that LAN chat is not encrypted.

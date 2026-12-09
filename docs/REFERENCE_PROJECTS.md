@@ -80,11 +80,12 @@ interface ServerGame<TState, TInput, TPublicState> {
 | Room codes | 4 characters from a 32-symbol alphabet using `Math.random()` (`roomCode.ts` L7–8), about 10^6 codes | Fine for a living-room party; too guessable for private online rooms |
 | Handler robustness | `createGuardedOn` wraps every client event: it normalizes missing payloads and acks and catches exceptions so one client cannot crash the process (`guardClientEvents.ts`) | **Pattern adopted** in patriki's gateway layer |
 | Input validation | Manual `typeof` checks, no schema library, no rate limiting | patriki uses zod schemas plus rate limits |
-| Drawing input | Normalized coordinates in [0,1], colour whitelist, max 250 strokes and 1,500 points per stroke (`drawing.ts` L29, L36); the drawer must be authenticated first | **Pattern adopted** for Draw & Guess |
+| Drawing input | Normalized coordinates in [0,1], color whitelist, max 250 strokes and 1,500 points per stroke (`drawing.ts` L29, L36); the drawer must be authenticated first | **Pattern adopted** for Draw & Guess |
 
 ### A.5 Reusable components and lessons
 
 **Recommended (patterns, no code):**
+
 1. Reducer-style server game contract plus per-player projections (`toControllerStateForPlayer`). This maps to `rules.apply` and `rules.view` in [GAME_SDK.md](GAME_SDK.md).
 2. Subpath entrypoints per game (`/engine`, `/ai`, `/renderer`, `/manifest`), so the server never imports renderer code.
 3. A guarded event-handler wrapper.
@@ -94,6 +95,7 @@ interface ServerGame<TState, TInput, TPublicState> {
 7. Virtual controllers (`scripts/virtual-controllers.mjs`) for automated multiplayer smoke tests.
 
 **Not adopted:**
+
 - separate repositories per game (patriki keeps games in the monorepo for atomic SDK changes);
 - German-default localization without RTL;
 - in-memory-only persistence.

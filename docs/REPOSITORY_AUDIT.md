@@ -9,7 +9,7 @@
 | **Auditor role** | patriki Phase 0 (architecture and technical lead) |
 
 > **Label legend:** **Verified** = confirmed from source, API or official documentation (source cited) · **Recommended** = patriki recommendation · **Assumption** = not verified · **Open Question** = needs a user decision · **Risk** = identified risk.
-
+>
 > **Important:** The repository is actively changing. Its HEAD moved about 14 minutes before this audit started, and the v2.2.0 release workflow was still queued. All findings refer to the commit above.
 
 ---
@@ -90,7 +90,7 @@ PlotaGame/
 
 ## 4. Programming languages (Verified)
 
-GitHub languages API (bytes): C++ 978,480 · CMake 7,289 · PowerShell 3,271 · Inno Setup 2,298. In addition, the translation catalogue (`plota_fa.ts`) is Qt Linguist XML.
+GitHub languages API (bytes): C++ 978,480 · CMake 7,289 · PowerShell 3,271 · Inno Setup 2,298. In addition, the translation catalog (`plota_fa.ts`) is Qt Linguist XML.
 
 ## 5. Build system (Verified)
 
@@ -163,7 +163,7 @@ Source: `docs/PROTOCOL.md`, `src/core/net/Protocol.h`, `GameServer.cpp`, `GameCl
 - **No authentication:** identity is the self-declared `name` in `hello`. Names are made unique by suffixing, e.g. "Amir (2)" (`GameServer.cpp` L285–296).
 - **No TLS:** traffic is plaintext JSON.
 - **No reconnection:** a disconnect during a game ends it with reason `disconnect` and the opponent wins (`GameServer.cpp` `leaveRoom`, L551 ff.). UNO seats are handed to a computer player.
-- **Present:** rooms, lobby, room and lobby chat, draw offers, rematches with colours swapped and clocks (`base`/`inc`).
+- **Present:** rooms, lobby, room and lobby chat, draw offers, rematches with colors swapped and clocks (`base`/`inc`).
 - **Heartbeat:** the server answers a `ping` message with `pong` (`GameServer.cpp` L267–268), but no client-side use of `ping` was found in `GameClient.cpp` and there is no server-side heartbeat timeout. Dead peers are detected only by TCP.
 
 ## 11. LAN multiplayer (Verified)
@@ -202,7 +202,7 @@ Source: `src/core/accounts/UserStore.h/.cpp`.
 
 ## 15. Localization (Verified)
 
-- Qt Linguist catalogue `translations/plota_fa.ts`: **727 messages in 26 contexts, 0 unfinished**.
+- Qt Linguist catalog `translations/plota_fa.ts`: **727 messages in 26 contexts, 0 unfinished**.
 - Runtime language switching via `QTranslator`. RTL layout via `QApplication::setLayoutDirection(Qt::RightToLeft)` (`MainWindow.cpp` L100, L103).
 - The Vazirmatn font (Regular, Medium, Bold and Black TTFs) is bundled with `OFL.txt` and loaded via `QFontDatabase::addApplicationFont`. A command-line option `--lang fa|en` is available.
 - **Lesson for patriki:** complete, measurable translation coverage ("0 unfinished") is achievable. patriki enforces it with a CI check for missing keys ([TESTING_STRATEGY.md](TESTING_STRATEGY.md)).
@@ -257,6 +257,7 @@ Source: `.github/workflows/build.yml` (266 lines), GitHub releases API, GitHub A
 | P-8 | Unsigned or ad-hoc-signed binaries | `build.yml` | Medium (distribution trust) |
 
 **Good practices observed (Verified):**
+
 - server-side move validation against the legal-move list;
 - the `ply` duplicate guard;
 - line-length limits;

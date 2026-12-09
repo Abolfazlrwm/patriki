@@ -1,0 +1,68 @@
+# patriki Documentation
+
+- **Start here:** [EXECUTIVE_SUMMARY.md](EXECUTIVE_SUMMARY.md) (5 minutes), then [PHASE_0_REPORT.md](PHASE_0_REPORT.md) (20 minutes).
+- **Presenting Phase 0:** slide decks in [presentation/](presentation/README.md) (English and Persian, HTML with speaker notes, and PDF).
+
+## Reading paths
+
+| Audience | Recommended order |
+|---|---|
+| Decision-makers | [EXECUTIVE_SUMMARY.md](EXECUTIVE_SUMMARY.md) → [PHASE_0_REPORT.md](PHASE_0_REPORT.md) §3–7 → [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) |
+| Product and design | [PROJECT_PLAN.md](PROJECT_PLAN.md) → [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) §D → [GAME_CATALOG.md](GAME_CATALOG.md) → [UI_GUIDELINES.md](UI_GUIDELINES.md) |
+| Engineers | [ARCHITECTURE.md](ARCHITECTURE.md) → [GAME_SDK.md](GAME_SDK.md) → [HYBRID_NETWORKING.md](HYBRID_NETWORKING.md) → [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) → [TECH_STACK_DECISIONS.md](TECH_STACK_DECISIONS.md) → [adr/](adr/README.md) |
+| Security and compliance | [SECURITY.md](SECURITY.md) → [LICENSE_AUDIT.md](LICENSE_AUDIT.md) → [SOURCES.md](SOURCES.md) |
+| Quality assurance | [TESTING_STRATEGY.md](TESTING_STRATEGY.md) → [TRACEABILITY.md](TRACEABILITY.md) |
+
+## Document map
+
+### Required Phase 0 deliverables
+
+| # | Document | Purpose |
+|---|---|---|
+| 1 | [PROJECT_PLAN.md](PROJECT_PLAN.md) | Vision, scope, principles, governance and label conventions |
+| 2 | [REPOSITORY_AUDIT.md](REPOSITORY_AUDIT.md) | In-depth audit of PlotaGame (20 topics + reuse assessment) |
+| 3 | [REFERENCE_PROJECTS.md](REFERENCE_PROJECTS.md) | Open Party Lab, Poly Arena, Playhouse and the Plato catalog |
+| 4 | [TECH_STACK_DECISIONS.md](TECH_STACK_DECISIONS.md) | Version pins, decision records D-01…D-31, per-technology evaluation, platform deep dives |
+| 5 | [ARCHITECTURE.md](ARCHITECTURE.md) | System, client and server architecture; monorepo; dependency rules; social architecture; quality targets |
+| 6 | [GAME_SDK.md](GAME_SDK.md) | Game SDK contracts (type-checked TypeScript proposals) |
+| 7 | [HYBRID_NETWORKING.md](HYBRID_NETWORKING.md) | Online, LAN and offline execution modes |
+| 8 | [GAME_CATALOG.md](GAME_CATALOG.md) | Initial games, future candidates and implementation order |
+| 9 | [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Conceptual data model and backend security |
+| 10 | [SECURITY.md](SECURITY.md) | Threat model and classified risk register |
+| 11 | [LICENSE_AUDIT.md](LICENSE_AUDIT.md) | Licenses of references, dependencies, fonts, algorithms and content |
+| 12 | [UI_GUIDELINES.md](UI_GUIDELINES.md) | Visual identity, verified color tokens, typography, layouts, RTL/LTR |
+| 13 | [TESTING_STRATEGY.md](TESTING_STRATEGY.md) | Test pyramid, multiplayer/LAN testing, release gates |
+| 14 | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | Phases, spikes, exit criteria, decision deadlines |
+| 15 | [PHASE_0_REPORT.md](PHASE_0_REPORT.md) | Inspected, verified, decided; risks; open questions; Phase 1 checklist |
+
+### Supplementary material
+
+| Document | Purpose |
+|---|---|
+| [EXECUTIVE_SUMMARY.md](EXECUTIVE_SUMMARY.md) | Two-page summary for decision-makers |
+| [adr/](adr/README.md) | Nine architecture decision records with alternatives and consequences |
+| [SOURCES.md](SOURCES.md) | Evidence register: every source, what it verified, and inaccessible resources |
+| [TRACEABILITY.md](TRACEABILITY.md) | Mapping of every Phase 0 brief requirement to the documents |
+| [GLOSSARY.md](GLOSSARY.md) | Terms with Persian equivalents for UI vocabulary |
+| [presentation/](presentation/README.md) | Slide decks (English and Persian) with speaker notes, their theme and build instructions |
+| [../README.fa.md](../README.fa.md) | Persian overview of the project and Phase 0 |
+
+## Conventions
+
+- **Labels:** **Verified**, **Recommended**, **Assumption**, **Open Question**, **Risk** ([definitions](PROJECT_PLAN.md#label-conventions)).
+- **Identifiers:**
+  - `D-xx` decisions;
+  - `Q-xx` open questions;
+  - `SP-xx` spikes;
+  - `TR-xx` technical risks;
+  - `S-C/H/M/Lx` security risks;
+  - `S-xx` and `X-xx` sources (primary and secondary).
+- **Language:** the documents use US English. Persian appears only in UI vocabulary, the Persian overview and the Persian deck.
+
+## Verifying the documentation
+
+```bash
+node tools/docs-qa/check-docs.mjs
+```
+
+The script checks links, anchors, identifiers and Persian code points, and it has no dependencies. Add `--external` to also check every external link (needs network). To rebuild the slide decks, run `node tools/presentation/build-decks.mjs` ([details](presentation/README.md#building)). The other checks used in the Phase 0 review (markdownlint, cspell, Mermaid parsing, TypeScript type-check of the SDK proposals, contrast calculation) are listed in [TESTING_STRATEGY.md §12](TESTING_STRATEGY.md#12-documentation-quality-checks-in-use-since-phase-0).

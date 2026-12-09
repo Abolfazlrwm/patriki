@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Phase 0 — finalized for Phase 1 |
-| **Related** | [TECH_STACK_DECISIONS.md](TECH_STACK_DECISIONS.md) (D-xx decisions), [GAME_SDK.md](GAME_SDK.md), [HYBRID_NETWORKING.md](HYBRID_NETWORKING.md), [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) |
+| **Related** | [TECH_STACK_DECISIONS.md](TECH_STACK_DECISIONS.md) (D-xx decisions), [adr/](adr/README.md) (decision records), [GAME_SDK.md](GAME_SDK.md), [HYBRID_NETWORKING.md](HYBRID_NETWORKING.md), [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) |
 
 > **Labels:** **Verified** · **Recommended** · **Assumption** · **Open Question** · **Risk**.
 
@@ -238,6 +238,27 @@ Each `games/<id>` package exposes subpath entrypoints, so the server never loads
 | `infrastructure/deployment` | Phase 6 | Hosting chosen |
 | Phaser dependency | First arcade game | D-21 |
 
+### 7.3 Responsibilities and dependency boundaries per directory
+
+| Directory | Responsibility | May depend on | Must not depend on | Introduced |
+|---|---|---|---|---|
+| `apps/web` | All UI: routes, screens, feature state, game registry, wiring of platform adapters | `ui`, `i18n`, `net`, `protocol`, `game-sdk`, `games/*` (all entries), one `platform-*` adapter (build-time alias) | `apps/server`, native shell code | Phase 1 |
+| `apps/desktop` | Tauri shell; Rust commands for LAN host, mDNS, keychain, updater; capabilities and CSP | `apps/web/dist` (build artifact), Rust crates | TypeScript packages (no UI code here) | Phase 1 |
+| `apps/mobile` | Capacitor shell; Kotlin plugins for LAN and secure storage; Android manifest and permissions | `apps/web/dist` (build artifact), Android libraries | TypeScript packages (no UI code here) | Phase 1 |
+| `apps/server` | NestJS modular monolith: REST, gateways, session authority, persistence, jobs | `protocol`, `game-sdk`, `games/*` (`/manifest`, `/engine`, optional `/ai`), `i18n` | `ui`, `net`, `platform*`, any `/renderer` entry | Phase 1 (skeleton) |
+| `packages/game-sdk` | Contracts, session runtime, RNG, serialization, conformance kit | Nothing internal (leaf); `@standard-schema/spec` types; `@noble/*` for RNG | Everything else | Phase 1 |
+| `packages/protocol` | Zod schemas for REST, socket and LAN messages; error codes; protocol version | Nothing internal (leaf); zod | Everything else | Phase 1 |
+| `packages/net` | Transports (Socket.IO, LAN via driver interface, loopback), session client, local and LAN-host authorities | `game-sdk`, `protocol` | `platform*`, `ui`, apps | Phase 1 (loopback), Phase 2 (LAN), Phase 3 (Socket.IO) |
+| `packages/ui` | Design tokens, Tailwind preset, shadcn-based primitives, board primitives | Nothing internal (leaf); React, Radix | `i18n` resources, `net`, games, apps | Phase 1 |
+| `packages/i18n` | `fa`/`en` resources, i18next + ICU setup, formatters, Persian normalization | Nothing internal (leaf) | Everything else | Phase 1 |
+| `packages/platform` | `PlatformServices` interfaces + browser adapter | `net` (driver interfaces only) | `ui`, apps, games | Phase 1 |
+| `packages/platform-tauri` / `platform-capacitor` | JavaScript side of native commands and plugins | `platform`, `net` (types), `@tauri-apps/*` or `@capacitor/*` | `ui`, apps, games, each other | Phase 1 |
+| `packages/config` | Shared `tsconfig`, ESLint, Vitest presets | — | Runtime code | Phase 1 |
+| `games/<id>` | One game: engine, AI, renderer, strings, manifest | `game-sdk`; `ui` and `i18n` from the renderer and i18n entries only | Apps, `net`, `platform*`, other games; the engine entry must not import `ui` | Per game phase |
+| `infrastructure/docker` | Local services and the server image | — | — | Phase 1 |
+| `tests/e2e`, `tests/load` | Cross-application end-to-end and load tests | Apps through their public interfaces; `net` and `protocol` for bot clients | Internal modules of apps | Phase 1 / Phase 3 |
+| `tools/` | Repository scripts (registry generation, dependency rules, license policy, documentation checks) | Node built-ins | Runtime packages | Phase 0 (docs check), Phase 1 |
+
 ## 8. Dependency boundaries
 
 ```mermaid
@@ -368,3 +389,23 @@ These are cheap to include in the initial database and service design and expens
 8. **Domain events (`session.finished`, `block.created`, `user.registered`).** Progression, notifications and achievements plug in later without changing the `sessions` module.
 9. **Privacy settings** (presence visibility, friend-request policy, spectating) and **locale** in `UserSettings`, so server-side notifications and presence respect them from the start.
 10. **Idempotency keys and ledgers** (`XpLedger.sourceKey`, `MatchResult.sessionId`). Retries and replays of jobs are safe by design.
+
+## 12. Quality attributes and targets
+
+These targets make the architecture testable. All numeric values are **Assumptions** until Phase 1 measurements and the hosting decision (Q-08).
+
+| Attribute | Target | How it is ensured | Verified by |
+|---|---|---|---|
+| Correctness of rules | Identical state hashes for the same action log under every authority | Pure engines, shared runtime (D-29) | Authority-independence test; conformance kit |
+| Fairness | Unpredictable but verifiable randomness; no hidden-information leaks | ChaCha20 + commit–reveal (D-31); per-viewer projections | Leak tests; commit–reveal verification test |
+| Integrity of rankings | Ratings change only through server finalization | D-20, S-C2 controls | Architecture test; idempotent finalization test |
+| Responsiveness | Online action round-trip p95 < 150 ms in-region; board input feedback < 50 ms | Stateless authority, small payloads, SVG rendering | Load tests; UI performance budgets ([TESTING_STRATEGY.md §6](TESTING_STRATEGY.md#6-performance-budgets-initial-assumption)) |
+| Availability | Single-instance MVP; zero lost matches on instance crash from Phase 3 | PostgreSQL log + Redis rebuild (D-30) | Chaos test (kill an instance mid-session) |
+| Scalability | Horizontal scale of the server without sticky authority | D-30, Redis Streams adapter | SP-07 and Phase 3 load tests |
+| Resilience to mobile networks | Resume after background or network change without lost or duplicated actions | `seq` resume, `actionId` idempotency, server clocks | SP-06; reconnection e2e tests |
+| Security | No open Critical/High findings at release | [SECURITY.md](SECURITY.md) controls; SDL gates | Release gate ([TESTING_STRATEGY.md §8](TESTING_STRATEGY.md#8-release-quality-gates)) |
+| Privacy | Minimal personal data; classified retention | P0–P2 classification ([DATABASE_SCHEMA.md §1](DATABASE_SCHEMA.md#1-conventions-recommended)) | Retention jobs; privacy review (Q-13) |
+| Accessibility | WCAG 2.2 AA | Tokens with verified contrast, keyboard play, screen-reader labels | Automated checks + manual screen-reader pass |
+| Localizability | 100% key parity `fa`/`en`; correct RTL | Logical CSS, i18n checks | CI key check; visual snapshots in both directions |
+| Portability | Same UI on Windows, macOS, Linux, Android; iOS possible | D-04 single app; platform ports | Per-platform smoke tests; support-status vocabulary |
+| Maintainability | No dependency-rule violations; one engine per game | D-27 rules; package introduction schedule | `dependency-cruiser` gate |

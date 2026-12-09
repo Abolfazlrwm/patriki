@@ -8,6 +8,7 @@
 
 > **Labels:** **Verified** · **Recommended** · **Assumption** · **Open Question** · **Risk**.
 > **Severity scale:**
+>
 > - **Critical:** systemic compromise of accounts, ranking integrity or infrastructure; blocks any public release.
 > - **High:** serious harm to users or integrity; must be fixed before public online launch.
 > - **Medium:** limited impact or requires preconditions; fix before general availability.
@@ -75,6 +76,7 @@ flowchart LR
 | S-H9 | Chat abuse | Harassment, spam, illegal content, offensive drawings; abuse of minors | Report, block and mute; profanity filter (fa/en); rate limits; moderation queue with evidence snapshots; age policy (Q-14); host kick; new-account restrictions; drawing reports with frame capture | 3–4 |
 | S-H10 | Update and distribution integrity | Unsigned or debug-signed builds; tampered updates. **Verified:** Poly Arena release APK signed with debug keys; PlotaGame unsigned and ad-hoc signed | Release keystore (Play App Signing); Authenticode and notarization (Q-09); Tauri updater signature verification with offline-held keys; checksums and attestations | 6 |
 | S-H11 | Transport security | Plaintext online traffic or downgraded TLS | HTTPS and WSS only; HSTS for the web target; TLS 1.2+ at the proxy; certificate pinning **not** planned (operational risk), re-evaluate later | 3 |
+| S-H12 | Game action manipulation / fairness | **Predictable randomness:** a non-cryptographic PRNG (or a seed visible to clients) lets a player predict dice, shuffles or word choices. Found in the Phase 0 review of this plan's first SDK draft (sfc32) | Deterministic ChaCha20 stream (`@noble/ciphers`) keyed by a 256-bit authority secret; commitment published at start and secret revealed at the end; RNG state excluded from every view and event (conformance leak test); non-cryptographic PRNGs only for AI noise ([ADR-0009](adr/ADR-0009-deterministic-cryptographic-randomness.md)) | 2–4 |
 
 ### Medium
 
@@ -109,7 +111,7 @@ flowchart LR
 | Static analysis | GitHub CodeQL (JS/TS, Kotlin, Rust where supported), ESLint security rules | Required on PR |
 | Dependency scanning | OSV-Scanner or `pnpm audit`, `cargo audit`/`cargo deny`, Dependabot or Renovate | High and critical fail the PR (with a waiver process) |
 | Secret scanning | GitHub secret scanning + push protection | Required |
-| License policy | Allowlist check (see [LICENSE_AUDIT.md §7](LICENSE_AUDIT.md#7-license-policy-for-patriki)) | Required |
+| License policy | Allowlist check (see [LICENSE_AUDIT.md §8](LICENSE_AUDIT.md#8-license-policy-for-patriki)) | Required |
 | SBOM and provenance | CycloneDX (`@cyclonedx/cyclonedx-npm`, Apache-2.0) + GitHub artifact attestations | Release |
 | Security tests | Authorization matrix tests, forged-payload tests, rate-limit tests, leak tests, fuzzing of protocol schemas (fast-check) | CI |
 | Review | Security checklist on PRs touching auth, gateways, sessions or platform plugins; threat-model update per phase | Phase gate |
@@ -120,3 +122,15 @@ flowchart LR
 - Ability to revoke all sessions for a user and globally (JWT key rotation plus refresh-family revocation).
 - A kill switch per game and feature (catalog flags) and per client version (`minClientVersion`).
 - Audit log for staff actions; documented contact for vulnerability reports (`SECURITY.md` policy section added in Phase 6).
+
+## 5. Standards alignment (Recommended)
+
+| Area | Reference used for requirements and reviews |
+|---|---|
+| Web and API security | OWASP Application Security Verification Standard (ASVS), latest release at Phase 3 start; OWASP Top 10 |
+| Mobile app security | OWASP Mobile Application Security Verification Standard (MASVS) for the Android app |
+| Passwords and authenticators | NIST SP 800-63B-4 ([S-51](SOURCES.md#5-standards-security-and-content-primary)) and the OWASP Password Storage Cheat Sheet ([S-50](SOURCES.md#5-standards-security-and-content-primary)) |
+| Accessibility (a safety and inclusion requirement) | WCAG 2.2 AA ([UI_GUIDELINES.md](UI_GUIDELINES.md)) |
+| Supply chain | SLSA-style provenance through GitHub artifact attestations; CycloneDX SBOMs |
+
+Version numbers of OWASP standards are fixed when Phase 3 starts and recorded in a decision record, so requirements do not drift during implementation.

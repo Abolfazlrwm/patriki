@@ -4,7 +4,8 @@
 |---|---|
 | **Status** | Phase 0 proposal. **No implementation yet.** Interfaces below are design proposals to be implemented and refined in Phase 1. |
 | **Package** | `packages/game-sdk` (`@patriki/game-sdk`) |
-| **Related** | [HYBRID_NETWORKING.md](HYBRID_NETWORKING.md), [ARCHITECTURE.md §7–8](ARCHITECTURE.md#7-monorepo-structure--evaluation-of-the-proposal), [TESTING_STRATEGY.md](TESTING_STRATEGY.md) |
+| **Related** | [HYBRID_NETWORKING.md](HYBRID_NETWORKING.md), [ARCHITECTURE.md §7–8](ARCHITECTURE.md#7-monorepo-structure--evaluation-of-the-proposal), [TESTING_STRATEGY.md](TESTING_STRATEGY.md), [ADR-0003](adr/ADR-0003-shared-session-runtime-and-three-authorities.md), [ADR-0009](adr/ADR-0009-deterministic-cryptographic-randomness.md) |
+| **Verification** | All TypeScript blocks in §4 compile together under TypeScript 6.0.3 with `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` (checked during the Phase 0 review in a scratch project; nothing is implemented) |
 
 > **Labels:** **Verified** · **Recommended** · **Assumption** · **Open Question** · **Risk**.
 
@@ -13,6 +14,7 @@
 ## 1. Goals and non-goals
 
 **Goals**
+
 - One deterministic rules engine per game, used unchanged by the **server authority**, the **LAN host authority** and the **offline local authority**.
 - Adding a game means adding a package under `games/<id>`, **without modifying core application code**.
 - Hidden information is protected by construction: per-viewer projections and event visibility.
@@ -20,6 +22,7 @@
 - AI plugs in as just another player controller and never sees more than a human in the same seat.
 
 **Non-goals (for the SDK)**
+
 - Networking, persistence, authentication and UI chrome. These belong to `net`, `apps/server` and `apps/web`.
 - Physics or continuous simulation for arcade games. A `tick`-based extension will be designed when the first arcade game is scheduled (D-21).
 
@@ -106,6 +109,9 @@ export type JsonValue =
 
 /** Standard Schema v1 (implemented by zod 4). Type-only import from @standard-schema/spec. */
 export type Schema<T> = import('@standard-schema/spec').StandardSchemaV1<unknown, T>;
+
+/** 256-bit authority secret encoded as 64 hexadecimal characters (see §4.11 and §6). */
+export type RngSeed = string;
 ```
 
 ### 4.2 GameMetadata and GameConfig
@@ -344,6 +350,22 @@ export declare function restoreSession<C, S, A, V, E extends GameEvent>(
 ): GameSession<C, S, A, V, E>;
 ```
 
+Session lifecycle (identical under every authority):
+
+```mermaid
+stateDiagram-v2
+    [*] --> waiting
+    waiting --> active: all seats filled and start requested
+    waiting --> aborted: lobby timeout or host cancels
+    active --> paused: LAN host pauses or every human seat disconnected
+    paused --> active: resume or reconnect within grace
+    active --> finished: rules end, resignation, timeout or agreed draw
+    active --> aborted: abandoned before the minimum number of moves
+    paused --> aborted: grace expired with no human seat left
+    finished --> [*]
+    aborted --> [*]
+```
+
 ### 4.7 GameSerializer
 
 ```ts
@@ -428,6 +450,34 @@ export interface GameReplay {
 }
 ```
 
+### 4.11 Randomness (`@patriki/game-sdk/rng`)
+
+```ts
+/**
+ * Deterministic, cryptographically strong random stream (ChaCha20 keystream, ADR-0009).
+ * Lives inside the game state, is advanced purely, and MUST be excluded from every view.
+ */
+export interface RngState {
+  readonly algorithm: 'chacha20';
+  readonly key: string;     // 32-byte key derived from the RngSeed, base64url
+  readonly counter: number; // number of 32-bit words consumed so far
+}
+
+/** Derives the stream key from the authority secret: key = SHA-256("patriki-rng" ‖ seed). */
+export declare function rngFromSeed(seed: RngSeed): RngState;
+
+/** Pure step: returns the next 32-bit unsigned value and the advanced state. */
+export declare function nextUint32(rng: RngState): readonly [value: number, next: RngState];
+
+/** Unbiased integer in [0, maxExclusive) using rejection sampling (e.g. a die: maxExclusive = 6). */
+export declare function nextInt(rng: RngState, maxExclusive: number): readonly [value: number, next: RngState];
+
+/** Commitment published when an online session starts: hex(SHA-256(sessionId ‖ seed)). */
+export declare function seedCommitment(sessionId: string, seed: RngSeed): string;
+```
+
+The implementation uses `@noble/ciphers` (ChaCha20) and `@noble/hashes` (SHA-256), both MIT and synchronous. Engines therefore stay pure and do not need the asynchronous WebCrypto API.
+
 ## 5. Action validation pipeline
 
 Every authority runs the same steps; steps 3–10 live in the shared runtime.
@@ -458,13 +508,17 @@ flowchart TD
    - no `Date.now()`, `Math.random()` or `crypto` (enforced by lint rules on `games/*/src/engine/**`).
 2. Integer arithmetic is preferred; floating-point results must not affect control flow unless rounded deterministically.
 3. Iteration order must be explicit (arrays; never rely on object-key order for logic).
-4. **Seeded RNG:** a small pure-functional PRNG (for example `sfc32`) whose state lives **inside the game state**. `next(rng) → [value, nextRng]`. The authority supplies the seed in `setup`.
+4. **Outcome-affecting randomness** (dice, shuffles, word choices) uses the deterministic **ChaCha20** stream of §4.11 ([ADR-0009](adr/ADR-0009-deterministic-cryptographic-randomness.md)):
+   - the stream state lives **inside the game state** and advances purely: `nextInt(rng, 6) → [die, nextRng]`;
+   - the authority supplies the seed in `setup`;
+   - a non-cryptographic PRNG such as `sfc32` is **not** acceptable here, because observed outputs could in principle reveal its state and let a player predict future dice;
+   - non-cryptographic PRNGs remain allowed for AI search noise and test-data generation.
 5. **Fair randomness online (Recommended):**
-   - the server generates a 256-bit seed and publishes `seedCommitment = SHA-256(sessionId ‖ seed)` at start;
+   - the server generates a 256-bit seed with a CSPRNG and publishes `seedCommitment = SHA-256(sessionId ‖ seed)` when the session starts;
    - dice are revealed only through events;
-   - the seed is revealed at the end, so anyone can replay and verify every roll.
+   - the seed is revealed when the session ends, so anyone can replay and verify every roll.
 
-   The seed is never sent to clients during play, because that would let a client predict dice. Offline and LAN use locally generated seeds (trusted host).
+   The seed and the RNG state are never sent to clients during play; `view()` must exclude them, and the conformance **leak test** enforces it. Offline and LAN use locally generated seeds (trusted host).
 6. **Desync detection:** authorities attach `stateHash` to keyframes. Conformance tests replay action logs and compare hashes.
 
 ## 7. Serialization
@@ -542,6 +596,6 @@ No edits to `apps/*` source code, `net` or `protocol` are required.
 | Serializer round-trip | `deserialize(serialize(s))` deep-equals `s` for generated states (fast-check) |
 | Validate/apply consistency | Every `legalActions` element validates ok and applies without throwing; random malformed actions are rejected |
 | Random playouts | N seeded random games terminate with a valid `GameResult` (placements cover all seats) |
-| Leak test | Hidden-information games: no cross-seat secrets in views or events |
+| Leak test | No cross-seat secrets in views or events (hands, the Draw & Guess word); the RNG seed and stream state never appear in any view or event |
 | Golden logs | Hand-verified action logs (e.g. chess perft positions, scholar's mate, backgammon bear-off) yield expected states and results |
 | AI contract | Returns a legal action within budget; deterministic for a fixed seed; respects `AbortSignal` |

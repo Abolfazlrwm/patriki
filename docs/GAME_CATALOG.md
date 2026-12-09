@@ -20,12 +20,12 @@
 |---|---|
 | Implementation complexity | **1–2.** About 250 lines of engine in comparable projects (PlotaGame's C++ engine has 245 lines, **Verified**) |
 | Rules complexity | **1.** 7×6 grid, gravity drop, four in a line; draw on full board. Optional variants later (e.g. 8×7, PopOut) |
-| AI requirements | Alpha-beta with bitboards (BigInt or two 32-bit halves in TS); expert level can search deep or use an opening book. The game is solved (first player wins with perfect play), so "expert" must still be beatable or clearly labelled |
+| AI requirements | Alpha-beta with bitboards (BigInt or two 32-bit halves in TS); expert level can search deep or use an opening book. The game is solved (first player wins with perfect play), so "expert" must still be beatable or clearly labeled |
 | Multiplayer requirements | 1v1 turn-based; small actions (column index); ideal for async play |
-| UI requirements | SVG grid, drop animation, win-line highlight; colour-blind-safe discs (shape/pattern markers); keyboard column selection |
+| UI requirements | SVG grid, drop animation, win-line highlight; color-blind-safe discs (shape/pattern markers); keyboard column selection |
 | Desktop / Mobile | ★★★ / ★★★ (portrait-friendly) |
 | LAN / Offline | ★★★ / ★★★ (AI + hot-seat) |
-| Rated online | Yes (Glicko-2); colours alternate in rematches to offset first-move advantage |
+| Rated online | Yes (Glicko-2); colors alternate in rematches to offset first-move advantage |
 | Testing | Win detection in all four directions; full-board draw; illegal column; property tests (random playouts); AI returns a legal move within budget; perfect-play regression positions |
 | Role | **SDK reference game.** Smallest end-to-end proof of engine → runtime → authority → renderer → AI in all three modes |
 
@@ -51,12 +51,12 @@
 | Implementation complexity | **3.** Move generation with dice combinations is the hard part |
 | Rules complexity | **3–4.** Entering from the bar, hitting blots, bearing off, the "must use both dice / larger die" rules, doubles (four moves), gammons and backgammons. Doubling cube and Crawford rule for match play are **future** (MVP: single games with gammon scoring, cube off) |
 | AI requirements | Expectiminimax (1–2 ply over the 21 dice outcomes) with a heuristic evaluation (pip count, blots, points made, primes, home-board strength). A neural evaluator (TD-learning) is a future option. **No GNU Backgammon code or weights** (GPL) |
-| Multiplayer requirements | 1v1; **server-side dice with commit–reveal seeds** ([GAME_SDK.md §6](GAME_SDK.md#6-determinism-and-randomness)) so players can verify fairness; clocks; async play suits it well |
+| Multiplayer requirements | 1v1; **dice from a deterministic ChaCha20 stream with commit–reveal seeds** (D-31, [GAME_SDK.md §6](GAME_SDK.md#6-determinism-and-randomness)), unpredictable during play and verifiable afterwards; clocks; async play suits it well |
 | UI requirements | SVG board (24 points, bar, home); dice animation; drag or tap-to-move with legal-destination hints; undo **within the current turn before confirming**; auto-bear-off option. Direction of play is a *rule-level* orientation (board flip option), not RTL mirroring |
 | Desktop / Mobile | ★★★ / ★★ (landscape preferred on phones; portrait layout needs design work) |
 | LAN / Offline | ★★★ / ★★★ |
 | Rated online | Yes (Glicko-2); luck is accepted (pool `backgammon:single`) |
-| Testing | Exhaustive move-generation tests for all dice combinations from curated positions; "must use maximum dice" rule cases; bear-off edge cases; RNG determinism and commit–reveal verification; AI legality; statistical dice fairness test (chi-square on 10^6 seeded rolls) |
+| Testing | Exhaustive move-generation tests for all dice combinations from curated positions; "must use maximum dice" rule cases; bear-off edge cases; RNG determinism, unpredictability by construction (ChaCha20) and commit–reveal verification; AI legality; statistical dice fairness test (chi-square on 10^6 seeded rolls) |
 | Cultural note | Backgammon (*Takhte Nard*) is widely played in Iran (**Assumption:** high appeal for the Persian audience; validate in user research) |
 
 ### 1.4 Draw & Guess
@@ -67,8 +67,8 @@
 | Rules complexity | **2.** Drawer picks 1 of 3 words; others guess in chat; points by speed; drawer earns per correct guesser; progressive letter hints (e.g. at 60% and 30% of the timer, a pattern observed in Playhouse); rotation until every player has drawn N times |
 | AI requirements | **No AI opponents** (would need sketch recognition and generation; out of scope). Offline AI is **not applicable** |
 | Multiplayer requirements | 3–12 players (upper bound **Assumption**, to be load-tested), spectators, late join between rounds; real-time stroke streaming; guesses intercepted server-side so correct answers never leak to others (pattern from Playhouse `handle_chat`) |
-| Stroke protocol | Normalized coordinates in [0,1]; colour and width whitelist; caps (e.g. 300 strokes per round, 2,000 points per stroke, batched points every 50 ms); only the current drawer may draw; volatile broadcast plus a capped stroke log for late joiners (OPL bounds pattern) |
-| UI requirements | Canvas 2D with pointer events (pen, touch, mouse); smoothing; undo-last-stroke and clear; colour and size palette; responsive canvas keeping the aspect ratio; chat with guess feedback ("close!"); word hint display in **both scripts** (Persian words shown RTL, with letter-count hints adapted to Persian letters — see content notes) |
+| Stroke protocol | Normalized coordinates in [0,1]; color and width whitelist; caps (e.g. 300 strokes per round, 2,000 points per stroke, batched points every 50 ms); only the current drawer may draw; volatile broadcast plus a capped stroke log for late joiners (OPL bounds pattern) |
+| UI requirements | Canvas 2D with pointer events (pen, touch, mouse); smoothing; undo-last-stroke and clear; color and size palette; responsive canvas keeping the aspect ratio; chat with guess feedback ("close!"); word hint display in **both scripts** (Persian words shown RTL, with letter-count hints adapted to Persian letters — see content notes) |
 | Content | Separate curated word lists for `fa` and `en` with difficulty tiers and a family-safe default set. **Must be original or licensed** (Open Question Q-07). Persian specifics: normalize Arabic/Persian letter variants (ي/ی, ك/ک), ignore ZWNJ and diacritics when matching guesses, and accept common spelling variants |
 | Moderation | Report drawing or user; host can kick; profanity filter for chat (fa/en lists); no replay storage by default (privacy) |
 | Desktop / Mobile | ★★★ / ★★★ (drawing on phones is natural) |
@@ -116,7 +116,7 @@ flowchart LR
 | SVG grid board primitives (cells, highlights, coordinates, focus ring) | Four in a Row, Chess, Othello, Checkers, Gomoku, Dots & Boxes, Minesweeper | `packages/ui` (board primitives) |
 | Alpha-beta / negamax with TT and iterative deepening | Four in a Row, Chess, Othello, Checkers, Gomoku, Dots & Boxes | `game-sdk/ai` (from Phase 2) |
 | Expectiminimax | Backgammon (and future dice games) | `game-sdk/ai` |
-| Seeded RNG and commit–reveal | Backgammon, Draw & Guess word selection, card shuffles | `game-sdk/rng` |
+| Deterministic cryptographic RNG (ChaCha20) and commit–reveal | Backgammon, Draw & Guess word selection, card shuffles | `game-sdk/rng` |
 | Clocks (real-time and correspondence) | All turn-based games | `game-sdk/runtime` |
 | Hidden-information views and event visibility | Draw & Guess, card games, Mafia | `game-sdk` contracts |
 | Chat with interception hooks | Draw & Guess, Mafia, all rooms | `apps/server` chat module + session hook |
