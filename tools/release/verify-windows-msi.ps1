@@ -1,0 +1,144 @@
+# MSI checks: fresh per-machine install, launch, uninstall; upgrade from the previous release's
+# MSI; MSI and NSIS side by side. Needs an elevated (administrator) PowerShell, for example:
+#   Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File tools\release\verify-windows-msi.ps1 -Root <repo>'
+# Results go to .cache\msi-test.log (msiexec logs to .cache\msi-*.log). Refuses to run when any
+# patriki installation is registered or C:\Program Files\patriki exists.
+# Tauri's MSI takes INSTALLDIR from HKCU\Software\patriki contributors\patriki, which the NSIS
+# installer writes and a normal NSIS uninstall leaves behind. The script exports that key, removes
+# it for the default-location tests, restores it at the end and then records (without failing)
+# where the MSI installs while the key is present.
+param(
+  [string]$Root = (Resolve-Path .).Path,
+  [string]$OldVersion = '0.3.0'
+)
+$ErrorActionPreference = 'Stop'
+Set-Location $Root
+$version = (Get-Content -Raw -Encoding UTF8 "$Root\apps\desktop\src-tauri\tauri.conf.json" | ConvertFrom-Json).version
+New-Item -ItemType Directory -Force "$Root\.cache" | Out-Null
+$log = "$Root\.cache\msi-test.log"
+"MSI test started $(Get-Date -Format o) as $([Security.Principal.WindowsIdentity]::GetCurrent().Name)" | Set-Content -Encoding utf8 $log
+# Write-Host, not Write-Output: functions below return values, which output would corrupt.
+function Note([string]$text) { $text | Add-Content -Encoding utf8 $log; Write-Host $text }
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+Note "Elevated: $isAdmin; testing $version, upgrade from $OldVersion"
+if (-not $isAdmin) { Note 'BLOCKED not elevated'; exit 2 }
+$old = "$Root\release\$OldVersion\patriki_${OldVersion}_x64_en-US.msi"
+$new = "$Root\apps\desktop\src-tauri\target\release\bundle\msi\patriki_${version}_x64_en-US.msi"
+$nsis = "$Root\apps\desktop\src-tauri\target\release\bundle\nsis\patriki_${version}_x64-setup.exe"
+$installDir = "$env:ProgramFiles\patriki"
+# The Tauri MSI creates Start Menu\Programs\patriki\patriki.lnk, a Public Desktop shortcut and an
+# "Uninstall patriki" shortcut inside the installation folder.
+$commonShortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'patriki\patriki.lnk'
+$uninstallShortcut = Join-Path $installDir 'Uninstall patriki.lnk'
+$desktopShortcut = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'patriki.lnk'
+$userShortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'patriki.lnk'
+$userData = Join-Path $env:LOCALAPPDATA 'io.github.abolfazlrwm.patriki'
+$userDataBefore = Test-Path -LiteralPath $userData
+$uninstallRoots = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+function Entries { Get-ItemProperty $uninstallRoots -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'patriki' }
+if (Entries) { Note 'BLOCKED an existing patriki installation is registered; not proceeding'; exit 3 }
+if (Test-Path -LiteralPath $installDir) { Note "BLOCKED $installDir already exists; not proceeding"; exit 3 }
+$nsisKey = 'HKCU:\Software\patriki contributors\patriki'
+$nsisKeyBackup = "$Root\.cache\nsis-location-key.reg"
+$nsisKeyFound = Test-Path $nsisKey
+if ($nsisKeyFound) {
+  $previous = (Get-ItemProperty $nsisKey).'(default)'
+  Note "NSIS location key present (default value: $previous); exported and removed for the default-location tests"
+  # reg.exe reports success on stderr; run it through cmd so that is not an error record.
+  cmd /c "reg export `"HKCU\Software\patriki contributors\patriki`" `"$nsisKeyBackup`" /y >nul 2>&1"
+  if ($LASTEXITCODE -ne 0) { throw 'Could not export the NSIS location key.' }
+  Remove-Item $nsisKey -Recurse
+}
+$failures = 0
+function Check([bool]$ok, [string]$label) {
+  if ($ok) { Note "PASS $label" } else { Note "FAIL $label"; $script:failures++ }
+}
+function Msi([string]$arguments, [string]$name) {
+  $p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList "$arguments /qn /norestart /l*v `"$Root\.cache\msi-$name.log`""
+  Note "msiexec $name -> exit code $($p.ExitCode)"
+  return [int]$p.ExitCode
+}
+function Assert-Installed([string]$version, [string]$label) {
+  $entries = @(Entries)
+  Check ($entries.Count -eq 1) "${label}: exactly one patriki uninstall entry (found $($entries.Count))"
+  if ($entries.Count -ge 1) {
+    $e = $entries[0]
+    Check ($e.DisplayVersion -eq $version) "${label}: registered version $($e.DisplayVersion)"
+    Check ($e.Publisher -eq 'patriki contributors') "${label}: publisher '$($e.Publisher)'"
+    Check ($e.PSPath -like '*HKEY_LOCAL_MACHINE*') "${label}: per-machine registration (HKLM)"
+    Check ($e.UninstallString -match 'MsiExec') "${label}: uninstall via Windows Installer ($($e.UninstallString))"
+  }
+  $exe = Join-Path $installDir 'patriki-desktop.exe'
+  Check (Test-Path -LiteralPath $exe) "${label}: $exe exists"
+  if (Test-Path -LiteralPath $exe) {
+    $info = (Get-Item -LiteralPath $exe).VersionInfo
+    Check ($info.ProductVersion -eq $version -and $info.FileVersion -eq $version) "${label}: executable version $($info.ProductVersion)"
+  }
+  foreach ($file in 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.txt') { Check (Test-Path -LiteralPath (Join-Path $installDir $file)) "${label}: $file installed" }
+  foreach ($link in $commonShortcut, $desktopShortcut) {
+    Check (Test-Path -LiteralPath $link) "${label}: shortcut $link"
+    if (Test-Path -LiteralPath $link) {
+      $target = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
+      Check ($target -eq $exe) "${label}: shortcut target $target"
+    }
+  }
+  Check (Test-Path -LiteralPath $uninstallShortcut) "${label}: 'Uninstall patriki' shortcut in the installation folder"
+}
+function Assert-Removed([string]$label) {
+  Check (@(Entries).Count -eq 0) "${label}: no uninstall entry left"
+  Check (-not (Test-Path -LiteralPath (Join-Path $installDir 'patriki-desktop.exe'))) "${label}: executable removed"
+  Check (-not ((Test-Path -LiteralPath $commonShortcut) -or (Test-Path -LiteralPath $desktopShortcut) -or (Test-Path -LiteralPath $uninstallShortcut))) "${label}: Start Menu and desktop shortcuts removed"
+  if ($userDataBefore) { Check (Test-Path -LiteralPath $userData) "${label}: user app data kept" }
+}
+function Launch-Check([string]$label) {
+  $exe = Join-Path $installDir 'patriki-desktop.exe'
+  $env:WEBVIEW2_USER_DATA_FOLDER = "$Root\.cache\msi-profile"
+  $app = Start-Process -PassThru -FilePath $exe
+  Start-Sleep -Seconds 6
+  $alive = -not $app.HasExited
+  Check $alive "${label}: installed app starts and keeps running"
+  if ($alive) { $null = $app.CloseMainWindow(); if (-not $app.WaitForExit(10000)) { Stop-Process -Id $app.Id -Force } }
+  Check ($app.HasExited) "${label}: app closes"
+}
+try {
+  # 1. Fresh install, launch, uninstall
+  if ((Msi "/i `"$new`"" 'fresh-install') -eq 0) { Assert-Installed $version "fresh $version"; Launch-Check "fresh $version" } else { $failures++ }
+  if ((Msi "/x `"$new`"" 'fresh-uninstall') -eq 0) { Assert-Removed "uninstall $version" } else { $failures++ }
+  # 2. Upgrade from the previous release's MSI, then uninstall
+  if ((Msi "/i `"$old`"" 'old-install') -eq 0) { Assert-Installed $OldVersion "install $OldVersion" } else { $failures++ }
+  if ((Msi "/i `"$new`"" 'upgrade') -eq 0) { Assert-Installed $version "upgrade $OldVersion -> $version"; Launch-Check "upgraded $version" } else { $failures++ }
+  if ((Msi "/x `"$new`"" 'upgrade-uninstall') -eq 0) { Assert-Removed 'uninstall after upgrade' } else { $failures++ }
+  # 3. MSI and NSIS side by side (separate products: per-machine vs per-user)
+  if ((Msi "/i `"$new`"" 'coexist-install') -eq 0) {
+    $nsisDir = "$Root\.cache\msi-nsis-coexist"
+    $p = Start-Process -Wait -PassThru -FilePath $nsis -ArgumentList "/S /D=$nsisDir"
+    Note "NSIS install next to the MSI -> exit code $($p.ExitCode)"
+    $entries = @(Entries)
+    Note ("Registered entries side by side: " + (($entries | ForEach-Object { "$($_.PSChildName) $($_.DisplayVersion) $(if ($_.PSPath -like '*HKEY_LOCAL_MACHINE*') {'HKLM'} else {'HKCU'})" }) -join '; '))
+    Check ($entries.Count -eq 2) 'MSI and NSIS register as two separate installations'
+    Check ((Test-Path -LiteralPath $commonShortcut) -and (Test-Path -LiteralPath $userShortcut)) 'both Start Menu shortcuts exist (all users and current user)'
+    $u = Start-Process -Wait -PassThru -FilePath (Join-Path $nsisDir 'uninstall.exe') -ArgumentList '/S'
+    for ($i = 0; $i -lt 40 -and (Test-Path -LiteralPath (Join-Path $nsisDir 'patriki-desktop.exe')); $i++) { Start-Sleep -Milliseconds 250 }
+    Note "NSIS uninstall -> exit code $($u.ExitCode)"
+    Check (-not (Test-Path -LiteralPath $userShortcut)) 'NSIS uninstall removed only its own shortcut'
+    Check (Test-Path -LiteralPath (Join-Path $installDir 'patriki-desktop.exe')) 'MSI installation untouched by the NSIS uninstall'
+    if ((Msi "/x `"$new`"" 'coexist-uninstall') -eq 0) { Assert-Removed 'MSI uninstall after coexistence' } else { $failures++ }
+    if (Test-Path -LiteralPath $nsisDir) { Remove-Item -LiteralPath $nsisDir -Recurse -Force }
+  } else { $failures++ }
+  # 4. Informational: with the NSIS location key present, where does the MSI install?
+  if ($nsisKeyFound) {
+    cmd /c "reg import `"$nsisKeyBackup`" >nul 2>&1"
+    if ((Msi "/i `"$new`"" 'with-nsis-key-install') -eq 0) {
+      $entry = @(Entries)[0]
+      Note "OBSERVED with the NSIS location key present, the per-machine MSI installed into: $($entry.InstallLocation)"
+      if ((Msi "/x `"$new`"" 'with-nsis-key-uninstall') -ne 0) { $failures++ }
+      Check (@(Entries).Count -eq 0) 'MSI installed via the NSIS location key uninstalls cleanly'
+    } else { $failures++ }
+  }
+} finally {
+  if ($nsisKeyFound -and !(Test-Path $nsisKey)) { cmd /c "reg import `"$nsisKeyBackup`" >nul 2>&1" }
+  if ($nsisKeyFound) { Note "NSIS location key restored: $(Test-Path $nsisKey)" }
+  if (Test-Path -LiteralPath "$Root\.cache\msi-profile") { Remove-Item -LiteralPath "$Root\.cache\msi-profile" -Recurse -Force -ErrorAction SilentlyContinue }
+  Note "MSI test finished: $failures failure(s)"
+}
+exit ([int]($failures -gt 0))

@@ -283,24 +283,53 @@ async function lab() {
   await expect(status()).toContainText('session has expired');
   check('logout, controlled recovery, new password, network failure and local credential clearing');
 }
-/** Old version: choose Persian (a stored setting) and confirm the old version number. */
+// Favorites and local statistics exist since 0.3.0; older versions only store settings.
+const oldVersion = process.env.PATRIKI_OLD_VERSION ?? '0.2.0';
+const oldHasProgress = !/^0\.[0-2]\./.test(oldVersion);
+/**
+ * Old version: store a favorite and a finished game (0.3.0 and later), choose Persian (a stored
+ * setting) and confirm the old version number.
+ */
 async function upgradeBefore() {
   const page = await launch(false, true);
+  if (oldHasProgress) {
+    if ((await page.locator('html').getAttribute('lang')) !== 'en')
+      await page.getByRole('button', { name: 'English' }).click();
+    await goto(page, '/games');
+    await page.getByTestId('favorite-hex').click();
+    await expect(page.getByTestId('favorite-hex')).toHaveAttribute('aria-pressed', 'true');
+    await goto(page, '/play/tic-tac-toe');
+    await expect(page.getByTestId('start-game')).toBeVisible();
+    await page.getByRole('radio', { name: 'Against the computer', exact: true }).click();
+    await page.getByTestId('start-game').click();
+    await page.getByTestId('resign').click();
+    await expect(page.getByTestId('result-panel')).toBeVisible();
+    await page.getByTestId('change-settings').click();
+    await expect(page.getByTestId('game-record')).toContainText('1 game, 0 won, 1 lost, 0 drawn');
+    check(`old version ${oldVersion}: Hex marked as favorite and a lost Tic-Tac-Toe game recorded`);
+  }
   if ((await page.locator('html').getAttribute('lang')) !== 'fa')
     await page.getByRole('button', { name: 'فارسی' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await goto(page, '/about');
-  const version = process.env.PATRIKI_OLD_VERSION ?? '0.2.0';
-  await expect(page.getByRole('textbox')).toHaveValue(
-    new RegExp(`^patriki ${version.replaceAll('.', '\\.')} \\| tauri \\| fa \\|`),
-  );
-  check(`old version ${version} installed, Persian chosen`);
+  await expect(page.getByRole('textbox')).toHaveValue(aboutLine(oldVersion));
+  check(`old version ${oldVersion} installed, Persian chosen`);
 }
 /** New version over the old one: the stored language survives, the new build runs, and a favorite is kept. */
 async function upgradeAfter() {
   const page = await launch(true, true);
   await goto(page, '/about');
   await expect(page.getByRole('textbox')).toHaveValue(aboutLine(appVersion));
+  if (oldHasProgress) {
+    await goto(page, '/games');
+    await expect(page.getByTestId('favorite-hex')).toHaveAttribute('aria-pressed', 'true');
+    await goto(page, '/play/tic-tac-toe');
+    // Persian UI: "1 game, 0 won, 1 lost, 0 drawn" with Persian or Latin digits.
+    await expect(page.getByTestId('game-record')).toContainText(/[1۱] بازی، [0۰] برد، [1۱] باخت، [0۰] مساوی/);
+    await goto(page, '/');
+    await expect(page.getByTestId('home-results-list').locator('li')).toHaveCount(1);
+    check(`upgrade kept the ${oldVersion} favorite, the game record and the recent result`);
+  }
   await goto(page, '/games');
   await expect(page.locator('[data-testid^="game-card-"]')).toHaveCount(30);
   await page.getByTestId('favorite-go').click();
