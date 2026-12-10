@@ -56,7 +56,7 @@ flowchart TB
 ## 3. Container view
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph client["Client application (apps/web inside a shell)"]
         ui["React screens and game renderers"]
         stores["Zustand stores and TanStack Query"]

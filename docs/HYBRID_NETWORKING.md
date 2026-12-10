@@ -254,22 +254,24 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant H as Host app (JS authority)
-    participant N as Host native layer (Rust or Kotlin)
-    participant J as Joining app
+    participant N as Host native layer
     participant JN as Joiner native layer
-    H->>N: startHost(port, mdns record)
-    N-->>H: listening on 0.0.0.0 port 47820 (or ephemeral)
-    N->>N: advertise _patriki._tcp (TXT: v, game, engineMajor, seats, codeRequired)
-    Note over H: Shows room code and QR (host IPs, port, joinToken)
-    J->>JN: browse _patriki._tcp or scan QR or manual entry
+    participant J as Joining app
+    H->>N: startHost(port, mDNS record)
+    N-->>H: listening on port 47820 (or ephemeral)
+    N->>N: advertise _patriki._tcp + TXT
+    Note over H: Shows room code and QR (IPs, port, joinToken)
+    J->>JN: browse mDNS, scan QR or enter address
     JN-->>J: host candidates
-    J->>JN: connect ws://host:47820 (native client bridge)
+    J->>JN: connect ws://host:port
     JN->>N: WebSocket connect
     J->>H: hello (protocolVersion, profile, joinToken or roomCode)
-    H-->>J: welcome (peerId, resumeToken) then session.snapshot
+    H-->>J: welcome (peerId, resumeToken), then session.snapshot
     J->>H: session.action ...
     H-->>J: session.events ...
 ```
+
+The host listens on all local interfaces (`0.0.0.0`) so other devices can connect; on Windows, accepting incoming connections triggers the firewall prompt described in §6.4. The mDNS TXT record carries `v` (LAN protocol version), `game`, `engineMajor`, `seats` and `codeRequired`, so joiners can hide incompatible hosts before connecting.
 
 ### 6.2 Hosting
 

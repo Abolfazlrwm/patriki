@@ -322,6 +322,7 @@ After Phase 0 was first delivered, every document was re-read and every importan
 | 18 | Code highlighting on the dark code slide used the light palette (contrast 1.41–3.38:1) | Dark palette; lowest contrast 6.21:1 |
 | 19 | The font notes claimed the bundled Vazirmatn files were upstream release v33.003 | Corrected: they come unchanged from Fontsource 5.3.1 (a Google Fonts build); the matching upstream release is unverified |
 | 20 | This report listed local absolute Windows paths, which do not work for other readers | Replaced with repository-relative links (§5) |
+| 21 | Six diagrams were 1,500–2,900 px wide, so GitHub shrank their text below a readable size; the entity-relationship diagram also omitted three entities | Re-laid out; the entity-relationship diagram split into three areas that show all 25 tables ([DATABASE_SCHEMA.md §2](DATABASE_SCHEMA.md#2-entity-relationship-overview)); the widest diagram is now about 1,280 px |
 
 ### 9.2 Additions
 
@@ -335,12 +336,12 @@ After Phase 0 was first delivered, every document was re-read and every importan
 
 | Check | Result |
 |---|---|
-| Internal links and anchors (`tools/docs-qa/check-docs.mjs`) | 36 Markdown files, 403 relative links: 0 problems |
+| Internal links and anchors (`tools/docs-qa/check-docs.mjs`) | 36 Markdown files, 404 relative links: 0 problems |
 | External links (`check-docs.mjs --external`) | 54 unique external links: all reachable |
 | Identifier consistency (D, Q, SP, TR, S risks, S/X sources), including the slides | All referenced IDs defined (31 decisions, 18 questions, 9 spikes, 11 technical risks, 32 security risks, 58 + 4 sources) |
 | markdownlint-cli2 (34 files; slide sources excluded because they contain Marp directives and HTML) | 0 findings |
 | cspell (US English) | No misspellings; the remaining unknown words are product names, game titles and technical terms |
-| Mermaid 11 parser | 20 diagrams, 0 failures |
+| Mermaid 11 parser | 22 diagrams, 0 failures; every diagram also rendered and checked for readability at GitHub's content width |
 | TypeScript 6.0.3 strict on the SDK proposals | 12 code blocks, 0 diagnostics |
 | WCAG contrast | All 25 design-token pairings and all 25 text/background pairs of the deck theme pass AA |
 | Persian text (code points and zero-width non-joiners) | Pass (Arabic forms appear only in normalization examples) |

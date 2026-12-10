@@ -32,7 +32,7 @@ For patriki it is a **high-quality behavioral reference, not a code source**:
 Source: `README.md` (Architecture section), `CMakeLists.txt`, `src/core/CMakeLists.txt`, `src/app/CMakeLists.txt`, `src/server/CMakeLists.txt`.
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph core["plota_core (static library, Qt Core + Network)"]
         rules["Rule engines (value types)"]
         search["Search.h generic alpha-beta"]

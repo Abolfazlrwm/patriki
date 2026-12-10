@@ -28,32 +28,57 @@
 
 ## 2. Entity-relationship overview
 
+The 26 entities fall into three areas, drawn separately so each diagram stays readable. `USER` appears in every diagram as the shared anchor. `GameHistory` is a view over `GameSession`, `GamePlayer` and `MatchResult`, so it is not drawn. Entity details are in §3.
+
+### 2.1 Identity and social graph
+
 ```mermaid
 erDiagram
     USER ||--|| USER_PROFILE : has
     USER ||--|| USER_SETTINGS : has
     USER ||--o{ AUTH_SESSION : "signs in via"
-    USER ||--o{ FRIEND_REQUEST : sends
+    USER ||--o{ VERIFICATION_TOKEN : "verifies with"
+    USER ||--o{ FRIEND_REQUEST : "sends or receives"
     USER ||--o{ FRIENDSHIP : "is part of"
-    USER ||--o{ BLOCKED_USER : blocks
+    USER ||--o{ BLOCKED_USER : "blocks or is blocked"
+```
+
+### 2.2 Rooms, game sessions and ratings
+
+```mermaid
+erDiagram
     GAME ||--o{ ROOM : "is played in"
     GAME ||--o{ GAME_SESSION : defines
     USER ||--o{ ROOM : hosts
     ROOM ||--o{ ROOM_MEMBER : contains
     USER ||--o{ ROOM_MEMBER : joins
     ROOM ||--o{ INVITATION : "invites to"
-    ROOM ||--o{ GAME_SESSION : starts
+    USER ||--o{ INVITATION : "sends or receives"
+    ROOM |o--o{ GAME_SESSION : starts
     GAME_SESSION ||--|{ GAME_PLAYER : seats
-    USER ||--o{ GAME_PLAYER : plays
+    USER |o--o{ GAME_PLAYER : plays
     GAME_SESSION ||--o{ GAME_ACTION : logs
     GAME_SESSION ||--o| MATCH_RESULT : "ends with"
     USER ||--o{ RATING : holds
     MATCH_RESULT ||--o{ RATING_HISTORY : produces
+    USER ||--o{ RATING_HISTORY : "has rating changes"
+```
+
+### 2.3 Progression, chat and moderation
+
+```mermaid
+erDiagram
+    GAME |o--o{ ACHIEVEMENT : "may scope"
     ACHIEVEMENT ||--o{ USER_ACHIEVEMENT : "is unlocked as"
     USER ||--o{ USER_ACHIEVEMENT : earns
+    USER ||--o{ XP_LEDGER : "accrues (Phase 5)"
     USER ||--o{ CHAT_MESSAGE : sends
-    USER ||--o{ REPORT : files
-    REPORT ||--o{ MODERATION_ACTION : "may lead to"
+    ROOM |o--o{ CHAT_MESSAGE : "is channel of"
+    GAME_SESSION |o--o{ CHAT_MESSAGE : "is channel of"
+    USER ||--o{ REPORT : "files or is reported in"
+    REPORT |o--o{ MODERATION_ACTION : "may lead to"
+    USER ||--o{ MODERATION_ACTION : "receives or performs"
+    USER |o--o{ AUDIT_LOG : "acts in"
 ```
 
 ## 3. Entities

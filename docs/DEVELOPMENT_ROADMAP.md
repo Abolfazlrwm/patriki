@@ -12,7 +12,7 @@
 ## 1. Phase overview
 
 ```mermaid
-flowchart LR
+flowchart TB
     p0["Phase 0: Audit and architecture (done)"] --> p1["Phase 1: Foundation and spikes"]
     p1 --> p2["Phase 2: Offline and LAN MVP"]
     p2 --> p3["Phase 3: Online core and social MVP"]

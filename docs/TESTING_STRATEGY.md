@@ -191,7 +191,7 @@ Run on every packaged artifact. This is the PlotaGame lesson of testing what is 
 ## 7. CI pipeline mapping
 
 ```mermaid
-flowchart LR
+flowchart TB
     pr["Pull request"] --> lint["Lint, typecheck, dependency rules, license policy, i18n keys"]
     lint --> unit["Unit + property (affected)"]
     unit --> integ["Server integration (service containers)"]
@@ -250,12 +250,12 @@ The Phase 0 documentation itself is tested; the same checks move into CI in Phas
 
 | Check | Tool | Result at the end of the Phase 0 review |
 |---|---|---|
-| Internal links and anchors resolve | `tools/docs-qa/check-docs.mjs` (no dependencies) | 0 broken links (403 links in 36 files) |
+| Internal links and anchors resolve | `tools/docs-qa/check-docs.mjs` (no dependencies) | 0 broken links (404 links in 36 files) |
 | External links answer | Same script with `--external` (needs network; 401/403/429 are listed for a manual browser check) | 54 of 54 reachable |
 | Identifier consistency (`D-`, `Q-`, `SP-`, `TR-`, `S-` risks, `S-` sources, `X-`) | Same script | Every referenced ID is defined |
 | Markdown structure | markdownlint-cli2 (line length disabled) | 0 findings |
 | Spelling (US English, technical dictionary) | cspell | Reviewed; British spellings normalized |
-| Diagrams | Mermaid 11 parser (all `mermaid` blocks) | All 20 diagrams parse |
+| Diagrams | Mermaid 11 parser (all `mermaid` blocks), then a render of each diagram with mermaid-cli to check its width | All 22 diagrams parse; none wider than about 1,280 px |
 | SDK interface proposals | TypeScript 6.0.3 `--strict` on the extracted code blocks | 0 diagnostics |
 | Color tokens | WCAG contrast formula | All semantic pairings pass after two fixes ([UI_GUIDELINES.md §2.2](UI_GUIDELINES.md#22-verified-contrast)) |
 | Persian text | Same script: Persian `ی`/`ک` instead of Arabic variants, and zero-width non-joiners in verb prefixes and plural or comparative suffixes (rules tested against a file with known violations) | Pass |

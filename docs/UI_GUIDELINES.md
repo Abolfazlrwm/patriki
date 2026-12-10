@@ -165,7 +165,7 @@ Rules:
 ## 4. Navigation structure
 
 ```mermaid
-flowchart TB
+flowchart LR
     app["patriki"] --> play["Play (home hub)"]
     app --> rooms["Rooms"]
     app --> friends["Friends"]
