@@ -11,11 +11,13 @@
     "build:desktop": "tauri build",
     "build:desktop:debug": "tauri build --debug --no-bundle",
     "icons": "tauri icon app-icon.svg",
-    "smoke:windows": "node scripts/smoke-windows.mjs"
+    "smoke:windows": "node scripts/smoke-windows.mjs",
+    "spike:webview2": "node scripts/spike-webview2.mjs"
   },
   "devDependencies": {
     "@patriki/web": "workspace:*",
     "@playwright/test": "1.65.2",
-    "@tauri-apps/cli": "2.13.0"
+    "@tauri-apps/cli": "2.13.0",
+    "ws": "8.23.1"
   }
 }

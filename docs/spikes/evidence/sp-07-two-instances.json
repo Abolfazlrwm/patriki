@@ -1,0 +1,47 @@
+{
+  "measuredAt": "2026-12-10T08:26:31.459Z",
+  "instances": [
+    "http://127.0.0.1:3411",
+    "http://127.0.0.1:3412"
+  ],
+  "affinity": {
+    "games": 455,
+    "concurrency": 100,
+    "completedGames": 455,
+    "failures": [],
+    "failureCount": 0,
+    "actionsAcknowledged": 10010,
+    "seconds": 77.5,
+    "actionsPerSecond": 129,
+    "ackLatencyMs": {
+      "p50": 264,
+      "p95": 974,
+      "p99": 1742,
+      "max": 2518
+    },
+    "integrity": {
+      "sessions": 455,
+      "actionsStored": 10010,
+      "sessionsWithGaps": 0,
+      "sessionsWithDuplicateActionIds": 0,
+      "verifiedResults": 455
+    }
+  },
+  "race": {
+    "sessionId": "8c1d8d12-7431-415c-9c75-0871278177dd",
+    "bob": "01a25f0f-9fba-7c95-bf56-4057f878c1f0",
+    "instanceA": [
+      "session.ack",
+      "session.events"
+    ],
+    "instanceB": [
+      "error:internal"
+    ],
+    "storedActions": [
+      {
+        "seq": 1,
+        "action_id": "race-move-on-a"
+      }
+    ]
+  }
+}

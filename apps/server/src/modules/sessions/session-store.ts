@@ -37,6 +37,8 @@ export interface StoredSession {
 type AnySession = GameSession<any, any, any, any, any>;
 
 const SNAPSHOT_TTL_SECONDS = 24 * 60 * 60;
+/** Waits for a pooled connection and bounds the transaction (Prisma's defaults are 2 s and 5 s). */
+export const TRANSACTION_OPTIONS = { maxWait: 5_000, timeout: 10_000 } as const;
 const snapshotKey = (sessionId: string) => `patriki:session:${sessionId}:snapshot`;
 
 export class SessionConflictError extends Error {
@@ -55,30 +57,27 @@ export class SessionStore {
   ) {}
 
   /**
-   * Appends one accepted action. The conditional update makes a gap or a concurrent writer fail the
-   * whole transaction instead of producing an out-of-order log.
+   * Appends one accepted action in a single statement: `last_seq` advances only from `seq - 1`, and
+   * the action row is inserted only if that update happened. Two writers for the same turn (for
+   * example two server instances) cannot both succeed, and no gap can appear. No interactive
+   * transaction is used, so no pooled connection is held while application code runs (SP-07).
    */
   async appendAction(sessionId: string, action: RecordedAction): Promise<void> {
     const payload = action.action as { readonly type?: unknown };
-    await this.prisma.$transaction(async (tx) => {
-      const advanced = await tx.gameSession.updateMany({
-        where: { id: sessionId, lastSeq: action.seq - 1, status: 'active' },
-        data: { lastSeq: action.seq },
-      });
-      if (advanced.count !== 1)
-        throw new SessionConflictError(`Session ${sessionId} is not at seq ${action.seq - 1}`);
-      await tx.gameAction.create({
-        data: {
-          sessionId,
-          seq: action.seq,
-          actionId: action.actionId,
-          seat: action.seat,
-          type: typeof payload.type === 'string' ? payload.type.slice(0, 64) : 'unknown',
-          payload: asJson(action.action),
-          at: BigInt(action.at),
-        },
-      });
-    });
+    const type = typeof payload.type === 'string' ? payload.type.slice(0, 64) : 'unknown';
+    const inserted = await this.prisma.$queryRaw<{ seq: number }[]>`
+      WITH advanced AS (
+        UPDATE game_sessions
+           SET last_seq = ${action.seq}, updated_at = now()
+         WHERE id = ${sessionId}::uuid AND last_seq = ${action.seq - 1} AND status = 'active'
+        RETURNING id
+      )
+      INSERT INTO game_actions (session_id, seq, action_id, seat, type, payload, at)
+      SELECT id, ${action.seq}, ${action.actionId}, ${action.seat}, ${type}, ${JSON.stringify(action.action)}::jsonb, ${BigInt(action.at)}
+        FROM advanced
+      RETURNING seq`;
+    if (inserted.length !== 1)
+      throw new SessionConflictError(`Session ${sessionId} is not at seq ${action.seq - 1}`);
   }
 
   /**
@@ -144,7 +143,7 @@ export class SessionStore {
           },
         },
       });
-    });
+    }, TRANSACTION_OPTIONS);
   }
 
   async load(sessionId: string): Promise<StoredSession | null> {

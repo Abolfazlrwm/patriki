@@ -30,6 +30,8 @@ export const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     HOST: z.string().min(1).default('127.0.0.1'),
     PORT: z.coerce.number().int().min(0).max(65_535).default(3317),
+    /** PostgreSQL connections per server instance (node-postgres pool). */
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(200).default(20),
     DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\/\S+$/, 'must be a postgresql:// URL'),
     REDIS_URL: z.string().regex(/^rediss?:\/\/\S+$/, 'must be a redis:// or rediss:// URL'),
     CORS_ORIGINS: z.string().default('').transform(list).pipe(z.array(origin).max(32)),
@@ -55,6 +57,7 @@ export interface AppConfig {
   readonly host: string;
   readonly port: number;
   readonly databaseUrl: string;
+  readonly databasePoolMax: number;
   readonly redisUrl: string;
   readonly corsOrigins: readonly string[];
   readonly httpRateLimitPerMinute: number;
@@ -84,6 +87,7 @@ export function loadConfig(source: Readonly<Record<string, string | undefined>>)
     host: env.HOST,
     port: env.PORT,
     databaseUrl: env.DATABASE_URL,
+    databasePoolMax: env.DATABASE_POOL_MAX,
     redisUrl: env.REDIS_URL,
     corsOrigins: env.CORS_ORIGINS,
     httpRateLimitPerMinute: env.HTTP_RATE_LIMIT_PER_MINUTE,

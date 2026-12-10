@@ -237,6 +237,41 @@ describe.skipIf(!integration)('HTTP limits and switches', () => {
     }
   });
 
+  // Regression (SP-07): a query through the non-transactional client inside the room-join
+  // transaction made every pooled connection wait for another one. With a two-connection pool and
+  // many concurrent joins this starved until the transactions expired.
+  it('starts many rooms concurrently with a tiny connection pool', async () => {
+    await resetDatabase();
+    const server = await startServer({ DATABASE_POOL_MAX: '2' });
+    try {
+      const pairs = await Promise.all(
+        Array.from({ length: 12 }, async (_, index) => {
+          const host = await guest(server.url, `Host ${index}`);
+          const visitor = await guest(server.url, `Visitor ${index}`);
+          const room = await api<{ code: string }>(server.url, '/rooms', {
+            token: host.token,
+            body: { gameId: 'connect-four' },
+          });
+          return { visitor, code: room.body.code };
+        }),
+      );
+      const started = Date.now();
+      const joins = await Promise.all(
+        pairs.map(({ visitor, code }) =>
+          api<{ sessionId: string | null }>(server.url, '/rooms/join', {
+            token: visitor.token,
+            body: { code },
+          }),
+        ),
+      );
+      expect(joins.map((join) => join.status)).toEqual(pairs.map(() => 200));
+      expect(joins.every((join) => typeof join.body.sessionId === 'string')).toBe(true);
+      expect(Date.now() - started).toBeLessThan(10_000);
+    } finally {
+      await server.close();
+    }
+  });
+
   it('hides the guest sign-in unless it is enabled', async () => {
     const server = await startServer({ AUTH_DEV_GUEST_ENABLED: 'false' });
     try {

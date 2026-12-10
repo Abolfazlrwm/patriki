@@ -8,7 +8,7 @@ import { AuditService } from '../../database/audit.service.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { GamesService } from './games.service.js';
-import type { Checkpoint } from './session-store.js';
+import { TRANSACTION_OPTIONS, type Checkpoint } from './session-store.js';
 
 export interface RoomJoinResult {
   readonly roomId: string;
@@ -58,7 +58,7 @@ export class RoomsService {
             tx,
           );
           return created;
-        });
+        }, TRANSACTION_OPTIONS);
         return { roomId: room.id, code: room.code, seat: 0, sessionId: null };
       } catch (error) {
         const codeTaken = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
@@ -109,7 +109,7 @@ export class RoomsService {
         return { roomId: room.id, code: room.code, seat, sessionId: null };
       const started = await this.#startSession(tx, room.id, room.gameId);
       return { roomId: room.id, code: room.code, seat, sessionId: started };
-    });
+    }, TRANSACTION_OPTIONS);
   }
 
   /** Room state for one of its members. */
@@ -143,7 +143,11 @@ export class RoomsService {
   }
 
   async #startSession(tx: Prisma.TransactionClient, roomId: string, gameId: string): Promise<string> {
-    const definition = await this.games.playable(gameId);
+    // Registry lookup only: a database query through the non-transactional client here would wait
+    // for a second pooled connection while this transaction holds one. Under load every connection
+    // ended up waiting that way (found by SP-07). The game was validated when the room was created.
+    const definition = this.games.definition(gameId);
+    if (!definition) throw new ApiError(HttpStatus.SERVICE_UNAVAILABLE, 'game.unavailable');
     const members = await tx.roomMember.findMany({
       where: { roomId, leftAt: null },
       orderBy: { seat: 'asc' },

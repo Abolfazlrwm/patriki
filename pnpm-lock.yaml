@@ -257,6 +257,9 @@ importers:
       '@tauri-apps/cli':
         specifier: 2.13.0
         version: 2.13.0
+      ws:
+        specifier: 8.23.1
+        version: 8.23.1
 
   apps/mobile:
     dependencies:

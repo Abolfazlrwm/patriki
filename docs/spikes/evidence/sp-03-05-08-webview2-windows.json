@@ -1,0 +1,39 @@
+{
+  "measuredAt": "2026-12-10T07:59:25.278Z",
+  "shell": "Tauri 2.13 / WebView2",
+  "sp03": {
+    "url": "ws://127.0.0.1:3810",
+    "openMs": 25,
+    "roundTrip1000Ms": 97,
+    "inOrder": true,
+    "count": 1000
+  },
+  "sp05": {
+    "origin": "http://tauri.localhost",
+    "persistedBefore": false,
+    "persistGranted": false,
+    "quotaMb": 10240,
+    "usageKb": 0,
+    "indexedDbRoundTrip": true
+  },
+  "sp08": {
+    "number": "۱٬۲۳۴٬۵۶۷٫۸۹",
+    "percent": "۲۵٪",
+    "solarHijri": "۱۴۰۵ آذر ۱۹, پنجشنبه",
+    "defaultCalendar": "persian",
+    "plural": {
+      "one": "one",
+      "two": "other",
+      "zero": "one"
+    },
+    "segmenter": true,
+    "listFormat": "علی،‏ مریم، و سارا",
+    "fontLoaded": true,
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+  },
+  "persianUi": {
+    "dir": "rtl",
+    "lang": "fa",
+    "heading": "بازی‌ها"
+  }
+}
