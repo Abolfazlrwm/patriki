@@ -1,0 +1,18 @@
+{
+  "nim.name": "نیم",
+  "nim.description": "از کپه‌ها بردارید؛ هرکس آخرین شیء را بردارد برنده است.",
+  "nim.rules": "در نوبت خود یک کپه را انتخاب کنید و یک یا چند شیء از آن بردارید. می‌توانید کل کپه را بردارید، ولی در هر نوبت فقط از یک کپه. بازیکنی که آخرین شیء را بردارد برنده است.",
+  "nim.result.last": "آخرین شیء را برداشت و برنده شد!",
+  "nim.finished": "بازی تمام شده است.",
+  "nim.not-your-turn": "نوبت شما نیست.",
+  "nim.no-pile": "این کپه خالی است.",
+  "nim.too-many": "این کپه این تعداد شیء ندارد.",
+  "nim.preset.classic": "۳ · ۴ · ۵",
+  "nim.preset.marienbad": "۱ · ۳ · ۵ · ۷",
+  "nim.preset.large": "۲ · ۴ · ۶ · ۸ · ۱۰",
+  "nim.board.label": "کپه‌ها",
+  "nim.pile": "کپهٔ {pile, number}: {count, plural, one {# شیء} other {# شیء}}",
+  "nim.take": "برداشتن {count, number} از کپهٔ {pile, number}",
+  "nim.choose": "تعداد برداشت را انتخاب کنید",
+  "nim.announce": "{player} {count, number} شیء از کپهٔ {pile, number} برداشت."
+}

@@ -1,0 +1,18 @@
+{
+  "nim.name": "Nim",
+  "nim.description": "Take objects from the piles; whoever takes the last one wins.",
+  "nim.rules": "On your turn, choose one pile and take one or more objects from it. You may take a whole pile, but only from one pile per turn. The player who takes the last object wins.",
+  "nim.result.last": "Took the last object and won!",
+  "nim.finished": "The game is already over.",
+  "nim.not-your-turn": "It is not your turn.",
+  "nim.no-pile": "That pile is empty.",
+  "nim.too-many": "That pile does not have that many objects.",
+  "nim.preset.classic": "3 · 4 · 5",
+  "nim.preset.marienbad": "1 · 3 · 5 · 7",
+  "nim.preset.large": "2 · 4 · 6 · 8 · 10",
+  "nim.board.label": "Piles",
+  "nim.pile": "Pile {pile, number}: {count, plural, one {# object} other {# objects}}",
+  "nim.take": "Take {count, number} from pile {pile, number}",
+  "nim.choose": "Choose how many to take",
+  "nim.announce": "{player} took {count, number} from pile {pile, number}."
+}
