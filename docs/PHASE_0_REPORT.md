@@ -19,7 +19,7 @@
 | **Poly Arena** | Source (NestJS gateways, guards, services, Electron main, Android Gradle, CI and release workflows); test counts | `main` @ `18cad045b466b9cb0fad6f68fdff6fbf8b26075b` |
 | **Playhouse** | Full source (FastAPI + python-socketio, games, room manager, templates) | `main` @ `ec97e91f19e5e437c4e5f9c06b882d57a4d624ca` |
 | **Plato catalog** | HTTP retrieval of `/en/games` and the six category pages (product research only) | Retrieved 2026-12-09 |
-| **Technology stack** | npm registry and crates.io; GitHub releases and official source repositories; official documentation retrieved directly or rendered in headless Edge when scripts were blocked | 58 primary sources and 4 secondary ones in [SOURCES.md](SOURCES.md) |
+| **Technology stack** | npm registry and crates.io; GitHub releases and official source repositories; official documentation retrieved directly or rendered in headless Edge when scripts were blocked | 59 primary sources and 4 secondary ones in [SOURCES.md](SOURCES.md) |
 | **Local environment** | Tool inventory | git 2.56.1, Node 24.16.0 (with Corepack 0.35.0), pnpm 11.24.0, Rust 1.100.1, Docker 29.6.2, GitHub CLI 2.97.0 (authenticated), Edge 158. **No Android SDK or JDK installed** |
 
 **Inaccessible or partially accessible resources:**
@@ -311,7 +311,7 @@ After Phase 0 was first delivered, every document was re-read and every importan
 | 7 | The audit said PlotaGame's client uses `ping` | Corrected: only the server answers `ping`; no client use or heartbeat timeout was found |
 | 8 | macOS local-network behavior was taken from a search summary | Verified in Apple TN3179, with a new nuance: accepting incoming TCP needs no permission |
 | 9 | Node LTS wording conflated "Active LTS" with end-of-life dates | Rewritten from Node's `schedule.json` |
-| 10 | Several facts relied on search summaries (Play target API, OWASP, NIST, Redis license, OpenTDB, Trivia API, TrueSkill, Glicko, Tauri, Phaser, Vite, TS 7, pnpm, PostgreSQL `uuidv7()`) | Re-verified at primary sources, giving 58 primary sources in total |
+| 10 | Several facts relied on search summaries (Play target API, OWASP, NIST, Redis license, OpenTDB, Trivia API, TrueSkill, Glicko, Tauri, Phaser, Vite, TS 7, pnpm, PostgreSQL `uuidv7()`) | Re-verified at primary sources; the register now lists 59 primary sources |
 | 11 | The stack document did not answer all six required questions for every technology | Rewritten: all 25 technologies use one six-question template with source IDs |
 | 12 | Several database entities lacked explicit relationships | Every one of the 26 entities now has purpose, fields, relationships, indexes, retention and personal-data class |
 | 13 | Inconsistent spelling (British and US) and 169 Markdown structure findings | US English throughout; markdownlint clean |
@@ -323,6 +323,7 @@ After Phase 0 was first delivered, every document was re-read and every importan
 | 19 | The font notes claimed the bundled Vazirmatn files were upstream release v33.003 | Corrected: they come unchanged from Fontsource 5.3.1 (a Google Fonts build); the matching upstream release is unverified |
 | 20 | This report listed local absolute Windows paths, which do not work for other readers | Replaced with repository-relative links (§5) |
 | 21 | Six diagrams were 1,500–2,900 px wide, so GitHub shrank their text below a readable size; the entity-relationship diagram also omitted three entities | Re-laid out; the entity-relationship diagram split into three areas that show all 25 tables ([DATABASE_SCHEMA.md §2](DATABASE_SCHEMA.md#2-entity-relationship-overview)); the widest diagram is now about 1,280 px |
+| 22 | Five claims were still labeled Assumption although they could be checked | Settled during the pass: PlotaGame configures no sanitizer, coverage or static-analysis builds (repository search); Toxiproxy is MIT and axe-core is MPL-2.0 (registries); Docker Desktop's free-use limits (S-59); Vazirmatn's `tnum` feature makes Persian digits equal-width (measured, [UI_GUIDELINES.md §2.3](UI_GUIDELINES.md#23-typography)) |
 
 ### 9.2 Additions
 
@@ -336,9 +337,9 @@ After Phase 0 was first delivered, every document was re-read and every importan
 
 | Check | Result |
 |---|---|
-| Internal links and anchors (`tools/docs-qa/check-docs.mjs`) | 37 Markdown files, 409 relative links: 0 problems |
+| Internal links and anchors (`tools/docs-qa/check-docs.mjs`) | 37 Markdown files, 412 relative links: 0 problems |
 | External links (`check-docs.mjs --external`) | 54 unique external links: all reachable |
-| Identifier consistency (D, Q, SP, TR, S risks, S/X sources), including the slides | All referenced IDs defined (31 decisions, 18 questions, 9 spikes, 11 technical risks, 32 security risks, 58 + 4 sources) |
+| Identifier consistency (D, Q, SP, TR, S risks, S/X sources), including the slides | All referenced IDs defined (31 decisions, 18 questions, 9 spikes, 11 technical risks, 32 security risks, 59 + 4 sources) |
 | markdownlint-cli2 (35 files; slide sources excluded because they contain Marp directives and HTML) | 0 findings |
 | cspell (US English) | 41 files, 0 issues; product names, game titles and technical terms are listed in `tools/docs-qa/cspell.json` |
 | Mermaid 11 parser | 22 diagrams, 0 failures; every diagram also rendered and checked for readability at GitHub's content width |

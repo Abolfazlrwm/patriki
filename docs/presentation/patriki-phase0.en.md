@@ -44,7 +44,7 @@ The confirmed decisions from the brief are unchanged. The hardest requirement is
 | Activity | Result |
 |---|---|
 | Audited | PlotaGame and three reference projects at pinned commits; Plato catalog researched |
-| Verified | **58 primary sources**: official releases, documentation, registries |
+| Verified | **59 primary sources**: official releases, documentation, registries |
 | Designed | Architecture, Game SDK, hybrid networking, data model, security, UI, testing, roadmap |
 | Tested | Links, identifiers, diagrams, SDK types (TS strict), color contrast (WCAG) |
 | Documented | 15 required documents, 9 decision records, evidence register, traceability matrix |

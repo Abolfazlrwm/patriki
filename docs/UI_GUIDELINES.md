@@ -127,7 +127,7 @@ Two problems found by this check are fixed in the tokens above:
 - **Numerals:**
   - `fa` shows Persian digits (۰–۹) by default through `Intl.NumberFormat('fa-IR')`, with a setting to switch to Latin digits;
   - **room codes, IP addresses and ports are always Latin**, isolated in `<bdi dir="ltr">` and set in a monospace style;
-  - clocks and scores use tabular figures where supported (**Assumption:** Vazirmatn `tnum` support is unverified) or fixed-width containers to prevent jitter.
+  - clocks and scores use `font-variant-numeric: tabular-nums` to prevent jitter. **Verified (measured in Edge 158 with the Vazirmatn build bundled with the decks, Fontsource 5.3.1):** Persian digits are proportional by default (0.29–0.66 em wide) and all become 0.66 em with `tnum`; Latin digits are already equal-width (0.56 em). Re-check with the font build chosen for the app.
 
 ### 2.4 Spacing, radii, elevation, breakpoints
 

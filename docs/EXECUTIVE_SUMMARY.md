@@ -11,7 +11,7 @@ A cross-platform social gaming platform for **Windows, macOS, Linux and Android*
 ## What Phase 0 did
 
 - **Audited** the primary repository (PlotaGame) and three reference projects at pinned commits, and researched the Plato catalog.
-- **Verified** the confirmed technology stack against **58 primary sources**: official releases, documentation and package registries ([SOURCES.md](SOURCES.md)).
+- **Verified** the confirmed technology stack against **59 primary sources**: official releases, documentation and package registries ([SOURCES.md](SOURCES.md)).
 - **Designed** the architecture, Game SDK, hybrid online/LAN/offline networking, data model, security model, UI foundation, testing strategy and roadmap.
 - **Tested the documentation:**
   - links, identifiers and diagrams are machine-checked;

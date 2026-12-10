@@ -49,7 +49,7 @@ node tools/presentation/build-decks.mjs --no-pdf     # HTML only
 | Visual review of every slide in both languages (HTML at 1280 × 720) and of every PDF page rendered with pdf.js | Layout, right-to-left mirroring and fonts correct; one PDF defect found and fixed (empty code block) |
 | Contrast of every text/background pair used by the theme (WCAG 2.2) | All 25 pairs pass AA; lowest 4.67:1 (Zafaran 700 on Zafaran 50). Code highlighting uses a dark palette, lowest 6.21:1 (it was 1.41:1 before the fix) |
 | Bidirectional text in the Persian deck | Identifiers such as `Q-05` are isolated (`<span class="id">`), so lists of IDs read in the right order; three table rows read in the wrong order before this fix |
-| Identifiers and numbers | `node tools/docs-qa/check-docs.mjs` checks every ID on the slides against its defining document; the counts match the documents (58 sources, 31 decisions, 32 security risks, 18 questions, 9 spikes, 9 ADRs) |
+| Identifiers and numbers | `node tools/docs-qa/check-docs.mjs` checks every ID on the slides against its defining document; the counts match the documents (59 sources, 31 decisions, 32 security risks, 18 questions, 9 spikes, 9 ADRs) |
 | Persian text | Persian `ی` and `ک`, zero-width non-joiners, Persian digits, and the Solar Hijri date ۱۹ آذر ۱۴۰۵ (2026-12-10) |
 
 ## Editing rules

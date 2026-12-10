@@ -348,7 +348,7 @@ Cross-platform topics that span several technologies are analyzed in depth in §
 |---|---|
 | Why suitable | Reproducible PostgreSQL and Redis for development and CI; server images |
 | Responsibilities | `infrastructure/docker/compose.dev.yml`; a multi-stage, non-root server image |
-| Limitations | **Assumption:** Docker Desktop requires a paid subscription for larger organizations; Docker Engine on Linux CI is unaffected (to be checked by the project owner) |
+| Limitations | **Verified (S-59):** Docker Desktop needs a paid subscription for organizations with 250 or more employees or US $10 million or more annual revenue (and for government entities); Docker Engine on Linux CI is unaffected |
 | Integration risks | Image tags must be pinned by digest; the Docker Hub API was unreachable from the audit network |
 | Alternative worth considering? | Podman, if Docker Desktop licensing is a concern |
 | Phase 1 tests | `compose up` in CI; image build; digest pins |

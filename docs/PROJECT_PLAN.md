@@ -108,7 +108,7 @@ Supplementary material produced during the Phase 0 review:
 |---|---|
 | [EXECUTIVE_SUMMARY.md](EXECUTIVE_SUMMARY.md) | Two-page summary for decision-makers |
 | [adr/](adr/README.md) | Nine architecture decision records (ADR-0001 … ADR-0009) |
-| [SOURCES.md](SOURCES.md) | Evidence register (58 primary sources, 4 secondary, inaccessible resources) |
+| [SOURCES.md](SOURCES.md) | Evidence register (59 primary sources, 4 secondary, inaccessible resources) |
 | [TRACEABILITY.md](TRACEABILITY.md) | Brief-to-document requirements matrix |
 | [GLOSSARY.md](GLOSSARY.md) | Terms and Persian UI vocabulary |
 | [presentation/](presentation/README.md) | English and Persian slide decks (HTML and PDF) |

@@ -112,7 +112,7 @@ Engines are pure TypeScript (`games/<id>/src/engine`) with no DOM, network or ti
 - **Bot clients:** a headless `net` session client driven by scripts (like OPL's virtual controllers) plays full games against each other through the real server. N parallel sessions check for ordering anomalies.
 - **Multi-instance:** two server instances + Redis Streams adapter + a proxy. Clients are spread across instances; assert zero seq gaps or duplicates over 10,000 actions (spike SP-07 becomes a permanent test).
 - **Chaos (Phase 3+):**
-  - Toxiproxy (MIT, **Assumption** license) injecting latency, jitter and connection resets;
+  - Toxiproxy (MIT, **Verified** — [LICENSE_AUDIT.md §3.3](LICENSE_AUDIT.md#33-server-and-tooling)) injecting latency, jitter and connection resets;
   - killing a server instance mid-session, after which clients resync and the session continues from PostgreSQL;
   - a Redis restart (cache rebuild path).
 - **Load (Phase 3+):** Artillery's Socket.IO engine (MPL-2.0) or k6 (AGPL-3.0, internal use only) at a target of 2× expected peak concurrent sessions with p95 action round-trip < 150 ms in-region (target is an **Assumption**, refined once hosting is chosen).
@@ -142,7 +142,7 @@ Results are recorded in a test report template (screenshots of OS prompts, timin
 
 - Component tests (Vitest + Testing Library) for behavior and accessibility queries (roles and names in both languages).
 - **Visual regression** (Playwright screenshots): every key screen × {`fa`, `en`} × {light, dark} × {mobile 390 px, desktop 1280 px}.
-- Automated accessibility checks (axe-core, **Assumption** MPL-2.0 license) on key screens. A manual screen-reader pass (NVDA/Windows, TalkBack/Android, VoiceOver/macOS) per release.
+- Automated accessibility checks (axe-core 4.14, MPL-2.0 — **Verified**, a test tool that is not distributed) on key screens. A manual screen-reader pass (NVDA/Windows, TalkBack/Android, VoiceOver/macOS) per release.
 - **i18n checks:** missing-key detection (CI fails if `fa` or `en` lacks a key used in code), ICU syntax validation, pseudo-localization run (long strings, RTL) to detect clipping.
 
 ### 3.11 End-to-end tests
@@ -250,7 +250,7 @@ The Phase 0 documentation itself is tested; the same checks move into CI in Phas
 
 | Check | Tool | Result at the end of the Phase 0 review |
 |---|---|---|
-| Internal links and anchors resolve | `tools/docs-qa/check-docs.mjs` (no dependencies) | 0 broken links (409 links in 37 files) |
+| Internal links and anchors resolve | `tools/docs-qa/check-docs.mjs` (no dependencies) | 0 broken links (412 links in 37 files) |
 | External links answer | Same script with `--external` (needs network; 401/403/429 are listed for a manual browser check) | 54 of 54 reachable |
 | Identifier consistency (`D-`, `Q-`, `SP-`, `TR-`, `S-` risks, `S-` sources, `X-`) | Same script | Every referenced ID is defined |
 | Markdown structure | markdownlint-cli2 with `tools/docs-qa/markdownlint.jsonc` (line length disabled) | 0 findings in 35 files |

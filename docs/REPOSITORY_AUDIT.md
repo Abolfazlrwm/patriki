@@ -97,7 +97,7 @@ GitHub languages API (bytes): C++ 978,480 · CMake 7,289 · PowerShell 3,271 · 
 - CMake ≥ 3.21, Ninja and C++20 (`CMAKE_CXX_STANDARD 20`). Supported compilers per README: MinGW 13, MSVC 2022, GCC 11+ and Clang 14+.
 - Qt ≥ 6.5 with the Core, Gui, Widgets, Network and LinguistTools modules (Test for the unit tests). CI pins Qt **6.8.3** (`build.yml` `env.QT_VERSION`).
 - MSVC flags `/utf-8 /W3 /permissive-`; GCC/Clang flags `-Wall -Wextra`.
-- **Assumption:** No sanitizer, coverage or static-analysis builds are configured; none were found in CMake or CI.
+- **Verified (search of every CMake file, CI workflow, script and document at the pinned commit):** no sanitizer, coverage or static-analysis builds are configured (no matches for `-fsanitize`, coverage tools, `clang-tidy`, `cppcheck` or CodeQL).
 
 ## 6. UI framework (Verified)
 

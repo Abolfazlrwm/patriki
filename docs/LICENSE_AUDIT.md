@@ -150,6 +150,8 @@
 | license-checker-rseidelsohn | 5.0.1 | BSD-3-Clause |
 | artillery *(load testing candidate)* | 2.0.34 | MPL-2.0 (dev tool, not distributed) |
 | k6 *(load testing alternative)* | — | AGPL-3.0 (dev tool, not distributed; acceptable for internal use) |
+| axe-core, @axe-core/playwright *(accessibility checks)* | 4.14.1 | MPL-2.0 (test tool, not distributed) |
+| Toxiproxy *(network fault injection)* | 2.13.0 | MIT (GitHub API, `Shopify/toxiproxy`) |
 
 ### 3.4 Copyleft and restricted components (flagged)
 
@@ -178,7 +180,7 @@
 - **Integration (Recommended):**
   - use the variable WOFF2 from the upstream release or Fontsource, self-hosted in the app bundle (no CDN; works offline);
   - preload Regular and Bold;
-  - check `font-feature-settings` for tabular digits in Phase 1 (**Assumption:** availability not verified).
+  - use `font-variant-numeric: tabular-nums` for clocks and scores: the `tnum` feature is present and makes Persian digits equal-width (**Verified** by measurement, [UI_GUIDELINES.md §2.3](UI_GUIDELINES.md#23-typography)); re-check with the font build chosen for the app.
 
 ## 5. Infrastructure software
 
@@ -187,7 +189,7 @@
 | PostgreSQL | **PostgreSQL License** (permissive, "similar to the BSD or MIT licenses" — **Verified** at `postgresql.org/about/licence`, S-44) | No obligations beyond the notice |
 | Redis 8 | RSALv2 / SSPLv1 / AGPLv3, at the licensee's choice | **Assumption** (to confirm with counsel): self-hosting unmodified Redis as an internal cache for patriki does not trigger AGPL source obligations (no modifications) or the RSAL/SSPL "offering as a service" restrictions (patriki does not offer Redis to third parties). Managed Redis from a cloud vendor shifts this to the vendor's terms |
 | Valkey | BSD-3-Clause (**Verified**, GitHub API) | Protocol-compatible fallback if Redis licensing becomes a blocker; **not** substituted in this plan |
-| Docker Desktop / Docker Engine | **Assumption:** Docker Desktop's subscription terms require a paid plan for larger organizations; Docker Engine (used on Linux CI runners) is open source | Project owner checks eligibility; Podman is an alternative |
+| Docker Desktop / Docker Engine | **Verified (S-59):** Docker Desktop is free only for personal and educational use, non-commercial open-source projects and businesses with fewer than 250 employees and less than US $10 million annual revenue; larger organizations and government entities need a paid subscription. Docker Engine (used on Linux CI runners) is open source | Project owner checks eligibility before the team grows; Podman is an alternative |
 | Docker base images | Per image (Debian/Alpine packages, Node.js MIT) | Generate an image SBOM in Phase 6 |
 
 ## 6. Algorithms, patents and rating systems

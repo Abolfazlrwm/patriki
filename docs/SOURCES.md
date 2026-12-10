@@ -96,6 +96,7 @@
 | S-56 | [glicko.net](https://www.glicko.net/glicko.html) | Glicko and Glicko-2 "are in the public domain" |
 | S-57 | [Vazirmatn repository](https://github.com/rastikerdar/vazirmatn) | OFL-1.1; release v33.003 (2022-06-22); Latin glyphs merged from Roboto |
 | S-58 | [WCAG 2.2 SC 1.4.3 Contrast (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) and [SC 1.4.11 Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) | 4.5:1 for text (3:1 for large text) and 3:1 for UI components; relative-luminance contrast formula used to compute the token table in [UI_GUIDELINES.md](UI_GUIDELINES.md) |
+| S-59 | [Docker Plans FAQ](https://www.docker.com/pricing/faq/) (quotes the Docker Subscription Service Agreement) | Docker Desktop without a paid subscription is limited to non-commercial open-source projects and commercial undertakings with fewer than 250 employees and less than US $10,000,000 annual revenue (personal and educational use are also free); government entities must subscribe |
 
 ## 6. Secondary sources (search syntheses) still relied upon
 
