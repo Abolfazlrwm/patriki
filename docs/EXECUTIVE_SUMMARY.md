@@ -59,7 +59,7 @@ A cross-platform social gaming platform for **Windows, macOS, Linux and Android*
 | Before Phase 1 | Q-05 package name for Four in a Row<br>Q-18 team size and timeline |
 | By the end of Phase 1 | Q-04 confirm plain WebSocket (not Socket.IO) for LAN only |
 | Before Phase 2 | Q-17 native Persian copy reviewer<br>Q-02 license from the PlotaGame authors (optional) |
-| Before Phase 3 | Q-06 login method<br>Q-08 audience geography, hosting, stores<br>Q-11 password policy<br>Q-12 username rules<br>Q-13 data retention<br>Q-14 minimum age<br>Q-16 Redis or Valkey |
+| Before Phase 3 | Q-08 audience geography, hosting, stores<br>Q-11 password policy<br>Q-12 username rules<br>Q-13 data retention<br>Q-14 minimum age<br>Q-16 Redis or Valkey |
 | Before Phase 4 | Q-03 future card games<br>Q-07 word and question content<br>Q-10 order of the party game |
 | Before public release | Q-01 patriki's license<br>Q-09 code-signing budget<br>Q-15 GPL chess engine |
 

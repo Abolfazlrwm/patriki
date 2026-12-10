@@ -103,3 +103,18 @@ cd apps/mobile/android && ./gradlew assembleDebug  # gradlew.bat on Windows
 ```
 
 This needs JDK 21 and the Android SDK. It was **not** run during Phase 1 (neither was installed); the CI workflow `.github/workflows/android.yml` runs the same steps.
+
+## Email account sandbox
+
+Copy the server environment example locally, set a random `AUTH_JWT_SECRET`, explicitly set `AUTH_TEST_PASSWORD_MIN` for testing, and leave mail settings unset unless a local transport is available. From the repository root:
+
+```bash
+pnpm services:up
+pnpm --filter @patriki/server db:migrate
+pnpm build
+pnpm --filter @patriki/server exec node --env-file=.env dist/main.js
+# Separate terminal:
+pnpm --filter @patriki/web dev
+```
+
+Use the **Online account** link on the home screen. Accounts are not enabled in production. Recovery without mail configuration reports unavailable for every address. See [authentication API and policy gates](phase-1/EMAIL_ACCOUNTS.md).

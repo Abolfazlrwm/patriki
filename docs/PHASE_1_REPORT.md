@@ -2,7 +2,7 @@
 
 Phase 1 turned the Phase 0 architecture into working, tested code. This report separates what was **built and tested**, what was **built but not tested on a real target**, and what is **blocked**. Every number below comes from a command that was run; the commands are listed in §8.
 
-**Verdict: the Phase 1 foundation is in place, but Phase 1 is not complete** under its own acceptance criteria (§13): GitHub Actions has never run (the repository has no remote), the Android build could not be attempted (no JDK or Android SDK), three spikes (SP-01, SP-02, SP-06) are blocked by missing hardware or operating systems, SP-04 waits for the login decision (Q-06), and four more are only partially verified.
+**Verdict: the Phase 1 foundation is in place, but Phase 1 is not complete** under its own acceptance criteria (§13): GitHub Actions has never run (the repository has no remote), the Android build could not be attempted (no JDK or Android SDK), three spikes (SP-01, SP-02, SP-06) are blocked by missing hardware or operating systems, SP-04 still needs native credential-store experiments (Q-06 is now closed), and four more are only partially verified.
 
 ## 1. Executive summary
 
@@ -12,7 +12,7 @@ Phase 1 turned the Phase 0 architecture into working, tested code. This report s
 - The Game SDK (contracts, session runtime, ChaCha20 RNG, replays, conformance kit), the validated protocol, and the networking package with one authority core shared by the offline device, the LAN host and the online server.
 - **connect-four** (public name "Four in a Row"): pure rules, a four-level AI in a Web Worker, an accessible SVG renderer, Persian and English strings.
 - The web app: home, game setup, play against the AI or two players on one device, settings, Persian (RTL) and English (LTR), light and dark themes, loading, error and offline states. Nothing game-specific is hard-coded in the app.
-- The NestJS 12 server: validated configuration, health and readiness, development-only guest tokens, users, a game catalog, private rooms with codes, a Socket.IO gateway running the shared authority, PostgreSQL 18 through Prisma 7.10.1, Redis 8 for snapshots and the Socket.IO adapter, verified results and an audit log.
+- The NestJS 12 server: validated configuration, health and readiness, development-only guest tokens, registered email/password accounts in an opt-in sandbox, users, a game catalog, private rooms with codes, a Socket.IO gateway running the shared authority, PostgreSQL 18 through Prisma 7.10.1, Redis 8 for snapshots and the Socket.IO adapter, verified results and an audit log.
 - **Authority parity**: the same 22-move game reaches the same final state hash under the offline authority, the LAN host and the real online server.
 - The Tauri 2 desktop app, **built on Windows** (unsigned MSI and NSIS installers) and smoke-tested in its real WebView2.
 - CI workflows (quality, tests with PostgreSQL and Redis services, build, licenses and audit, Playwright, documentation, desktop on three systems, Android), linted with actionlint.
@@ -24,9 +24,9 @@ Phase 1 turned the Phase 0 architecture into working, tested code. This report s
 - Android: the Capacitor project exists but has never been built or run.
 - macOS and Linux desktop builds: configured in CI only.
 - LAN between real devices: the protocol and host authority run over an in-memory network only; no native host or mDNS exists.
-- Real login, refresh tokens, matchmaking, rated games, spectators, disconnect timers and multi-instance session ownership.
+- Production account activation, native account storage, matchmaking, rated games, spectators, disconnect timers and multi-instance session ownership.
 
-**Decisions still required:** Q-02, Q-03, Q-04, Q-06 to Q-18 (§11). Q-01 (Apache-2.0) and Q-05 (`connect-four`) were answered.
+**Decisions still required:** Q-02, Q-03, Q-04 and Q-07 to Q-18 (§11). Q-01 (Apache-2.0), Q-05 (`connect-four`) and Q-06 (email/password) are closed. Email verification policy is a separate open decision.
 
 **Architectural changes during Phase 1** (all recorded in [DECISION_LOG.md](phase-1/DECISION_LOG.md)): the server imports the shared authority core (P1-10); session messages carry `activeSeats` (P1-14); the generated registries split UI and AI loading (P1-15); actions are stored with one atomic SQL statement (P1-37); platform adapters are chosen at runtime (P1-13).
 
@@ -107,6 +107,7 @@ Prisma schema `apps/server/prisma/schema.prisma`; migrations `20261210063927_ini
 | HTTP endpoint | Access | Purpose |
 |---|---|---|
 | `GET /health`, `GET /health/ready` | Public, not rate-limited | Liveness; readiness checks PostgreSQL and Redis |
+| `POST /auth/register`, `/auth/login`, `/auth/session/*`, `/auth/password/*` | Sandbox; cookie or bearer for session operations | [Email account contract](phase-1/EMAIL_ACCOUNTS.md): credentials, renewal, revocation and recovery |
 | `POST /auth/guest` | Public, development only | Guest account and access token (404 unless enabled) |
 | `GET /users/me` | Bearer token | The caller's profile |
 | `GET /games` | Public | Games playable online |
@@ -120,7 +121,7 @@ Real-time play uses Socket.IO namespace `/play`, WebSocket transport only, with 
 | Platform | State |
 |---|---|
 | Web | Built (`vite build`), served by `vite preview`, 17 Playwright tests pass in Microsoft Edge |
-| Windows desktop | **Built**: first release compile 11 min 28 s; rebuilt from the final tree at 09:16 UTC (1 min 33 s incremental); `patriki_0.1.0_x64_en-US.msi` (2.37 MiB) and `patriki_0.1.0_x64-setup.exe` (1.86 MiB), unsigned. Smoke test in the running app: 6 of 6 checks, including a refused non-granted command; the page fits the 1100×800 window without scrolling (screenshot below) |
+| Windows desktop | **Built**: first release compile 11 min 28 s; rebuilt from the pre-Q-06 tree at 09:16 UTC (1 min 33 s incremental); `patriki_0.1.0_x64_en-US.msi` (2.37 MiB) and `patriki_0.1.0_x64-setup.exe` (1.86 MiB), unsigned. Smoke test in the running app: 6 of 6 checks, including a refused non-granted command; the page fits the 1100×800 window without scrolling (screenshot below) |
 | macOS, Linux desktop | Configured in `.github/workflows/desktop.yml`; **not built** |
 | Android | Project configured (min SDK 26, target 37, INTERNET only, backups off); **not built**: no JDK or Android SDK on this machine |
 | iOS | Not started; the Tauri library target and the shared web app keep it possible |
@@ -131,7 +132,7 @@ Secure storage, durable native storage, notifications, haptics and LAN capabilit
 
 ## 8. Test evidence
 
-Environment for every run: Windows 11 x64 (12 logical CPUs), Node.js 24.16.0, pnpm 12.28.0, Docker Desktop 29.6.2 with PostgreSQL 18.7 and Redis 8.12.2, Microsoft Edge 158.0.4370.61.
+Pre-Q-06 baseline (for current auth results see §17). Environment: Windows 11 x64 (12 logical CPUs), Node.js 24.16.0, pnpm 12.28.0, Docker Desktop 29.6.2 with PostgreSQL 18.7 and Redis 8.12.2, Microsoft Edge 158.0.4370.61.
 
 | Category | Command | Result |
 |---|---|---|
@@ -180,7 +181,7 @@ Not run: GitHub Actions (no remote), WebdriverIO, Android builds and tests, macO
 
 Implemented and tested: token verification (forged, expired, wrong-audience and unsigned tokens refused); seats derived from membership; strict message schemas (a `seat` field in an action is rejected); idempotent retries; per-address HTTP limits and per-connection socket limits; 16 KiB HTTP bodies and 32 KiB socket frames; WebSocket transport only; exact CORS allowlist; helmet headers with `default-src 'none'`; errors without internals; configuration that refuses the guest sign-in in production and never echoes secrets; an append-only audit log; display names without control, direction-changing or invisible characters; a desktop capability that allows one command; strict CSPs in the web build and the desktop shell; reviewed install scripts; exact pins with a three-day age rule; a license policy; and a clean `pnpm audit`.
 
-Open security work (not known vulnerabilities in the built code, but missing protections): production authentication and refresh-token rotation (Q-06), secure token storage on devices (SP-04), TLS and deployment hardening, shared rate-limit storage and session ownership for multiple instances, code signing (Q-09), LAN trust on real networks, and an independent security review.
+Open security work (not known vulnerabilities in the built code, but missing protections): production account policies and operational mail delivery, secure token storage on devices (SP-04), TLS and deployment hardening, shared rate-limit storage and session ownership for multiple instances, code signing (Q-09), LAN trust on real networks, and an independent security review.
 
 ## 10. License audit
 
@@ -193,12 +194,11 @@ Apache-2.0 is in force (`LICENSE`, `NOTICE`). The license policy passes with no 
 | Q-02 Relationship with the PlotaGame authors | Nothing in Phase 1 (no code was reused) |
 | Q-03 UNO-like card game | The card-game catalog |
 | Q-04 LAN WebSocket approval | Formal sign-off of the LAN transport used by `@patriki/net` (P1-04) |
-| Q-06 Email or SMS login | Real authentication, refresh tokens, account recovery, SP-04 |
 | Q-07 Persian and English content sources | Word lists and quiz content |
 | Q-08 Audience, hosting region and stores | Final app identifier (P1-33), hosting, store listings |
 | Q-09 Code-signing budget | Signed desktop installers and Android release builds |
 | Q-10 Draw & Guess priority | The order of the next games |
-| Q-11 Minimum password length | Password login, if chosen |
+| Q-11 Minimum password length | Approved production password policy; sandbox only until then |
 | Q-12 Username rules | User names and search |
 | Q-13 Data retention | Cleanup jobs for sessions, actions and audit entries |
 | Q-14 Minimum user age | Registration, chat and moderation |
@@ -212,7 +212,7 @@ Apache-2.0 is in force (`LICENSE`, `NOTICE`). The license policy passes with no 
 **Critical before any release**
 
 - Run every CI workflow on GitHub and fix what fails; build and test Android, macOS and Linux.
-- Replace the development guest sign-in with the decided login method (Q-06), including refresh-token rotation and secure storage on devices (SP-04).
+- Approve verification requirements, Q-11, Q-13 and Q-14. Configure and verify actual email delivery. Review the account production gate and complete native secure storage (SP-04). Keep development guest access disabled in production.
 - Session ownership and sticky routing for more than one server instance, and shared rate-limit storage.
 - Deployment hardening: TLS, secrets management, backups, monitoring, and data-retention jobs (Q-13).
 - Code signing (Q-09) and an independent security review.
@@ -291,3 +291,23 @@ pnpm verify                                             # every gate
 ## 16. Time
 
 The Phase 1 session ran from about 02:26 to 09:35 UTC on 2026-12-10, about 7 hours 10 minutes of wall-clock time. That span includes a pause of about two hours (04:25 to 06:31 UTC) in which no work was done, so the active working time was at most about five hours. Long steps included the first Rust release build (11.5 minutes), the SP-07 load runs and the full `pnpm verify` runs (5 minutes uncached). The work that remains is listed in §12 and §13.
+
+## 17. Q-06 implementation checkpoint
+
+The owner selected **email and password**. The registered account path is implemented for the web sandbox. It does not require a phone, invent a mail provider, choose a minimum password length for production, or mark unverified email as verified. See the [API, architecture and remaining release gates](phase-1/EMAIL_ACCOUNTS.md), the [decision log](phase-1/DECISION_LOG.md) and the [test guide](TESTING.md). The earlier test counts and platform builds above are the pre-Q-06 baseline, not new evidence for native accounts.
+
+On Windows 11, Node 24.16.0, pnpm 12.28.0, Prisma 7.10.1, PostgreSQL 18 and Redis 8:
+
+| Check | Evidence |
+|---|---|
+| Focused backend run | `TEST_REQUIRE_SERVICES=true pnpm --filter @patriki/server exec vitest run test/accounts.test.ts`: first ten cases passed. Added a regression for guest/anonymous revocation before the full gate. |
+| Build | `pnpm exec turbo run build --filter @patriki/web --filter @patriki/server`: successful. No new package dependency or copied asset. |
+| Full workspace gate | `TEST_REQUIRE_SERVICES=true pnpm verify`: exit 0. 123 passing tests across the workspace (40 server, including 11 account cases; unchanged package tasks used local cache). Format, lint and strict types passed; 157 modules and 370 dependencies checked with no boundary violations. License scan: 610 installed, 164 production, notices current. Translation parity: 101 keys. Registry current. |
+| Database | `pnpm --filter @patriki/server prisma:validate` passed; `pnpm --filter @patriki/server exec prisma migrate status` on `patriki_test`: three migrations, up to date. The integration setup ran migration deployment. |
+| Review gates | `pnpm audit --registry https://registry.npmjs.org/ --audit-level high`: no known vulnerabilities reported. Local actionlint container: exit 0 for the workflow changes. `pnpm docs:qa`: all five checks passed after fixing an identifier, a block quote and spelling. |
+| Real browser | `TEST_AUTH_E2E=true PLAYWRIGHT_CHANNEL=msedge pnpm test:e2e`: 19 passed, including Persian/English forms and a real browser → NestJS → database registration, sign-in, cookie rotation after reload, and sign-out. |
+| Delivery | Reset-code consumption, failed handoff, expiry and concurrent reuse exercised with a test mail adapter. No actual message was sent to a real inbox; the Unix transport and public deliverability remain unverified. |
+| Windows desktop | `pnpm build:desktop`: unsigned MSI and NSIS rebuilt successfully. `node apps/desktop/scripts/smoke-windows.mjs`: seven of seven checks passed in the running WebView2, including refusal of native account entry without secure credential storage, and offline play. |
+| Native and hosted checks | No new native account claim. No GitHub workflow run. Native secure storage and production account activation remain blocked. |
+
+The Q-06 work was an additional session after §16; there is no claim that ten active hours were spent. `git log f60c9e9..HEAD` and `git diff --stat f60c9e9..HEAD` give the account update history and file manifest. No remote was configured or pushed.

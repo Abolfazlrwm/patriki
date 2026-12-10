@@ -123,7 +123,7 @@ All retention periods are proposals pending Q-13 (§5).
 | Aspect | Design |
 |---|---|
 | Purpose | The account and credential holder |
-| Key fields | `id`; `username` (unique, 3–20 characters — exact policy Q-12); `email` (unique, nullable if phone login is chosen — Q-06), `emailVerifiedAt`; `passwordHash` (Argon2id PHC string including parameters); `role` (`user`/`moderator`/`admin`); `status` (`active`/`suspended`/`banned`/`deleted`); `createdAt`, `updatedAt`, `lastLoginAt`, `deletedAt` |
+| Key fields | `id`; `username` (unique, 3–20 characters — exact policy Q-12); `email` (unique registered credential — Q-06), `emailVerifiedAt`; `passwordHash` (Argon2id PHC string including parameters); `role` (`user`/`moderator`/`admin`); `status` (`active`/`suspended`/`banned`/`deleted`); `createdAt`, `updatedAt`, `lastLoginAt`, `deletedAt` |
 | Relationships | 1–1 UserProfile, 1–1 UserSettings; 1–n AuthSession, VerificationToken, GamePlayer, Rating, ChatMessage, Report (as reporter and as target) |
 | Indexes and constraints | Unique `lower(username)`; unique `lower(email)`; partial index on `status <> 'active'` |
 | Retention | Account lifetime. Soft-deleted and anonymized after a 30-day grace period; credentials erased immediately on deletion |
@@ -475,10 +475,11 @@ Redis updates are **not** part of PostgreSQL transactions. The rule: **write Pos
 
 ### 7.1 Authentication strategy
 
-- **MVP credentials:** username or email plus password.
-  - **Open Question Q-06:** phone/SMS OTP is common for Persian-speaking audiences in Iran but depends on provider availability and cost. `User.email` stays nullable so a phone credential can be added.
+**Phase 1 implementation:** Q-06 is closed, email and password only. The registered identity has a one-to-one `email_credentials` row keyed by user ID, a unique normalized email, Argon2id digest, nullable verification timestamp, and a unique nullable recovery digest with paired expiry. `auth_sessions` links a device family to its user, expiry and revocation; `refresh_grants` holds current and spent digests. All three have ownership foreign keys. A partial unique index prevents two current grants. Guest and game records are preserved by the additive migration. Redis holds expiring attempt counters, never the authoritative password or token record. Q-13 still governs eventual deletion. See [actual API, transaction boundaries and deviations](phase-1/EMAIL_ACCOUNTS.md). The following Phase 0 sections are **targets**, not a description of the running server.
+
+- **MVP credentials (owner decision Q-06):** email plus password; no phone or username authentication.
 - **Later:** passkeys (WebAuthn availability in Tauri WebViews and on Android needs verification), OAuth providers (availability per region, Q-08) and, for iOS, Sign in with Apple if other social logins exist.
-- **Email verification** is required before rated play, friend requests and chat. Unverified accounts may play casual games.
+- **Email verification:** the earlier proposal to distinguish casual from social and rated play is not approved. Scope and timing require an owner decision.
 
 ### 7.2 Password hashing
 

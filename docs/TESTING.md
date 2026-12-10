@@ -48,3 +48,9 @@ pnpm docs:qa
 ```
 
 The Playwright configuration serves the production build on `127.0.0.1:4317` and never reuses a server that is already listening, so a busy port fails loudly instead of testing another application. `pnpm --filter @patriki/web test:e2e` skips the build step and tests whatever is in `apps/web/dist`; use the root command after changing code. Without `PLAYWRIGHT_CHANNEL`, install Playwright's Chromium first (`pnpm --filter @patriki/web exec playwright install chromium`).
+
+## Registered account checks
+
+With the isolated `patriki_test` PostgreSQL database and Redis reachable, run `TEST_REQUIRE_SERVICES=true pnpm --filter @patriki/server exec vitest run test/accounts.test.ts`. The suite migrates that database first. It exercises the actual HTTP server and socket gateway, with a test double only for mail delivery. Never point this suite at a live database.
+
+For the live browser flow, build the web and server packages (`pnpm build`), migrate the isolated test database, free ports 3317 and 4317, and run `TEST_AUTH_E2E=true PLAYWRIGHT_CHANNEL=msedge pnpm test:e2e` (PowerShell: set the two variables with `$env:`). Playwright starts both servers. Without `TEST_AUTH_E2E=true` the live account test is reported as skipped. CI configures the database, Redis and Chromium for this flow. No email is sent by the browser tests.

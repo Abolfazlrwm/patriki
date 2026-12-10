@@ -5,14 +5,14 @@
 **patriki** is an open-source, cross-platform social gaming platform for Windows, macOS, Linux and Android (with iOS kept architecturally possible). It offers online, LAN and offline play with AI opponents, in Persian (RTL) and English (LTR).
 
 > **Status: Phase 1 foundation — pre-release, not production-ready.**
-> The monorepo, the Game SDK, the first game (connect-four, shown as "Four in a Row"), the web app, the Windows desktop build and the online server foundation work and are tested. Android, macOS and Linux builds, the native LAN host, real login and matchmaking do not exist yet. See [docs/PHASE_1_REPORT.md](docs/PHASE_1_REPORT.md) for exactly what was built, tested and blocked.
+> The monorepo, the Game SDK, the first game (connect-four, shown as "Four in a Row"), the web app, the Windows desktop build and the online server foundation work and are tested. Android, macOS and Linux builds, the native LAN host and matchmaking do not exist yet. See [docs/PHASE_1_REPORT.md](docs/PHASE_1_REPORT.md) for exactly what was built, tested and blocked.
 
 ## What works today
 
 | Area | State |
 |---|---|
 | Four in a Row (connect-four) | Playable offline against a 4-level AI (in a Web Worker) or two players on one device; Persian and English, light and dark, keyboard and touch |
-| Online play | NestJS server with Socket.IO, PostgreSQL 18 (Prisma 7.10.1) and Redis 8: private rooms with codes, server-authoritative games, durable action log, verified results, restart recovery. Sign-in is a **development-only guest token** until the login method is decided |
+| Online play | NestJS server with Socket.IO, PostgreSQL 18 (Prisma 7.10.1) and Redis 8: private rooms with codes, server-authoritative games, durable action log, verified results, restart recovery. Email/password accounts and rotating sessions run in the opt-in web sandbox; guests are development-only. [Setup and production gates](docs/phase-1/EMAIL_ACCOUNTS.md) |
 | LAN play | Host authority and join protocol implemented and tested in memory; the native host in the desktop and Android shells is not built yet |
 | Desktop | Tauri 2 build verified on Windows (unsigned MSI and NSIS installers); macOS and Linux only configured in CI |
 | Android | Capacitor 9 project configured; **not built** (no JDK or Android SDK was available) |

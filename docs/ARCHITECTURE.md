@@ -35,7 +35,7 @@ flowchart TB
     server["patriki Online Platform (NestJS + Socket.IO)"]
     pg[("PostgreSQL 18")]
     redis[("Redis 8")]
-    mail["Email or SMS provider (Open Question Q-06)"]
+    mail["Email delivery boundary (provider not selected)"]
     push["Push provider (future, Q-08)"]
     lan["Local network (LAN host device)"]
 
@@ -418,3 +418,7 @@ What was built differs from this design in recorded, reversible ways ([DECISION_
 - **The server uses the shared authority core**: `apps/server` imports `@patriki/net/authority` (only that entry), so the online server, the LAN host and the offline device run the same `SessionHost` (P1-10). The §7.3 row for `apps/server` is read with this exception.
 - **Boundaries are enforced** by `.dependency-cruiser.cjs` (`pnpm deps:check`): the rules of §8.1 plus "apps reach games only through the generated registries" and "the server uses only the authority entry of net".
 - **One server instance per session** in Phase 1: the Redis Streams adapter is wired, but session ownership across instances is future work (P1-25, [SP-07](spikes/SP-07.md)).
+
+## Registered identity in Phase 1
+
+Q-06 is closed. The server auth module owns email/password credentials, recovery and device sessions. The browser UI uses the same-origin account API; room guards and the gateway consume the same registered identity, not client-supplied player IDs. Offline and LAN authority do not depend on an account. See [the implemented contract and sequence of checks](phase-1/EMAIL_ACCOUNTS.md). Production activation and native storage are distinct release gates, not an open choice of login method.
