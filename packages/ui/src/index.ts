@@ -5,4 +5,5 @@ export {
   type SegmentedControlProps,
   type SegmentedOption,
 } from './components/SegmentedControl.js';
+export { GridBoard, type GridBoardProps } from './components/GridBoard.js';
 export { cx } from './cx.js';

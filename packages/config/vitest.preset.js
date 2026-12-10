@@ -13,3 +13,14 @@ export const sharedVitestConfig = {
     testTimeout: 15_000,
   },
 };
+
+/**
+ * Game packages run the conformance kit, which replays the full action log after every ply of
+ * several random playouts (deliberately exhaustive and quadratic). Under Turbo's parallel load a
+ * long playout (chess, Ludo, backgammon) can need more than the general limit.
+ */
+/** @type {import('vitest/config').ViteUserConfig} */
+export const gameVitestConfig = {
+  ...sharedVitestConfig,
+  test: { ...sharedVitestConfig.test, testTimeout: 60_000 },
+};

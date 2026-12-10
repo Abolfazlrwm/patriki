@@ -78,6 +78,8 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --radius-ui: var(--radius);
+  --color-board: var(--board);
+  --color-board-hole: var(--board-hole);
 }
 
 @layer base {

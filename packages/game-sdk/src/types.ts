@@ -40,6 +40,10 @@ export type RngSeed = string;
 
 export type GameCategory = 'board' | 'card' | 'party' | 'word' | 'puzzle' | 'arcade';
 
+/** Catalog shelves shown in the app. A game may appear on several. */
+export type CatalogTag = 'board' | 'strategy' | 'classic' | 'party' | 'casual';
+export const CATALOG_TAGS: readonly CatalogTag[] = ['board', 'strategy', 'classic', 'party', 'casual'];
+
 export interface GameMetadata {
   readonly id: GameId;
   /** Engine version; replays and snapshots are compatible within one major version. */
@@ -50,6 +54,8 @@ export interface GameMetadata {
   readonly descriptionKey: string;
   readonly rulesKey: string;
   readonly category: GameCategory;
+  /** Catalog shelves (defaults to the category when absent). */
+  readonly tags?: readonly CatalogTag[];
   readonly players: { readonly min: number; readonly max: number };
   readonly tempo: 'turn-based' | 'simultaneous' | 'real-time';
   readonly supportsAsync: boolean;

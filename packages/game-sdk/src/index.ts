@@ -13,6 +13,25 @@ export {
 export { randomId, randomSeed } from './seed.js';
 export { validateSchema, type SchemaResult } from './schema.js';
 export {
+  aiRandom,
+  drawResult,
+  logSerializer,
+  nextSeat,
+  rngOrigin,
+  scoreResult,
+  winResult,
+  type LoggedAction,
+  type LogSerializerOptions,
+  type ReplayableState,
+} from './helpers.js';
+export {
+  searchBestAction,
+  WIN_SCORE,
+  type SearchOptions,
+  type SearchProblem,
+  type SearchResult,
+} from './search.js';
+export {
   createSession,
   restoreSession,
   type CoreEvent,
