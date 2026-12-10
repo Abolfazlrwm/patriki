@@ -60,6 +60,16 @@ try {
   );
 
   await page.evaluate(() => {
+    location.hash = '#/account';
+  });
+  const unavailable = page.locator('main [role="status"]');
+  await unavailable.waitFor();
+  check(
+    'native account entry stays disabled without verified credential storage',
+    (await page.locator('main input').count()) === 0 &&
+      /unavailable|در دسترس نیست/.test((await unavailable.textContent()) ?? ''),
+  );
+  await page.evaluate(() => {
     location.hash = '#/play/connect-four';
   });
   await page.getByRole('radio').nth(1).click();
