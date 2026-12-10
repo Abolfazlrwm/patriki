@@ -55,6 +55,8 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql://patriki:patriki-ci-only@127.0.0.1:55418/patriki_test
       TEST_REDIS_URL: redis://127.0.0.1:56418/1
+      # Fail instead of skipping the integration suites when a service is unreachable.
+      TEST_REQUIRE_SERVICES: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

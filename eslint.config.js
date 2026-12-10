@@ -98,7 +98,7 @@ export default defineConfig(
       '**/.turbo/**',
       '**/*.d.ts',
       '.research/**',
-      '.cache/**',
+      '**/.cache/**',
       'docs/**',
       'apps/desktop/src-tauri/**',
       'apps/mobile/android/**',

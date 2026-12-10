@@ -78,7 +78,7 @@ The server validates all variables at start-up and stops with a message that nam
 | Start the server (after `pnpm build`) | `pnpm --filter @patriki/server start` |
 | All quality gates | `pnpm verify` |
 | Unit and integration tests | `pnpm test` |
-| End-to-end tests (Edge on Windows) | `PLAYWRIGHT_CHANNEL=msedge pnpm --filter @patriki/web test:e2e` |
+| End-to-end tests (Edge on Windows; builds the web app first) | `PLAYWRIGHT_CHANNEL=msedge pnpm test:e2e` |
 | Lint and types | `pnpm lint` and `pnpm typecheck` |
 | Dependency boundaries | `pnpm deps:check` |
 | Licenses and notices | `pnpm licenses:check` (`pnpm licenses:notices` regenerates `THIRD_PARTY_NOTICES.txt`) |

@@ -5,7 +5,7 @@ What runs, where it runs and how to run it. The strategy behind it is in [TESTIN
 ## 1. Rules
 
 - A test that cannot run (missing service, SDK or operating system) is reported as **skipped** or **blocked**, never as passed.
-- Every bug found gets a regression test. Examples from Phase 1: the Tailwind source glob that left the board's buttons unstyled, the AI test that missed a transient status, and the connection-pool self-deadlock found by SP-07.
+- Every bug found gets a regression test. Examples from Phase 1: the Tailwind source glob that left the board's column buttons unstyled (an end-to-end test checks that they cover the board), the AI test that missed a transient status, the game page that scrolled in the 1100×800 desktop window (first the buttons, then the footer, fell below the fold; now asserted in Persian and English), and the connection-pool self-deadlock found by SP-07. A regression test is only accepted after it has been seen to fail against the old code.
 - Game rules are tested without React, a network or a platform: the same engine then runs under all three authorities.
 
 ## 2. Suites
@@ -32,17 +32,19 @@ The same connect-four action sequence (22 moves, seat 1 wins) is played under th
 
 ## 4. Integration tests and services
 
-`apps/server/test/global-setup.ts` connects to `TEST_DATABASE_URL` and `TEST_REDIS_URL` (defaults: the Docker Compose services, database `patriki_test`, Redis database 1) and applies the migrations. If either service is unreachable it prints a warning and the integration suites are **skipped**. CI starts both services as job containers.
+`apps/server/test/global-setup.ts` connects to `TEST_DATABASE_URL` and `TEST_REDIS_URL` (defaults: the Docker Compose services, database `patriki_test`, Redis database 1) and applies the migrations. If either service is unreachable it prints a warning and the integration suites are **skipped**; with `TEST_REQUIRE_SERVICES=true` the run **fails** instead. CI starts both services as job containers and sets `TEST_REQUIRE_SERVICES=true`, so a green CI job always includes the integration suites.
+
+Turborepo runs tasks in strict environment mode: a task only sees the variables declared for it in `turbo.json` (plus system variables such as `PATH`, `HOME` and `CI`). Declare every new variable a test or build reads, or it is silently dropped (decision P1-40). `typecheck` and `test` depend on a `transit` task, so changing any workspace package re-runs the checks of the packages that use it instead of replaying cached results.
 
 ## 5. Commands
 
 ```bash
 pnpm test                                               # every Vitest suite through Turborepo
 pnpm --filter @patriki/server test                      # server only (start the services first)
-PLAYWRIGHT_CHANNEL=msedge pnpm --filter @patriki/web test:e2e
+PLAYWRIGHT_CHANNEL=msedge pnpm test:e2e                 # builds the web app, then runs Playwright in Edge
 node apps/desktop/scripts/smoke-windows.mjs shot.png    # with the desktop app started for CDP (see the script)
 pnpm i18n:check
 pnpm docs:qa
 ```
 
-The Playwright configuration serves the production build on `127.0.0.1:4317` and never reuses a server that is already listening, so a busy port fails loudly instead of testing another application.
+The Playwright configuration serves the production build on `127.0.0.1:4317` and never reuses a server that is already listening, so a busy port fails loudly instead of testing another application. `pnpm --filter @patriki/web test:e2e` skips the build step and tests whatever is in `apps/web/dist`; use the root command after changing code. Without `PLAYWRIGHT_CHANNEL`, install Playwright's Chromium first (`pnpm --filter @patriki/web exec playwright install chromium`).

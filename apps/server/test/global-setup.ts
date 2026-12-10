@@ -1,7 +1,9 @@
 /**
  * Integration tests need PostgreSQL and Redis (infrastructure/docker/compose.dev.yml). This setup
  * migrates a separate test database. When either service is unreachable, the integration suites
- * are reported as SKIPPED with a warning; they are never counted as passing.
+ * are reported as SKIPPED with a warning; they are never counted as passing. With
+ * TEST_REQUIRE_SERVICES=true (set in CI) an unreachable service fails the run instead, so a green
+ * CI job always includes the integration suites.
  */
 import { execFileSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
@@ -13,6 +15,7 @@ import type { TestProject } from 'vitest/node';
 export const TEST_DATABASE_URL =
   process.env['TEST_DATABASE_URL'] ?? 'postgresql://patriki:patriki-dev-only@127.0.0.1:55418/patriki_test';
 export const TEST_REDIS_URL = process.env['TEST_REDIS_URL'] ?? 'redis://127.0.0.1:56418/1';
+const REQUIRE_SERVICES = process.env['TEST_REQUIRE_SERVICES'] === 'true';
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -52,6 +55,9 @@ export default async function setup(project: TestProject): Promise<void> {
   const problem = await reachable();
   project.provide('databaseUrl', TEST_DATABASE_URL);
   project.provide('redisUrl', TEST_REDIS_URL);
+  if (problem && REQUIRE_SERVICES) {
+    throw new Error(`[patriki] Integration services required (TEST_REQUIRE_SERVICES=true): ${problem}`);
+  }
   if (problem) {
     console.warn(
       `\n[patriki] Integration tests SKIPPED (not passed): ${problem}\n  Start the services with: docker compose -f infrastructure/docker/compose.dev.yml up -d --wait\n`,
