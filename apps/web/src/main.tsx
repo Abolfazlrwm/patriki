@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { App } from './App';
 import { gameModules } from './games/registry.generated';
+import { createRecentStore, loadRecent } from './recent';
 import { createSettingsStore, loadSettings } from './settings';
 import './styles.css';
 
@@ -12,7 +13,10 @@ async function start(): Promise<void> {
   const platform = await createPlatform(__APP_VERSION__);
   const settings = await loadSettings(platform.storage, navigator.languages);
   const useSettings = createSettingsStore(settings, platform.storage);
-  // Game names and descriptions appear on the home screen, so every game's strings load at start-up.
+  const known = new Set(gameModules.map((game) => game.metadata.id));
+  const useRecent = createRecentStore(await loadRecent(platform.storage, known), platform.storage);
+  // Game names and descriptions appear in the catalog, so every game's strings (small JSON chunks)
+  // load at start-up. Engines, renderers and AI stay code-split until a game is opened.
   const gameMessages = await Promise.all(gameModules.map((game) => game.loadMessages()));
   const i18n = await createI18n(settings.locale, gameMessages);
   const container = document.getElementById('root');
@@ -20,7 +24,7 @@ async function start(): Promise<void> {
   createRoot(container).render(
     <StrictMode>
       <I18nextProvider i18n={i18n}>
-        <App platform={platform} useSettings={useSettings} />
+        <App platform={platform} useSettings={useSettings} useRecent={useRecent} />
       </I18nextProvider>
     </StrictMode>,
   );

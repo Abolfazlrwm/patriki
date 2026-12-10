@@ -1,11 +1,13 @@
 import { directionOf, type Locale } from '@patriki/i18n';
 import type { PlatformServices } from '@patriki/platform';
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Spinner } from '@patriki/ui';
 import { useTranslation } from 'react-i18next';
-import { hrefOf, useRoute } from './router';
+import type { ModeAvailability } from './games/catalog';
+import type { RecentHook } from './recent';
+import { hrefOf, useRoute, type Route } from './router';
 import { AboutScreen } from './screens/AboutScreen';
-import { AccountScreen } from './screens/AccountScreen';
-import { GameScreen } from './screens/GameScreen';
+import { CatalogScreen } from './screens/CatalogScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import type { SettingsHook } from './settings';
@@ -48,12 +50,33 @@ function useOnline(platform: PlatformServices): boolean {
   return online;
 }
 
+// Screens that need the game runtime or the network stack load on demand, keeping start-up small.
+const AccountScreen = lazy(async () => ({
+  default: (await import('./screens/AccountScreen')).AccountScreen,
+}));
+const OnlineScreen = lazy(async () => ({ default: (await import('./screens/OnlineScreen')).OnlineScreen }));
+const GameScreen = lazy(async () => ({ default: (await import('./screens/GameScreen')).GameScreen }));
+
+/**
+ * Online play needs the game server's API and Socket.IO endpoint on the same origin, which the
+ * browser build has (through the dev/preview proxy or a reverse proxy). The desktop and mobile
+ * shells have no configured game server until hosting is decided (Q-08), so they do not offer it.
+ */
+export function modeAvailability(platform: PlatformServices): ModeAvailability {
+  return { online: platform.device.shell === 'browser' };
+}
+
+const navLink = (active: boolean) =>
+  `rounded-ui px-3 py-2 hover:bg-surface-raised ${active ? 'bg-surface-raised font-semibold text-primary' : ''}`;
+
 export function App({
   platform,
   useSettings,
+  useRecent,
 }: {
   readonly platform: PlatformServices;
   readonly useSettings: SettingsHook;
+  readonly useRecent: RecentHook;
 }) {
   const theme = useDocumentSettings(useSettings);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
@@ -62,6 +85,10 @@ export function App({
   const online = useOnline(platform);
   const locale: Locale = useSettings((settings) => settings.locale);
   const update = useSettings((settings) => settings.update);
+  const addRecent = useRecent((store) => store.add);
+  const availability = modeAvailability(platform);
+  const accounts = platform.device.shell === 'browser' || !!platform.accounts;
+  const section: Route['name'] = route.name === 'play' ? 'games' : route.name;
 
   let content: ReactNode;
   if (route.name === 'settings') content = <SettingsScreen t={t} useSettings={useSettings} />;
@@ -74,9 +101,11 @@ export function App({
       ) : (
         <p role="status">{t('account.unavailable')}</p>
       );
-  else if (route.name === 'play') {
-    content = (
-      <GameScreen
+  else if (route.name === 'games') content = <CatalogScreen t={t} availability={availability} />;
+  else if (route.name === 'online')
+    content = availability.online ? (
+      <OnlineScreen
+        key={route.gameId ?? ''}
         t={t}
         gameId={route.gameId}
         locale={locale}
@@ -84,8 +113,33 @@ export function App({
         theme={theme}
         reducedMotion={reducedMotion}
       />
+    ) : (
+      <p role="status">{t('home.online.unavailable')}</p>
     );
-  } else content = <HomeScreen t={t} accounts={platform.device.shell === 'browser' || !!platform.accounts} />;
+  else if (route.name === 'play') {
+    content = (
+      <GameScreen
+        key={route.gameId}
+        t={t}
+        gameId={route.gameId}
+        locale={locale}
+        direction={directionOf(locale)}
+        theme={theme}
+        reducedMotion={reducedMotion}
+        availability={availability}
+        onStart={addRecent}
+      />
+    );
+  } else
+    content = (
+      <HomeScreen
+        t={t}
+        accounts={accounts}
+        online={online}
+        availability={availability}
+        useRecent={useRecent}
+      />
+    );
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -100,14 +154,52 @@ export function App({
         {t('a11y.skipToContent')}
       </a>
       <header className="border-b border-border bg-surface">
-        <nav className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3" aria-label={t('app.name')}>
+        <nav
+          className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3"
+          aria-label={t('nav.main')}
+        >
           <a href={hrefOf({ name: 'home' })} className="me-auto text-2xl font-extrabold text-primary">
             {t('app.name')}
           </a>
-          <a href={hrefOf({ name: 'home' })} className="rounded-ui px-3 py-2 hover:bg-surface-raised">
+          <a
+            href={hrefOf({ name: 'home' })}
+            className={navLink(section === 'home')}
+            aria-current={section === 'home' ? 'page' : undefined}
+          >
             {t('nav.home')}
           </a>
-          <a href={hrefOf({ name: 'settings' })} className="rounded-ui px-3 py-2 hover:bg-surface-raised">
+          <a
+            href={hrefOf({ name: 'games' })}
+            className={navLink(section === 'games')}
+            aria-current={section === 'games' ? 'page' : undefined}
+            data-testid="nav-games"
+          >
+            {t('nav.games')}
+          </a>
+          {availability.online && (
+            <a
+              href={hrefOf({ name: 'online', gameId: null })}
+              className={navLink(section === 'online')}
+              aria-current={section === 'online' ? 'page' : undefined}
+              data-testid="nav-online"
+            >
+              {t('nav.online')}
+            </a>
+          )}
+          {accounts && (
+            <a
+              href={hrefOf({ name: 'account' })}
+              className={navLink(section === 'account')}
+              aria-current={section === 'account' ? 'page' : undefined}
+            >
+              {t('nav.account')}
+            </a>
+          )}
+          <a
+            href={hrefOf({ name: 'settings' })}
+            className={navLink(section === 'settings')}
+            aria-current={section === 'settings' ? 'page' : undefined}
+          >
             {t('nav.settings')}
           </a>
           <button
@@ -125,8 +217,8 @@ export function App({
           {t('status.offline')}
         </p>
       )}
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
-        {content}
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+        <Suspense fallback={<Spinner label={t('status.loading')} />}>{content}</Suspense>
       </main>
       <footer className="border-t border-border px-4 py-4 text-center text-sm text-muted-foreground">
         <a href={hrefOf({ name: 'about' })} className="me-3 text-primary underline">

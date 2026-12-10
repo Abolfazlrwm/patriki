@@ -4,5 +4,18 @@ import type { AnyGameAIFactory } from '@patriki/game-sdk';
 
 /** AI factories by game id. Imported only by the AI Web Worker, never by the UI thread. */
 export const aiLoaders: Readonly<Record<string, () => Promise<AnyGameAIFactory>>> = {
+  backgammon: async () => (await import('@patriki/game-backgammon/ai')).aiFactory,
+  battleship: async () => (await import('@patriki/game-battleship/ai')).aiFactory,
+  checkers: async () => (await import('@patriki/game-checkers/ai')).aiFactory,
+  chess: async () => (await import('@patriki/game-chess/ai')).aiFactory,
   'connect-four': async () => (await import('@patriki/game-connect-four/ai')).aiFactory,
+  dominoes: async () => (await import('@patriki/game-dominoes/ai')).aiFactory,
+  'dots-and-boxes': async () => (await import('@patriki/game-dots-and-boxes/ai')).aiFactory,
+  gomoku: async () => (await import('@patriki/game-gomoku/ai')).aiFactory,
+  ludo: async () => (await import('@patriki/game-ludo/ai')).aiFactory,
+  mancala: async () => (await import('@patriki/game-mancala/ai')).aiFactory,
+  nim: async () => (await import('@patriki/game-nim/ai')).aiFactory,
+  reversi: async () => (await import('@patriki/game-reversi/ai')).aiFactory,
+  'rock-paper-scissors': async () => (await import('@patriki/game-rock-paper-scissors/ai')).aiFactory,
+  'tic-tac-toe': async () => (await import('@patriki/game-tic-tac-toe/ai')).aiFactory,
 };

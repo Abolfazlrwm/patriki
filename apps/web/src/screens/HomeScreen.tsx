@@ -1,43 +1,129 @@
-import { Badge, Card } from '@patriki/ui';
-import type { Translate } from '../translate';
+import { Card } from '@patriki/ui';
+import { FEATURED, type ModeAvailability } from '../games/catalog';
 import { gameModules } from '../games/registry.generated';
+import type { RecentHook } from '../recent';
 import { hrefOf } from '../router';
+import type { Translate } from '../translate';
+import { GameCard } from './GameCard';
 
-export function HomeScreen({ t, accounts }: { readonly t: Translate; readonly accounts: boolean }) {
+const link =
+  'inline-flex min-h-11 items-center justify-center rounded-ui px-4 font-semibold transition hover:brightness-110';
+
+export function HomeScreen({
+  t,
+  accounts,
+  online,
+  availability,
+  useRecent,
+}: {
+  readonly t: Translate;
+  readonly accounts: boolean;
+  /** Whether this device currently has a network connection. */
+  readonly online: boolean;
+  readonly availability: ModeAvailability;
+  readonly useRecent: RecentHook;
+}) {
+  const recentIds = useRecent((store) => store.ids);
+  const byId = new Map(gameModules.map((module) => [module.metadata.id, module]));
+  const featured = FEATURED.flatMap((id) => byId.get(id) ?? []);
+  const recent = recentIds.flatMap((id) => byId.get(id) ?? []);
+  const onlineGames = gameModules.filter((module) => module.metadata.modes.online).length;
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-extrabold">{t('home.title')}</h1>
-        <p className="text-muted-foreground">{t('app.tagline')}</p>
-      </div>
-      {accounts && (
-        <a
-          className="inline-flex min-h-11 items-center text-primary underline"
-          href={hrefOf({ name: 'account' })}
-        >
-          {t('account.title')}
-        </a>
+    <div className="space-y-8">
+      <section
+        className="rounded-ui bg-primary px-6 py-8 text-primary-foreground"
+        aria-labelledby="home-title"
+      >
+        <h1 id="home-title" className="text-4xl font-extrabold">
+          {t('app.name')}
+        </h1>
+        <p className="mt-2 max-w-2xl text-lg">{t('home.hero', { count: gameModules.length })}</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <a
+            href={hrefOf({ name: 'games' })}
+            className={`${link} bg-surface text-foreground`}
+            data-testid="home-browse"
+          >
+            {t('home.browse')}
+          </a>
+          <a
+            href={hrefOf({ name: 'play', gameId: 'connect-four' })}
+            className={`${link} border border-primary-foreground`}
+            data-testid="home-quick-play"
+          >
+            {t('home.quickPlay')}
+          </a>
+        </div>
+      </section>
+
+      <section className="grid gap-4 md:grid-cols-2" aria-label={t('home.status')}>
+        <Card className="space-y-2" data-testid="home-connection">
+          <h2 className="text-lg font-bold">{t('home.connection.title')}</h2>
+          <p className="text-muted-foreground">
+            {online ? t('home.connection.online') : t('home.connection.offline')}
+          </p>
+          <p className="text-sm text-muted-foreground">{t('home.offlineGames')}</p>
+        </Card>
+        {availability.online ? (
+          <Card className="space-y-2" data-testid="home-online">
+            <h2 className="text-lg font-bold">{t('online.title')}</h2>
+            <p className="text-muted-foreground">{t('home.online.ready', { count: onlineGames })}</p>
+            <a
+              href={hrefOf({ name: 'online', gameId: null })}
+              className={`${link} bg-primary text-primary-foreground`}
+            >
+              {t('home.online.open')}
+            </a>
+          </Card>
+        ) : (
+          <Card className="space-y-2" data-testid="home-online">
+            <h2 className="text-lg font-bold">{t('online.title')}</h2>
+            <p className="text-muted-foreground">{t('home.online.unavailable')}</p>
+          </Card>
+        )}
+      </section>
+
+      {recent.length > 0 && (
+        <section className="space-y-3" aria-labelledby="home-recent">
+          <h2 id="home-recent" className="text-2xl font-bold">
+            {t('home.recent')}
+          </h2>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="home-recent-list">
+            {recent.slice(0, 3).map((module) => (
+              <li key={module.metadata.id}>
+                <GameCard module={module} t={t} availability={availability} compact />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-      <ul className="grid gap-4 sm:grid-cols-2">
-        {gameModules.map((game) => (
-          <li key={game.metadata.id}>
-            <Card className="flex h-full flex-col gap-3">
-              <h2 className="text-xl font-bold">{t(game.metadata.nameKey)}</h2>
-              <p className="text-muted-foreground">{t(game.metadata.descriptionKey)}</p>
-              <div className="flex flex-wrap gap-2">
-                {game.metadata.modes.offlineAI && <Badge>{t('game.mode.ai')}</Badge>}
-                {game.metadata.modes.localMultiplayer && <Badge>{t('game.mode.local')}</Badge>}
-              </div>
-              <a
-                href={hrefOf({ name: 'play', gameId: game.metadata.id })}
-                className="mt-auto inline-flex min-h-11 items-center justify-center rounded-ui bg-primary px-4 font-semibold text-primary-foreground hover:brightness-110"
-              >
-                {t('home.play')}
-              </a>
-            </Card>
-          </li>
-        ))}
-      </ul>
+
+      <section className="space-y-3" aria-labelledby="home-featured">
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h2 id="home-featured" className="me-auto text-2xl font-bold">
+            {t('home.featured')}
+          </h2>
+          <a href={hrefOf({ name: 'games' })} className="text-primary underline">
+            {t('home.allGames', { count: gameModules.length })}
+          </a>
+        </div>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {featured.map((module) => (
+            <li key={module.metadata.id}>
+              <GameCard module={module} t={t} availability={availability} compact />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {accounts && (
+        <p className="text-sm text-muted-foreground">
+          {t('home.accountNote')}{' '}
+          <a className="text-primary underline" href={hrefOf({ name: 'account' })}>
+            {t('account.title')}
+          </a>
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">{t('home.localNotice')}</p>
     </div>
   );

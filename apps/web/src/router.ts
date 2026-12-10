@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 
 export type Route =
   | { readonly name: 'home' }
+  | { readonly name: 'games' }
   | { readonly name: 'play'; readonly gameId: string }
+  | { readonly name: 'online'; readonly gameId: string | null }
   | { readonly name: 'about' }
   | { readonly name: 'account' }
   | { readonly name: 'settings' };
@@ -11,14 +13,30 @@ export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, '') || '/';
   const play = /^\/play\/([a-z0-9-]+)$/.exec(path);
   if (play?.[1]) return { name: 'play', gameId: play[1] };
+  const online = /^\/online(?:\/([a-z0-9-]+))?$/.exec(path);
+  if (online) return { name: 'online', gameId: online[1] ?? null };
+  if (path === '/games') return { name: 'games' };
   if (path === '/about') return { name: 'about' };
   if (path === '/account') return { name: 'account' };
   if (path === '/settings') return { name: 'settings' };
   return { name: 'home' };
 }
 
-export const hrefOf = (route: Route): string =>
-  route.name === 'home' ? '#/' : route.name === 'play' ? `#/play/${route.gameId}` : `#/${route.name}`;
+export function hrefOf(route: Route): string {
+  switch (route.name) {
+    case 'home':
+      return '#/';
+    case 'play':
+      return `#/play/${route.gameId}`;
+    case 'online':
+      return route.gameId ? `#/online/${route.gameId}` : '#/online';
+    case 'games':
+    case 'about':
+    case 'account':
+    case 'settings':
+      return `#/${route.name}`;
+  }
+}
 
 /** Minimal hash routing: works on http(s), tauri:// and https://localhost without server rewrites. */
 export function useRoute(): Route {
