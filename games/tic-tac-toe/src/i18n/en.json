@@ -1,0 +1,16 @@
+{
+  "tic-tac-toe.name": "Tic-Tac-Toe",
+  "tic-tac-toe.description": "The classic three-in-a-row duel on a 3×3 grid.",
+  "tic-tac-toe.rules": "Players take turns marking an empty square: X moves first, then O. The first player to complete a row, column or diagonal of three wins. If all nine squares are filled without a line, the game is a draw.",
+  "tic-tac-toe.result.line": "Three in a row!",
+  "tic-tac-toe.result.draw": "All squares are filled. It is a draw.",
+  "tic-tac-toe.finished": "The game is already over.",
+  "tic-tac-toe.not-your-turn": "It is not your turn.",
+  "tic-tac-toe.occupied": "That square is already taken.",
+  "tic-tac-toe.board.label": "Tic-Tac-Toe board",
+  "tic-tac-toe.cell": "Row {row, number}, column {column, number}: {content}",
+  "tic-tac-toe.mark.0": "X",
+  "tic-tac-toe.mark.1": "O",
+  "tic-tac-toe.cell.empty": "empty",
+  "tic-tac-toe.announce": "{player} marked row {row, number}, column {column, number}."
+}

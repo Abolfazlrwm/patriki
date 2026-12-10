@@ -1,0 +1,23 @@
+{
+  "checkers.name": "چکرز",
+  "checkers.description": "دامهٔ کلاسیک انگلیسی: بپرید، بگیرید و مهره‌هایتان را شاه کنید.",
+  "checkers.rules": "تیره شروع می‌کند. مهرهٔ ساده یک خانه به‌طور مورب به جلو می‌رود؛ شاه یک خانه به‌طور مورب به هر سو. برای گرفتن، از روی مهرهٔ مجاور حریف به خانهٔ خالی پشت آن بپرید. گرفتن اجباری است و مهره تا وقتی بتواند باید به پریدن ادامه دهد. مهره‌ای که به ردیف آخر برسد شاه می‌شود و حرکتش تمام می‌شود. اگر حرکت مجازی نداشته باشید می‌بازید. اگر هر بازیکن ۴۰ حرکت بدون گرفتن یا حرکت مهرهٔ ساده انجام دهد، بازی مساوی است.",
+  "checkers.result.no-moves": "حریف دیگر حرکت مجازی ندارد.",
+  "checkers.result.draw": "چهل حرکت از هر طرف بدون پیشرفت. بازی مساوی است.",
+  "checkers.finished": "بازی تمام شده است.",
+  "checkers.not-your-turn": "نوبت شما نیست.",
+  "checkers.illegal": "این حرکت مجاز نیست. یادتان باشد گرفتن اجباری است.",
+  "checkers.board.label": "صفحهٔ چکرز",
+  "checkers.cell": "{square}: {content}",
+  "checkers.piece.1": "مهرهٔ سادهٔ تیره",
+  "checkers.piece.2": "شاه تیره",
+  "checkers.piece.3": "مهرهٔ سادهٔ روشن",
+  "checkers.piece.4": "شاه روشن",
+  "checkers.cell.empty": "خالی",
+  "checkers.cell.target": "{square}: حرکت به این خانه",
+  "checkers.help": "یکی از مهره‌هایتان را انتخاب کنید، سپس خانه‌های فرود را به ترتیب.",
+  "checkers.must-capture": "گرفتن ممکن است و باید انجام شود.",
+  "checkers.announce": "{player} از {from} به {to} رفت.",
+  "checkers.announce.capture": "{player} {count, plural, one {# مهره} other {# مهره}} گرفت.",
+  "checkers.announce.crown": "یک شاه تازه!"
+}

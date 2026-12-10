@@ -1,0 +1,23 @@
+{
+  "checkers.name": "Checkers",
+  "checkers.description": "Classic English draughts: jump, capture and crown your pieces.",
+  "checkers.rules": "Dark moves first. Men move one square diagonally forward; kings move one square diagonally in any direction. Capture by jumping over an adjacent opposing piece to an empty square behind it. Capturing is compulsory, and a piece must keep jumping while it can. A man that reaches the far row becomes a king and its move ends. You lose when you have no legal move. After 40 moves each without a capture or a man moving, the game is a draw.",
+  "checkers.result.no-moves": "The opponent has no legal move left.",
+  "checkers.result.draw": "Forty moves each without progress. It is a draw.",
+  "checkers.finished": "The game is already over.",
+  "checkers.not-your-turn": "It is not your turn.",
+  "checkers.illegal": "That move is not allowed. Remember that capturing is compulsory.",
+  "checkers.board.label": "Checkers board",
+  "checkers.cell": "{square}: {content}",
+  "checkers.piece.1": "dark man",
+  "checkers.piece.2": "dark king",
+  "checkers.piece.3": "light man",
+  "checkers.piece.4": "light king",
+  "checkers.cell.empty": "empty",
+  "checkers.cell.target": "{square}: move here",
+  "checkers.help": "Select one of your pieces, then each landing square in order.",
+  "checkers.must-capture": "A capture is available and must be played.",
+  "checkers.announce": "{player} moved {from} to {to}.",
+  "checkers.announce.capture": "{player} captured {count, plural, one {# piece} other {# pieces}}.",
+  "checkers.announce.crown": "A new king!"
+}

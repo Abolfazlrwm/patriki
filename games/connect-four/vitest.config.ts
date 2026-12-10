@@ -1,4 +1,4 @@
 import { defineConfig } from 'vitest/config';
-import { sharedVitestConfig } from '@patriki/config/vitest';
+import { gameVitestConfig } from '@patriki/config/vitest';
 
-export default defineConfig(sharedVitestConfig);
+export default defineConfig(gameVitestConfig);

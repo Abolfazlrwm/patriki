@@ -1,0 +1,19 @@
+{
+  "reversi.name": "Reversi",
+  "reversi.description": "Outflank and flip your opponent’s discs on an 8×8 board.",
+  "reversi.rules": "Dark moves first. Place a disc so that at least one straight line of your opponent’s discs lies between it and one of your discs; every outflanked disc flips to your color. If you have no legal move you pass automatically. The game ends when neither player can move, and the player with more discs wins.",
+  "reversi.result.discs": "The board is settled. The player with more discs wins.",
+  "reversi.result.draw": "Equal discs. It is a draw.",
+  "reversi.finished": "The game is already over.",
+  "reversi.not-your-turn": "It is not your turn.",
+  "reversi.illegal": "That move does not flip any disc.",
+  "reversi.board.label": "Reversi board, 8 by 8 squares",
+  "reversi.cell": "{square}: {content}",
+  "reversi.cell.legal": "{square}: empty, legal move",
+  "reversi.disc.0": "dark disc",
+  "reversi.disc.1": "light disc",
+  "reversi.cell.empty": "empty",
+  "reversi.score": "Dark {dark, number} · Light {light, number}",
+  "reversi.passed": "{player} has no move and passes.",
+  "reversi.announce": "{player} played {square} and flipped {count, plural, one {# disc} other {# discs}}."
+}

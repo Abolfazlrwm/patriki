@@ -1,0 +1,16 @@
+{
+  "gomoku.name": "Gomoku",
+  "gomoku.description": "Five in a row on a large 15×15 board.",
+  "gomoku.rules": "Black and white take turns placing one stone on an empty point; black moves first. The first player to make an unbroken line of five or more stones horizontally, vertically or diagonally wins. If the board fills up without a line of five, the game is a draw.",
+  "gomoku.result.five": "Five in a row!",
+  "gomoku.result.full": "The board is full. It is a draw.",
+  "gomoku.finished": "The game is already over.",
+  "gomoku.not-your-turn": "It is not your turn.",
+  "gomoku.occupied": "That point is already taken.",
+  "gomoku.board.label": "Gomoku board, 15 by 15 points",
+  "gomoku.cell": "Row {row, number}, column {column, number}: {content}",
+  "gomoku.stone.0": "black stone",
+  "gomoku.stone.1": "white stone",
+  "gomoku.cell.empty": "empty",
+  "gomoku.announce": "{player} placed a stone at row {row, number}, column {column, number}."
+}

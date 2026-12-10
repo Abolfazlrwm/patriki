@@ -1,0 +1,16 @@
+{
+  "gomoku.name": "گوموکو",
+  "gomoku.description": "پنج‌تا در یک ردیف روی صفحهٔ بزرگ ۱۵×۱۵.",
+  "gomoku.rules": "سیاه و سفید به‌نوبت یک مهره روی یک نقطهٔ خالی می‌گذارند؛ سیاه شروع می‌کند. نخستین بازیکنی که پنج مهره یا بیشتر را پشت‌سرهم در یک خط افقی، عمودی یا مورب بچیند برنده است. اگر صفحه بدون خط پنج‌تایی پر شود، بازی مساوی است.",
+  "gomoku.result.five": "پنج‌تا در یک ردیف!",
+  "gomoku.result.full": "صفحه پر شد. بازی مساوی است.",
+  "gomoku.finished": "بازی تمام شده است.",
+  "gomoku.not-your-turn": "نوبت شما نیست.",
+  "gomoku.occupied": "این نقطه پر است.",
+  "gomoku.board.label": "صفحهٔ گوموکو با ۱۵ در ۱۵ نقطه",
+  "gomoku.cell": "ردیف {row, number}، ستون {column, number}: {content}",
+  "gomoku.stone.0": "مهرهٔ سیاه",
+  "gomoku.stone.1": "مهرهٔ سفید",
+  "gomoku.cell.empty": "خالی",
+  "gomoku.announce": "{player} مهره‌ای در ردیف {row, number}، ستون {column, number} گذاشت."
+}

@@ -1,0 +1,16 @@
+{
+  "tic-tac-toe.name": "دوز",
+  "tic-tac-toe.description": "رقابت کلاسیک سه‌تایی در جدول ۳×۳.",
+  "tic-tac-toe.rules": "بازیکنان به‌نوبت یکی از خانه‌های خالی را علامت می‌زنند: اول X و بعد O. هرکس زودتر سه علامت خود را در یک ردیف، ستون یا قطر کامل کند برنده است. اگر هر نُه خانه پر شود و ردیفی کامل نشود، بازی مساوی است.",
+  "tic-tac-toe.result.line": "سه‌تا در یک ردیف!",
+  "tic-tac-toe.result.draw": "همهٔ خانه‌ها پر شد. بازی مساوی است.",
+  "tic-tac-toe.finished": "بازی تمام شده است.",
+  "tic-tac-toe.not-your-turn": "نوبت شما نیست.",
+  "tic-tac-toe.occupied": "این خانه پر است.",
+  "tic-tac-toe.board.label": "صفحهٔ دوز",
+  "tic-tac-toe.cell": "ردیف {row, number}، ستون {column, number}: {content}",
+  "tic-tac-toe.mark.0": "X",
+  "tic-tac-toe.mark.1": "O",
+  "tic-tac-toe.cell.empty": "خالی",
+  "tic-tac-toe.announce": "{player} خانهٔ ردیف {row, number}، ستون {column, number} را علامت زد."
+}
