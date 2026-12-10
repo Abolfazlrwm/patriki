@@ -9,8 +9,11 @@ with other people on the same PC. The installers are **unsigned**, and no game s
 - **Upgrades from 0.3.0 keep your data.** Tested with both installers: language, favorites, game
   records and recent results survive an NSIS upgrade; the MSI upgrade replaces 0.3.0 with a
   single 0.3.1 entry.
-- **The MSI installer is now tested**, not only built: fresh per-machine install, launch, upgrade
-  from 0.3.0, uninstall, and side-by-side behavior with the NSIS installer.
+- **The MSI installer was installation-tested** for the first time: fresh per-machine install,
+  launch, upgrade from 0.3.0, uninstall, and side-by-side behavior with the NSIS installer.
+- **Fixed: the MSI no longer installs into the folder of the NSIS installer.** Previously a
+  per-machine MSI could end up in a per-user NSIS folder (for example `%LOCALAPPDATA%\patriki`)
+  or in the folder of an installed NSIS copy. MSI upgrades still keep their folder.
 - **Uninstalling keeps your data.** Both installers remove the program, its shortcuts and its
   registration, and leave your settings and statistics in
   `%LOCALAPPDATA%\io.github.abolfazlrwm.patriki`.
@@ -44,8 +47,8 @@ games in the browser build with a server you run yourself; the Windows app is of
 
 | File | Size (bytes) | SHA-256 |
 | --- | --- | --- |
-| `patriki_0.3.1_x64-setup.exe` (recommended; current user, no administrator rights) | 1,648,634 | `7201ea1fdc13ce2a1a28795a0e82b0397a8ef1434457a5b08d3cdbe251f30553` |
-| `patriki_0.3.1_x64_en-US.msi` (all users; needs administrator rights) | 2,183,168 | `2eb55b61366d706a842c2b45ee1b0b43681eb36efc4985652039c7744d556cb0` |
+| `patriki_0.3.1_x64-setup.exe` (recommended; current user, no administrator rights) | 1,648,057 | `1ced3b9271205278f040995d0b57e1b2a72ca479dd8a605ed6ca7a8d0f18d2dd` |
+| `patriki_0.3.1_x64_en-US.msi` (all users; needs administrator rights) | 2,183,168 | `740c9707c7274e0431dde65eeeff9bb0184b66ceba8912eec9774300fee0156f` |
 
 In PowerShell: `Get-FileHash .\patriki_0.3.1_x64-setup.exe -Algorithm SHA256`. The value must
 match the table and `SHA256SUMS.txt` exactly.
@@ -77,12 +80,10 @@ data" in the NSIS uninstaller, or delete that folder yourself after uninstalling
 ## Known issues
 
 - **Unsigned installers** (no code-signing certificate yet): SmartScreen warnings.
-- **MSI after an NSIS installation:** the MSI reuses the folder the NSIS installer last used,
-  because a normal NSIS uninstall leaves `HKCU\Software\patriki contributors\patriki` behind. A
-  per-machine install can then land in a per-user folder such as
-  `%LOCALAPPDATA%\patriki`. Workaround: install the MSI with
-  `msiexec /i patriki_0.3.1_x64_en-US.msi INSTALLDIR="C:\Program Files\patriki"`, or delete
-  that registry key first.
+- **The final MSI build (with the folder fix) has not yet been installation-tested**; the
+  previous 0.3.1 MSI build was. Prefer the NSIS installer until that test is recorded in the
+  final report. A 0.3.0 MSI installation that ended up in an NSIS folder is upgraded in place; to
+  move it to `C:\Program Files\patriki`, uninstall it first and then install the 0.3.1 MSI.
 - Not tested: Windows 10, display scaling above 100 %, a PC without WebView2, a standard
   (non-administrator) account for the MSI.
 - The intermittent silent-uninstall failure seen while testing 0.3.0 (2 of 7 runs) did not occur
