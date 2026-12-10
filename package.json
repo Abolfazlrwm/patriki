@@ -1,0 +1,37 @@
+{
+  "name": "patriki",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "lint": "eslint . --cache --cache-location .cache/eslint/ --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "deps:check": "depcruise --config .dependency-cruiser.cjs apps packages games",
+    "licenses:check": "node tools/licenses/check-licenses.mjs",
+    "i18n:check": "node tools/i18n/check-parity.mjs",
+    "docs:qa": "node tools/docs-qa/run-all.mjs",
+    "verify": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run deps:check && pnpm run licenses:check && pnpm run i18n:check"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "catalog:",
+    "dependency-cruiser": "18.9.0",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "turbo": "2.11.14",
+    "typescript": "catalog:",
+    "typescript-eslint": "8.74.0",
+    "vitest": "catalog:"
+  }
+}

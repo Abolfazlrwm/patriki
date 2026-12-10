@@ -1,0 +1,20 @@
+packages:
+  - apps/*
+  - packages/*
+  - games/*
+
+# Supply-chain safety (TECH_STACK_DECISIONS.md §9.1): do not install releases younger than 3 days,
+# refuse git/tarball dependencies of dependencies, and run install scripts only where allowed.
+minimumReleaseAge: 4320
+blockExoticSubdeps: true
+
+# One version for shared dependencies across the workspace.
+catalog:
+  '@types/node': 24.19.4
+  '@types/react': 19.3.3
+  '@types/react-dom': 19.3.0
+  react: 19.3.1
+  react-dom: 19.3.1
+  typescript: 6.0.3
+  vitest: 5.1.2
+  zod: 4.6.7

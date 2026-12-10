@@ -1,0 +1,21 @@
+# Generated or vendored output
+**/dist/
+**/coverage/
+**/.turbo/
+pnpm-lock.yaml
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+apps/mobile/android/
+apps/server/src/generated/
+playwright-report/
+test-results/
+
+# Documentation is governed by markdownlint (tools/docs-qa), not Prettier
+*.md
+docs/
+LICENSE
+NOTICE
+
+# Research and caches
+.research/
+.cache/

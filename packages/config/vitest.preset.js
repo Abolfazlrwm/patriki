@@ -1,0 +1,12 @@
+// Shared Vitest settings: resolve workspace packages from their TypeScript sources
+// (the "source" export condition), so tests never depend on a previous build.
+/** @type {import('vitest/config').UserConfig} */
+export const sharedVitestConfig = {
+  resolve: { conditions: ['source'] },
+  ssr: { resolve: { conditions: ['source'] } },
+  test: {
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'test/**/*.test.ts'],
+    restoreMocks: true,
+    passWithNoTests: false,
+  },
+};

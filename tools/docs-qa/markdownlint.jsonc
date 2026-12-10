@@ -7,12 +7,14 @@
     // Repeated headings such as "Purpose" are fine in different sections.
     "MD024": { "siblings_only": true },
     // Small HTML is allowed: right-to-left wrappers, line breaks in table cells.
-    "MD033": { "allowed_elements": ["bdi", "br", "sup", "sub", "details", "summary", "img", "div", "p", "a"] },
+    "MD033": {
+      "allowed_elements": ["bdi", "br", "sup", "sub", "details", "summary", "img", "div", "p", "a"],
+    },
     // Bold labels such as "**Required deliverables:**" are intentional.
     "MD036": false,
     // Not every Markdown file starts with a top-level heading (for example ADR templates).
     "MD041": false,
     // Table column alignment style is not enforced.
-    "MD060": false
-  }
+    "MD060": false,
+  },
 }
