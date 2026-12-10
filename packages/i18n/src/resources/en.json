@@ -193,5 +193,13 @@
   "online.player.disconnected": "disconnected",
   "online.opponentAway": "Your opponent lost the connection. The game continues when they return.",
   "online.result.verified": "Result confirmed by the server.",
-  "online.result.unverified": "This result was not confirmed by the server."
+  "online.result.unverified": "This result was not confirmed by the server.",
+  "game.mode.solo": "Play alone",
+  "game.turn.solo": "Your move",
+  "game.result.score": "Score: {score, number}",
+  "catalog.mode.solo": "Solo",
+  "catalog.category.cards": "Card games",
+  "catalog.category.arcade": "Arcade",
+  "catalog.category.sports": "Sports",
+  "catalog.category.puzzle": "Puzzles"
 }

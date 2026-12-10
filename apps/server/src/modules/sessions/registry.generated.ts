@@ -12,9 +12,14 @@ import { definition as gomoku } from '@patriki/game-gomoku';
 import { definition as hangman } from '@patriki/game-hangman';
 import { definition as ludo } from '@patriki/game-ludo';
 import { definition as mancala } from '@patriki/game-mancala';
+import { definition as mastermind } from '@patriki/game-mastermind';
+import { definition as memoryMatch } from '@patriki/game-memory-match';
+import { definition as merge2048 } from '@patriki/game-merge-2048';
+import { definition as minesweeper } from '@patriki/game-minesweeper';
 import { definition as nim } from '@patriki/game-nim';
 import { definition as reversi } from '@patriki/game-reversi';
 import { definition as rockPaperScissors } from '@patriki/game-rock-paper-scissors';
+import { definition as sudoku } from '@patriki/game-sudoku';
 import { definition as ticTacToe } from '@patriki/game-tic-tac-toe';
 
 /** Engines the online authority can run (engine entry points only; never renderers). */
@@ -30,8 +35,13 @@ export const serverGames: ReadonlyMap<string, AnyGameDefinition> = new Map<strin
   [hangman.metadata.id, hangman],
   [ludo.metadata.id, ludo],
   [mancala.metadata.id, mancala],
+  [mastermind.metadata.id, mastermind],
+  [memoryMatch.metadata.id, memoryMatch],
+  [merge2048.metadata.id, merge2048],
+  [minesweeper.metadata.id, minesweeper],
   [nim.metadata.id, nim],
   [reversi.metadata.id, reversi],
   [rockPaperScissors.metadata.id, rockPaperScissors],
+  [sudoku.metadata.id, sudoku],
   [ticTacToe.metadata.id, ticTacToe],
 ]);

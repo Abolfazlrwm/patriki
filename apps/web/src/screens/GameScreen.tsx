@@ -25,7 +25,7 @@ import { hrefOf } from '../router';
  * Game-agnostic play screen: everything game-specific comes from the generated registry (engine,
  * renderer, strings), so adding a game needs no change here (GAME_SDK.md §13).
  */
-export type LocalMode = 'ai' | 'local';
+export type LocalMode = 'solo' | 'ai' | 'local';
 
 interface Setup {
   readonly mode: LocalMode;
@@ -80,6 +80,7 @@ export function Problem({
 
 function availableModes(metadata: GameMetadata): readonly LocalMode[] {
   const modes: LocalMode[] = [];
+  if (metadata.players.min === 1) modes.push('solo');
   if (metadata.modes.offlineAI) modes.push('ai');
   if (metadata.modes.localMultiplayer) modes.push('local');
   return modes;
@@ -95,7 +96,7 @@ function LoadedGameScreen({ module, ...props }: GameScreenProps & { readonly mod
   const [setup, setSetup] = useState<Setup>({
     mode: modes[0] ?? 'ai',
     difficulty: 'medium',
-    seats: metadata.players.min,
+    seats: Math.max(2, metadata.players.min),
     preset: null,
   });
   const [started, setStarted] = useState(false);
@@ -125,10 +126,15 @@ function LoadedGameScreen({ module, ...props }: GameScreenProps & { readonly mod
     );
   }
 
-  const seatOptions = Array.from(
-    { length: metadata.players.max - metadata.players.min + 1 },
-    (_, index) => metadata.players.min + index,
-  );
+  // Seats for games with opponents; solo games always have exactly one seat.
+  const minSeats = Math.max(2, metadata.players.min);
+  const seatOptions =
+    setup.mode === 'solo'
+      ? []
+      : Array.from(
+          { length: Math.max(0, metadata.players.max - minSeats + 1) },
+          (_, index) => minSeats + index,
+        );
   const onlineHere = metadata.modes.online && availability.online;
   return (
     <div className="space-y-6">
@@ -233,7 +239,8 @@ function LoadedGameScreen({ module, ...props }: GameScreenProps & { readonly mod
 
 /** Seats for an offline game. Display names here are placeholders; the UI shows localized names. */
 function buildPlayers(setup: Setup): readonly GamePlayer[] {
-  return Array.from({ length: setup.seats }, (_, seat): GamePlayer => {
+  const seats = setup.mode === 'solo' ? 1 : setup.seats;
+  return Array.from({ length: seats }, (_, seat): GamePlayer => {
     if (setup.mode === 'ai' && seat > 0) {
       return { seat, ref: `ai:${seat}`, kind: 'ai', displayName: 'computer', aiDifficulty: setup.difficulty };
     }
@@ -249,6 +256,8 @@ export function resultText(
 ): string {
   const { result } = state;
   if (!result || result.outcome === 'aborted') return t('game.result.aborted');
+  // Single-player games describe their own outcome (solved, cleared, stuck...).
+  if (state.players.length === 1) return t(result.reasonKey);
   if (result.outcome === 'draw') return t('game.result.draw');
   if (result.reasonKey === 'core.resign') {
     const resigned = result.placements.find((placement) => placement.rank > 1)?.seat ?? 0;
@@ -272,6 +281,10 @@ export function resultText(
 /** The game's own explanation of the result (for example "Gammon!"), when it has one. */
 export function reasonText(state: SessionClientState<unknown>, t: Translate, gameId: string): string | null {
   const key = state.result?.reasonKey;
+  if (state.players.length === 1) {
+    const score = state.result?.stats?.['score'];
+    return typeof score === 'number' ? t('game.result.score', { score }) : null;
+  }
   return key?.startsWith(`${gameId}.`) ? t(key) : null;
 }
 
@@ -361,6 +374,7 @@ function PlayScreen({
 
   const computers = players.filter((player) => player.kind === 'ai').length;
   const nameOf = (seat: number) => {
+    if (setup.mode === 'solo') return t('game.player.you');
     if (setup.mode === 'ai') {
       if (seat === 0) return t('game.player.you');
       return computers > 1 ? t('game.player.computerNumbered', { number: seat }) : t('game.player.computer');
@@ -389,6 +403,7 @@ function PlayScreen({
   let status: string;
   if (state.status !== 'active') status = resultText(state, t, nameOf, setup.mode === 'ai' ? 0 : null);
   else if (activeHuman === undefined) status = t('game.turn.ai');
+  else if (setup.mode === 'solo') status = t('game.turn.solo');
   else if (setup.mode === 'ai' && players.length === 2) status = t('game.turn.you');
   else status = t('game.turn.player', { player: nameOf(activeHuman) });
 
@@ -397,7 +412,7 @@ function PlayScreen({
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-extrabold">{t(metadata.nameKey)}</h1>
         <div className="me-auto">
-          <PlayerStrip names={names} active={state.activeSeats} t={t} />
+          {players.length > 1 && <PlayerStrip names={names} active={state.activeSeats} t={t} />}
         </div>
         <Badge>{t('game.badge.offline')}</Badge>
       </div>

@@ -12,9 +12,14 @@ import { metadata as gomokuMetadata } from '@patriki/game-gomoku/manifest';
 import { metadata as hangmanMetadata } from '@patriki/game-hangman/manifest';
 import { metadata as ludoMetadata } from '@patriki/game-ludo/manifest';
 import { metadata as mancalaMetadata } from '@patriki/game-mancala/manifest';
+import { metadata as mastermindMetadata } from '@patriki/game-mastermind/manifest';
+import { metadata as memoryMatchMetadata } from '@patriki/game-memory-match/manifest';
+import { metadata as merge2048Metadata } from '@patriki/game-merge-2048/manifest';
+import { metadata as minesweeperMetadata } from '@patriki/game-minesweeper/manifest';
 import { metadata as nimMetadata } from '@patriki/game-nim/manifest';
 import { metadata as reversiMetadata } from '@patriki/game-reversi/manifest';
 import { metadata as rockPaperScissorsMetadata } from '@patriki/game-rock-paper-scissors/manifest';
+import { metadata as sudokuMetadata } from '@patriki/game-sudoku/manifest';
 import { metadata as ticTacToeMetadata } from '@patriki/game-tic-tac-toe/manifest';
 
 /** Every game the app can show. Only metadata is bundled eagerly; the rest is code-split. */
@@ -86,6 +91,30 @@ export const gameModules: readonly GameModule[] = [
     loadMessages: async () => (await import('@patriki/game-mancala/i18n')).messages,
   },
   {
+    metadata: mastermindMetadata,
+    loadEngine: async () => (await import('@patriki/game-mastermind')).definition,
+    loadRenderer: async () => (await import('@patriki/game-mastermind/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-mastermind/i18n')).messages,
+  },
+  {
+    metadata: memoryMatchMetadata,
+    loadEngine: async () => (await import('@patriki/game-memory-match')).definition,
+    loadRenderer: async () => (await import('@patriki/game-memory-match/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-memory-match/i18n')).messages,
+  },
+  {
+    metadata: merge2048Metadata,
+    loadEngine: async () => (await import('@patriki/game-merge-2048')).definition,
+    loadRenderer: async () => (await import('@patriki/game-merge-2048/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-merge-2048/i18n')).messages,
+  },
+  {
+    metadata: minesweeperMetadata,
+    loadEngine: async () => (await import('@patriki/game-minesweeper')).definition,
+    loadRenderer: async () => (await import('@patriki/game-minesweeper/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-minesweeper/i18n')).messages,
+  },
+  {
     metadata: nimMetadata,
     loadEngine: async () => (await import('@patriki/game-nim')).definition,
     loadRenderer: async () => (await import('@patriki/game-nim/renderer')).renderer,
@@ -102,6 +131,12 @@ export const gameModules: readonly GameModule[] = [
     loadEngine: async () => (await import('@patriki/game-rock-paper-scissors')).definition,
     loadRenderer: async () => (await import('@patriki/game-rock-paper-scissors/renderer')).renderer,
     loadMessages: async () => (await import('@patriki/game-rock-paper-scissors/i18n')).messages,
+  },
+  {
+    metadata: sudokuMetadata,
+    loadEngine: async () => (await import('@patriki/game-sudoku')).definition,
+    loadRenderer: async () => (await import('@patriki/game-sudoku/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-sudoku/i18n')).messages,
   },
   {
     metadata: ticTacToeMetadata,

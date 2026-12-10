@@ -14,6 +14,9 @@ export function playerCountLabel(metadata: GameMetadata, t: Translate): string {
   return min === max ? t('catalog.players.exact', { count: min }) : t('catalog.players.range', { min, max });
 }
 
+/** Single-player play is offered when a game can be played by one person. */
+export const isSoloGame = (metadata: GameMetadata) => metadata.players.min === 1;
+
 export function minutesLabel(metadata: GameMetadata, t: Translate): string {
   return t('catalog.minutes', { min: metadata.estimatedMinutes.min, max: metadata.estimatedMinutes.max });
 }
@@ -21,6 +24,7 @@ export function minutesLabel(metadata: GameMetadata, t: Translate): string {
 /** Mode badges that are true for this build: never advertise online play where it cannot work. */
 export function modeKeys(metadata: GameMetadata, availability: ModeAvailability): string[] {
   const keys: string[] = [];
+  if (isSoloGame(metadata)) keys.push('catalog.mode.solo');
   if (metadata.modes.offlineAI) keys.push('catalog.mode.ai');
   if (metadata.modes.localMultiplayer) keys.push('catalog.mode.local');
   if (metadata.modes.online && availability.online) keys.push('catalog.mode.online');
@@ -58,4 +62,13 @@ export function filterGames(
 }
 
 /** Games highlighted on the home screen, in order (only those present in the registry are shown). */
-export const FEATURED: readonly string[] = ['connect-four', 'chess', 'backgammon', 'ludo'];
+export const FEATURED: readonly string[] = [
+  'connect-four',
+  'chess',
+  'backgammon',
+  'ludo',
+  'sudoku',
+  'memory-match',
+  'mastermind',
+  'merge-2048',
+];

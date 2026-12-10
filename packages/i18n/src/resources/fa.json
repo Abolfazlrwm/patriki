@@ -193,5 +193,13 @@
   "online.player.disconnected": "قطع شده",
   "online.opponentAway": "اتصال حریفت قطع شد. وقتی برگردد، بازی ادامه پیدا می‌کند.",
   "online.result.verified": "نتیجه را سرور تأیید کرده است.",
-  "online.result.unverified": "این نتیجه را سرور تأیید نکرده است."
+  "online.result.unverified": "این نتیجه را سرور تأیید نکرده است.",
+  "game.mode.solo": "بازی تک‌نفره",
+  "game.turn.solo": "نوبت توست",
+  "game.result.score": "امتیاز: {score, number}",
+  "catalog.mode.solo": "تک‌نفره",
+  "catalog.category.cards": "بازی‌های کارتی",
+  "catalog.category.arcade": "آرکید",
+  "catalog.category.sports": "ورزشی",
+  "catalog.category.puzzle": "معمایی"
 }
