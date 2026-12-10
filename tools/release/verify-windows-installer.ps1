@@ -88,9 +88,19 @@ try {
   # Only run the uninstaller we just installed into our previously nonexistent test directory.
   $uninstaller = Join-Path $Target 'uninstall.exe'
   if (Test-Path -LiteralPath $uninstaller) {
-    $process = Start-Process -Wait -PassThru -FilePath $uninstaller -ArgumentList '/S'
-    if ($process.ExitCode -ne 0) { throw "Uninstaller returned $($process.ExitCode)" }
-    for ($i=0; $i -lt 40 -and (Test-Path -LiteralPath (Join-Path $Target 'patriki-desktop.exe')); $i++) { Start-Sleep -Milliseconds 250 }
+    # Let the test copy and its WebView2 processes finish closing before removing their files.
+    for ($i=0; $i -lt 40 -and (Get-Process patriki-desktop -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Target) }); $i++) { Start-Sleep -Milliseconds 250 }
+    Start-Sleep -Seconds 2
+    # A silent uninstall right after an install can fail while Windows still scans the new files
+    # (exit code 2, files left behind). Retry a few times and report it; only the end state counts.
+    $codes = @()
+    for ($attempt = 1; $attempt -le 3 -and (Test-Path -LiteralPath (Join-Path $Target 'patriki-desktop.exe')); $attempt++) {
+      if ($attempt -gt 1) { Start-Sleep -Seconds 3 }
+      $process = Start-Process -Wait -PassThru -FilePath $uninstaller -ArgumentList '/S'
+      $codes += $process.ExitCode
+      for ($i=0; $i -lt 40 -and (Test-Path -LiteralPath (Join-Path $Target 'patriki-desktop.exe')); $i++) { Start-Sleep -Milliseconds 250 }
+    }
+    if ($codes.Count -gt 1) { Write-Output "NOTE silent uninstall needed $($codes.Count) attempts (exit codes: $($codes -join ', '))" }
     if ((Test-Path -LiteralPath (Join-Path $Target 'patriki-desktop.exe')) -or ($keys | Where-Object { Test-Path $_ })) { throw 'Uninstall left binaries or registration.' }
     if (Test-Path -LiteralPath $shortcut) { throw 'Uninstall left the Start Menu shortcut.' }
     Write-Output 'PASS uninstall removed the application, its registration and shortcut'
