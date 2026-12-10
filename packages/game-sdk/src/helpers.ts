@@ -63,6 +63,24 @@ export function scoreResult(
   };
 }
 
+/**
+ * The result of a single-player game. There is no opponent to rank against, so the outcome is
+ * carried in `stats.won` (and `stats.score` when the game keeps one); the UI and statistics read
+ * these two fields for every solo game.
+ */
+export function soloResult(
+  won: boolean,
+  reasonKey: string,
+  options: { readonly score?: number; readonly stats?: Readonly<Record<string, JsonValue>> } = {},
+): GameResult {
+  return {
+    outcome: 'decisive',
+    placements: [{ seat: 0, rank: 1, ...(options.score === undefined ? {} : { score: options.score }) }],
+    reasonKey,
+    stats: { ...options.stats, won, ...(options.score === undefined ? {} : { score: options.score }) },
+  };
+}
+
 /** One recorded game action with the seat that made it. */
 export interface LoggedAction<A> {
   readonly seat: SeatIndex;

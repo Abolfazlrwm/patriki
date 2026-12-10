@@ -12,6 +12,8 @@ export interface GridBoardProps {
   /** Whether activating the cell would send an action. Disabled cells stay focusable. */
   readonly isEnabled: (row: number, column: number) => boolean;
   readonly onActivate: (row: number, column: number) => void;
+  /** Optional secondary action (right-click, or the F key), for example placing a flag. */
+  readonly onSecondary?: (row: number, column: number) => void;
   readonly cellClassName?: (row: number, column: number) => string | undefined;
   readonly className?: string;
   /** Visually selected cell (for two-step moves such as chess and checkers). */
@@ -37,6 +39,7 @@ export function GridBoard({
   className,
   selected,
   testId,
+  onSecondary,
 }: GridBoardProps) {
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
   // The roving-tabindex position is state (it is rendered); element refs are only used in handlers.
@@ -52,6 +55,11 @@ export function GridBoard({
     else if (event.key === 'ArrowUp') target = Math.max(0, row - 1) * columns + column;
     else if (event.key === 'Home') target = row * columns;
     else if (event.key === 'End') target = row * columns + columns - 1;
+    else if ((event.key === 'f' || event.key === 'F') && onSecondary) {
+      event.preventDefault();
+      onSecondary(row, column);
+      return;
+    }
     if (target === null) return;
     event.preventDefault();
     setFocusIndex(target);
@@ -90,6 +98,14 @@ export function GridBoard({
                   onClick={() => {
                     if (enabled) onActivate(row, column);
                   }}
+                  onContextMenu={
+                    onSecondary
+                      ? (event) => {
+                          event.preventDefault();
+                          onSecondary(row, column);
+                        }
+                      : undefined
+                  }
                   className={cx(
                     'relative flex aspect-square min-h-0 items-center justify-center rounded-md transition',
                     'aria-disabled:cursor-default',

@@ -8,6 +8,7 @@ import {
   scoreResult,
   SerializationError,
   searchBestAction,
+  soloResult,
   winResult,
   type JsonValue,
   type ReplayableState,
@@ -116,5 +117,15 @@ describe('searchBestAction', () => {
     const result = searchBestAction(problem, 30, { maxDepth: 30, timeMs: 1000, maxNodes: 50 });
     expect([1, 2, 3]).toContain(result.action);
     expect(() => searchBestAction(problem, 0, { maxDepth: 1, timeMs: 10 })).toThrow(/No legal action/);
+  });
+
+  it('describes single-player results with stats.won and an optional score', () => {
+    expect(soloResult(true, 'x.solved', { score: 1200 })).toEqual({
+      outcome: 'decisive',
+      placements: [{ seat: 0, rank: 1, score: 1200 }],
+      reasonKey: 'x.solved',
+      stats: { won: true, score: 1200 },
+    });
+    expect(soloResult(false, 'x.lost', { stats: { moves: 3 } }).stats).toEqual({ moves: 3, won: false });
   });
 });

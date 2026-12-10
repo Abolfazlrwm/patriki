@@ -19,6 +19,7 @@ export {
   nextSeat,
   rngOrigin,
   scoreResult,
+  soloResult,
   winResult,
   type LoggedAction,
   type LogSerializerOptions,
