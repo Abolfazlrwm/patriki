@@ -3,6 +3,7 @@
 import type { GameModule } from '@patriki/game-sdk/react';
 import { metadata as backgammonMetadata } from '@patriki/game-backgammon/manifest';
 import { metadata as battleshipMetadata } from '@patriki/game-battleship/manifest';
+import { metadata as breakoutMetadata } from '@patriki/game-breakout/manifest';
 import { metadata as checkersMetadata } from '@patriki/game-checkers/manifest';
 import { metadata as chessMetadata } from '@patriki/game-chess/manifest';
 import { metadata as connectFourMetadata } from '@patriki/game-connect-four/manifest';
@@ -26,8 +27,10 @@ import { metadata as nimMetadata } from '@patriki/game-nim/manifest';
 import { metadata as quoridorMetadata } from '@patriki/game-quoridor/manifest';
 import { metadata as reversiMetadata } from '@patriki/game-reversi/manifest';
 import { metadata as rockPaperScissorsMetadata } from '@patriki/game-rock-paper-scissors/manifest';
+import { metadata as snakeMetadata } from '@patriki/game-snake/manifest';
 import { metadata as sudokuMetadata } from '@patriki/game-sudoku/manifest';
 import { metadata as ticTacToeMetadata } from '@patriki/game-tic-tac-toe/manifest';
+import { metadata as tronMetadata } from '@patriki/game-tron/manifest';
 
 /** Every game the app can show. Only metadata is bundled eagerly; the rest is code-split. */
 export const gameModules: readonly GameModule[] = [
@@ -42,6 +45,12 @@ export const gameModules: readonly GameModule[] = [
     loadEngine: async () => (await import('@patriki/game-battleship')).definition,
     loadRenderer: async () => (await import('@patriki/game-battleship/renderer')).renderer,
     loadMessages: async () => (await import('@patriki/game-battleship/i18n')).messages,
+  },
+  {
+    metadata: breakoutMetadata,
+    loadEngine: async () => (await import('@patriki/game-breakout')).definition,
+    loadRenderer: async () => (await import('@patriki/game-breakout/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-breakout/i18n')).messages,
   },
   {
     metadata: checkersMetadata,
@@ -182,6 +191,12 @@ export const gameModules: readonly GameModule[] = [
     loadMessages: async () => (await import('@patriki/game-rock-paper-scissors/i18n')).messages,
   },
   {
+    metadata: snakeMetadata,
+    loadEngine: async () => (await import('@patriki/game-snake')).definition,
+    loadRenderer: async () => (await import('@patriki/game-snake/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-snake/i18n')).messages,
+  },
+  {
     metadata: sudokuMetadata,
     loadEngine: async () => (await import('@patriki/game-sudoku')).definition,
     loadRenderer: async () => (await import('@patriki/game-sudoku/renderer')).renderer,
@@ -192,5 +207,11 @@ export const gameModules: readonly GameModule[] = [
     loadEngine: async () => (await import('@patriki/game-tic-tac-toe')).definition,
     loadRenderer: async () => (await import('@patriki/game-tic-tac-toe/renderer')).renderer,
     loadMessages: async () => (await import('@patriki/game-tic-tac-toe/i18n')).messages,
+  },
+  {
+    metadata: tronMetadata,
+    loadEngine: async () => (await import('@patriki/game-tron')).definition,
+    loadRenderer: async () => (await import('@patriki/game-tron/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-tron/i18n')).messages,
   },
 ];

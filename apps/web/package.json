@@ -16,6 +16,7 @@
   "dependencies": {
     "@patriki/game-backgammon": "workspace:*",
     "@patriki/game-battleship": "workspace:*",
+    "@patriki/game-breakout": "workspace:*",
     "@patriki/game-checkers": "workspace:*",
     "@patriki/game-chess": "workspace:*",
     "@patriki/game-connect-four": "workspace:*",
@@ -40,8 +41,10 @@
     "@patriki/game-reversi": "workspace:*",
     "@patriki/game-rock-paper-scissors": "workspace:*",
     "@patriki/game-sdk": "workspace:*",
+    "@patriki/game-snake": "workspace:*",
     "@patriki/game-sudoku": "workspace:*",
     "@patriki/game-tic-tac-toe": "workspace:*",
+    "@patriki/game-tron": "workspace:*",
     "@patriki/i18n": "workspace:*",
     "@patriki/net": "workspace:*",
     "@patriki/platform": "workspace:*",

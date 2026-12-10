@@ -3,6 +3,7 @@
 import type { AnyGameDefinition } from '@patriki/game-sdk';
 import { definition as backgammon } from '@patriki/game-backgammon';
 import { definition as battleship } from '@patriki/game-battleship';
+import { definition as breakout } from '@patriki/game-breakout';
 import { definition as checkers } from '@patriki/game-checkers';
 import { definition as chess } from '@patriki/game-chess';
 import { definition as connectFour } from '@patriki/game-connect-four';
@@ -26,13 +27,16 @@ import { definition as nim } from '@patriki/game-nim';
 import { definition as quoridor } from '@patriki/game-quoridor';
 import { definition as reversi } from '@patriki/game-reversi';
 import { definition as rockPaperScissors } from '@patriki/game-rock-paper-scissors';
+import { definition as snake } from '@patriki/game-snake';
 import { definition as sudoku } from '@patriki/game-sudoku';
 import { definition as ticTacToe } from '@patriki/game-tic-tac-toe';
+import { definition as tron } from '@patriki/game-tron';
 
 /** Engines the online authority can run (engine entry points only; never renderers). */
 export const serverGames: ReadonlyMap<string, AnyGameDefinition> = new Map<string, AnyGameDefinition>([
   [backgammon.metadata.id, backgammon],
   [battleship.metadata.id, battleship],
+  [breakout.metadata.id, breakout],
   [checkers.metadata.id, checkers],
   [chess.metadata.id, chess],
   [connectFour.metadata.id, connectFour],
@@ -56,6 +60,8 @@ export const serverGames: ReadonlyMap<string, AnyGameDefinition> = new Map<strin
   [quoridor.metadata.id, quoridor],
   [reversi.metadata.id, reversi],
   [rockPaperScissors.metadata.id, rockPaperScissors],
+  [snake.metadata.id, snake],
   [sudoku.metadata.id, sudoku],
   [ticTacToe.metadata.id, ticTacToe],
+  [tron.metadata.id, tron],
 ]);
