@@ -117,6 +117,7 @@ module.exports = {
       path: [
         '(^|/)node_modules/',
         '(^|/)dist/',
+        '(^|/)frontend-dist/',
         '(^|/)test-results/',
         '(^|/)playwright-report/',
         '^apps/server/src/generated/',

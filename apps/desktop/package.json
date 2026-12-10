@@ -8,8 +8,8 @@
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",
-    "build:desktop": "tauri build",
-    "build:desktop:debug": "tauri build --debug --no-bundle",
+    "build:desktop": "node scripts/prepare-frontend.mjs && tauri build",
+    "build:desktop:debug": "node scripts/prepare-frontend.mjs && tauri build --debug --no-bundle",
     "icons": "tauri icon app-icon.svg",
     "smoke:windows": "node scripts/smoke-windows.mjs",
     "spike:webview2": "node scripts/spike-webview2.mjs"

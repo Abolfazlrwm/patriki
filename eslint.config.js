@@ -101,6 +101,8 @@ export default defineConfig(
       '**/.cache/**',
       'docs/**',
       'apps/desktop/src-tauri/**',
+      'apps/desktop/frontend-dist/**',
+      'release/**',
       'apps/mobile/android/**',
       'apps/server/src/generated/**',
       '**/playwright-report/**',

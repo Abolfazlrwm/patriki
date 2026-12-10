@@ -24,6 +24,10 @@ coverage/
 playwright-report/
 test-results/
 apps/desktop/src-tauri/target/
+# Web build copied for packaging without source maps (apps/desktop/scripts/prepare-frontend.mjs)
+apps/desktop/frontend-dist/
+# Local release artifacts (installers and checksums are uploaded to GitHub Releases, not committed)
+/release/
 apps/desktop/src-tauri/gen/schemas/
 apps/server/src/generated/
 

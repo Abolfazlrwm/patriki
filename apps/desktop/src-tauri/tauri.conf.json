@@ -4,7 +4,7 @@
   "version": "0.3.0",
   "identifier": "io.github.abolfazlrwm.patriki",
   "build": {
-    "frontendDist": "../../web/dist",
+    "frontendDist": "../frontend-dist",
     "devUrl": "http://127.0.0.1:5317"
   },
   "app": {
