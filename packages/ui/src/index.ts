@@ -6,4 +6,12 @@ export {
   type SegmentedOption,
 } from './components/SegmentedControl.js';
 export { GridBoard, type GridBoardProps } from './components/GridBoard.js';
+export {
+  CardSlot,
+  PlayingCard,
+  type CardSlotProps,
+  type CardSuitName,
+  type PlayingCardProps,
+  type PlayingCardSize,
+} from './components/PlayingCard.js';
 export { cx } from './cx.js';

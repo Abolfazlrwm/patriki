@@ -11,6 +11,19 @@ export {
   type RngState,
 } from './rng.js';
 export { randomId, randomSeed } from './seed.js';
+export {
+  cardRank,
+  cardSuit,
+  DECK_SIZE,
+  isCard,
+  isRed,
+  makeCard,
+  rankLabel,
+  shuffle,
+  shuffledDeck,
+  SUITS,
+  type Suit,
+} from './cards.js';
 export { validateSchema, type SchemaResult } from './schema.js';
 export {
   aiRandom,
