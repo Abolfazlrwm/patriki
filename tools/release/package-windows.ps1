@@ -1,8 +1,10 @@
 # Stages the Windows installers of the current version into release\<version>\ with SHA256SUMS.txt.
 # Run from the repository root after `pnpm build:desktop`. Used locally and by the release workflow.
 #   -OutDir <dir>          staging folder (default release\<version>)
-#   -RequireSignature      fail unless the application executable and both installers carry a valid
-#                          Authenticode signature (set when code signing is configured)
+#   -RequireSignature      fail unless both installers, the application executable inside each of
+#                          them and the NSIS uninstaller carry a valid, timestamped Authenticode
+#                          signature (set when code signing is configured; installs and removes a
+#                          temporary current-user copy to read the NSIS payload)
 #   -ExpectedPublisher <s> with -RequireSignature: the signer certificate subject must contain this text
 # The checksums are computed from the staged bytes and then re-read and verified independently.
 param(
@@ -22,20 +24,54 @@ $artifacts = [ordered]@{
 }
 foreach ($path in $artifacts.Values) { if (!(Test-Path -LiteralPath $path)) { throw "Missing build output: $path" } }
 
-function Assert-Signed([string]$path) {
+function Assert-Signed([string]$path, [string]$label = '') {
   $signature = Get-AuthenticodeSignature -LiteralPath $path
-  if ($signature.Status -ne 'Valid') { throw "Not validly signed ($($signature.Status)): $path" }
+  $name = if ($label) { $label } else { Split-Path -Leaf $path }
+  if ($signature.Status -ne 'Valid') { throw "Not validly signed ($($signature.Status)): $name" }
   if ($ExpectedPublisher -and $signature.SignerCertificate.Subject -notlike "*$ExpectedPublisher*") {
-    throw "Unexpected signer for ${path}: $($signature.SignerCertificate.Subject)"
+    throw "Unexpected signer for ${name}: $($signature.SignerCertificate.Subject)"
   }
-  if (!$signature.TimeStamperCertificate) { throw "Signature has no timestamp: $path" }
-  Write-Output "PASS signed and timestamped: $(Split-Path -Leaf $path) ($($signature.SignerCertificate.Subject))"
+  if (!$signature.TimeStamperCertificate) { throw "Signature has no timestamp: $name" }
+  Write-Output "PASS signed and timestamped: $name ($($signature.SignerCertificate.Subject))"
 }
+
+# Tauri signs the executable before each bundle step and patches the loose copy in target\release
+# afterwards, so the payloads inside the installers are what must be checked (verified with a
+# test certificate: both installer payloads and the NSIS uninstaller carry the signature).
+function Assert-PayloadsSigned {
+  $scratch = Join-Path ([IO.Path]::GetTempPath()) "patriki-payload-$([Guid]::NewGuid().ToString('N'))"
+  try {
+    # MSI: an administrative image extracts the files without installing anything.
+    $msi = $artifacts["patriki_${version}_x64_en-US.msi"]
+    $p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$scratch\msi`""
+    if ($p.ExitCode -ne 0) { throw "MSI administrative extraction failed ($($p.ExitCode))" }
+    $exe = Get-ChildItem -LiteralPath "$scratch\msi" -Recurse -Filter 'patriki-desktop.exe' | Select-Object -First 1
+    if (!$exe) { throw 'patriki-desktop.exe not found in the MSI' }
+    Assert-Signed $exe.FullName 'patriki-desktop.exe inside the MSI'
+    # NSIS: a silent current-user install into the scratch folder, then its own uninstaller.
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\patriki'
+    if (Test-Path $key) { throw 'A current-user patriki installation exists; not installing a test copy over its registration.' }
+    $setup = $artifacts["patriki_${version}_x64-setup.exe"]
+    $p = Start-Process -Wait -PassThru -FilePath $setup -ArgumentList "/S /NS /D=$scratch\nsis"
+    if ($p.ExitCode -ne 0) { throw "NSIS test install failed ($($p.ExitCode))" }
+    try {
+      Assert-Signed "$scratch\nsis\patriki-desktop.exe" 'patriki-desktop.exe inside the NSIS installer'
+      Assert-Signed "$scratch\nsis\uninstall.exe" 'NSIS uninstaller'
+    } finally {
+      $p = Start-Process -Wait -PassThru -FilePath "$scratch\nsis\uninstall.exe" -ArgumentList '/S'
+      for ($i = 0; $i -lt 40 -and (Test-Path -LiteralPath "$scratch\nsis\patriki-desktop.exe"); $i++) { Start-Sleep -Milliseconds 250 }
+      if ((Test-Path -LiteralPath "$scratch\nsis\patriki-desktop.exe") -or (Test-Path $key)) { throw 'The NSIS test copy was not uninstalled.' }
+    }
+  } finally {
+    if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force }
+  }
+}
+
 if ($RequireSignature) {
-  Assert-Signed "$release\patriki-desktop.exe"
   foreach ($path in $artifacts.Values) { Assert-Signed $path }
+  Assert-PayloadsSigned
 } else {
-  foreach ($path in @("$release\patriki-desktop.exe") + @($artifacts.Values)) {
+  foreach ($path in $artifacts.Values) {
     $status = (Get-AuthenticodeSignature -LiteralPath $path).Status
     Write-Output "Signature status of $(Split-Path -Leaf $path): $status"
   }
