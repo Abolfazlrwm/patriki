@@ -10,6 +10,9 @@
 #   -Reinstall        after the uninstall, install and uninstall once more and check that no stale
 #                     registration or shortcut was left in between
 #   -NoLaunch         skip the WebView checks that start the app (for CI runners without a desktop)
+#   -AllowInstalledMsi  run although the per-machine MSI is installed (a separate product with its
+#                     own product-code registration, folder and shortcuts); still refuses any NSIS
+#                     installation
 # The expected version is read from apps/desktop/src-tauri/tauri.conf.json.
 param(
   [string]$Target = '',
@@ -18,6 +21,7 @@ param(
   [switch]$Upgrade,
   [switch]$Reinstall,
   [switch]$NoLaunch,
+  [switch]$AllowInstalledMsi,
   [string]$OldInstaller = '',
   [string]$OldVersion = '0.3.0'
 )
@@ -41,6 +45,8 @@ $keys = @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\patriki',
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'patriki.lnk'
 $existing = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
   'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'patriki'
+# The MSI registers under its product code ({GUID}); the NSIS installer under the key name 'patriki'.
+if ($AllowInstalledMsi) { $existing = $existing | Where-Object { $_.PSChildName -notmatch '^\{[0-9A-Fa-f-]{36}\}$' } }
 if ($existing -or ($keys | Where-Object { Test-Path $_ }) -or (Test-Path -LiteralPath $Target) -or (Test-Path -LiteralPath $shortcut)) { throw 'Existing patriki installation, shortcut or test directory: not proceeding.' }
 if (!(Test-Path -LiteralPath $Installer)) { throw "Build the NSIS installer first: $Installer" }
 if ($Upgrade -and !(Test-Path -LiteralPath $OldInstaller)) { throw "Old installer not found: $OldInstaller" }
