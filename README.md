@@ -4,12 +4,12 @@
 
 **patriki** is an open-source, cross-platform social gaming platform for Windows, macOS, Linux and Android (with iOS kept architecturally possible). It offers online, LAN and offline play with AI opponents, in Persian (RTL) and English (LTR).
 
-> **Status: 0.3.0, a Windows release candidate for controlled evaluation; not ready for public release.**
-> 30 playable games: 23 with computer opponents at four levels, 24 with local multiplayer, and 17 with online play through the real server, in Persian and English. The installers are unsigned, and no public game server or account service is running yet. The [0.3.0 report](docs/releases/PATRIKI_0.3.0_REPORT.md) records exactly what was built, tested and deferred.
+> **Status: 0.3.1, a hardening release of the Windows release candidate, for controlled evaluation; not ready for public release.**
+> 30 playable games: 23 with computer opponents at four levels, 24 with local multiplayer, and 17 with online play through the real server, in Persian and English. The installers are unsigned, and no public game server or account service is running yet. The [0.3.1 final release report](docs/releases/PATRIKI_0.3.1_FINAL_RELEASE_REPORT.md) records exactly what was built, tested and deferred; the [0.3.0 report](docs/releases/PATRIKI_0.3.0_REPORT.md) describes the game expansion.
 
-## Windows build (0.3.0)
+## Windows build (0.3.1)
 
-The Windows installer includes all 30 games: against the computer (four levels), with other players on the same device, or alone for the puzzles, solitaires and arcade games. It works in Persian or English with no account or internet connection. Online play, accounts, LAN rooms and updates are not enabled in the desktop build. See the [installation guide](docs/releases/WINDOWS_INSTALLATION_0.3.0.md), [release notes](docs/releases/RELEASE_NOTES_0.3.0.md) and [final release report](docs/releases/PATRIKI_0.3.0_FINAL_RELEASE_REPORT.md), which covers checksums, installation and upgrade tests, and known issues.
+The Windows installer includes all 30 games: against the computer (four levels), with other players on the same device, or alone for the puzzles, solitaires and arcade games. It works in Persian or English with no account or internet connection. Online play, accounts, LAN rooms and updates are not enabled in the desktop build. 0.3.1 adds no features: it hardens installation, upgrades from 0.3.0, release automation and data safety. See the [release notes](docs/releases/RELEASE_NOTES_0.3.1.md) (installation, upgrade and uninstall steps), the [code-signing status](docs/releases/CODE_SIGNING_SETUP.md) and the [final release report](docs/releases/PATRIKI_0.3.1_FINAL_RELEASE_REPORT.md). Hosting requirements for online play: [docs/deployment/PRODUCTION_HOSTING.md](docs/deployment/PRODUCTION_HOSTING.md).
 
 ## What works today
 
@@ -22,8 +22,8 @@ The Windows installer includes all 30 games: against the computer (four levels),
 | Progress | Favorites, per-game records (played, won, lost, drawn, best score) and recent results, all stored only on the device |
 | Accounts | Email and password with rotating sessions in the opt-in web sandbox; public registration stays gated ([details](docs/phase-1/EMAIL_ACCOUNTS.md)) |
 | LAN play | Host authority tested in memory only; hidden in the app |
-| Desktop | Tauri 2 build verified on Windows as an installed application (unsigned MSI and NSIS); macOS and Linux only configured in CI |
-| Android | Capacitor 9 project configured; **not built** (no JDK or Android SDK was available) |
+| Desktop | Tauri 2 build verified on Windows as an installed application (unsigned NSIS and MSI); macOS and Linux bundles are built in CI but not tested on those systems |
+| Android | Capacitor 9 project; an unsigned debug APK is built in CI. Not installed or tested on a device, not a release target |
 
 ## Quick start
 
