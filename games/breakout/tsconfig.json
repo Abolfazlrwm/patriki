@@ -1,0 +1,9 @@
+{
+  "extends": "@patriki/config/tsconfig.react.json",
+  "compilerOptions": {
+    "customConditions": ["source"],
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["src", "test", "vitest.config.ts"]
+}

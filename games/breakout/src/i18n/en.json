@@ -1,0 +1,19 @@
+{
+  "breakout.name": "Breakout",
+  "breakout.description": "Bounce the ball off your paddle and smash every brick across three levels.",
+  "breakout.rules": "Move the paddle with the mouse, a finger or the arrow keys, and launch the ball with a click, a tap or Space (it launches by itself after three seconds). The ball bounces off the walls, the paddle and the bricks; every brick it hits disappears and scores points (higher rows score more). Where the ball meets the paddle decides its new angle. Letting the ball fall past the paddle costs one of your three lives. Clear all the bricks to reach the next level, with an extra row and a faster ball. Clear level 3 to win. P pauses.",
+  "breakout.result.won": "All three levels cleared!",
+  "breakout.result.lost": "Out of lives.",
+  "breakout.finished": "The game is already over.",
+  "breakout.not-your-turn": "That input is not possible.",
+  "breakout.score": "Score: {score, number}",
+  "breakout.lives": "Lives: {lives, number}",
+  "breakout.level": "Level {level, number}/3",
+  "breakout.start": "Start",
+  "breakout.pause": "Pause",
+  "breakout.help": "Mouse, touch or arrow keys move the paddle; click, tap or Space launches; P pauses.",
+  "breakout.serve": "Click, tap or press Space to launch",
+  "breakout.board": "Breakout field, {bricks, plural, one {# brick} other {# bricks}} left.",
+  "breakout.announce.lost": "Ball lost. Lives left: {lives, number}.",
+  "breakout.announce.cleared": "Level {level, number} cleared!"
+}
