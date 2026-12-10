@@ -8,11 +8,18 @@
   "exports": {
     "./tsconfig.base.json": "./tsconfig.base.json",
     "./tsconfig.react.json": "./tsconfig.react.json",
-    "./vitest": "./vitest.preset.js"
+    "./vitest": {
+      "types": "./vitest.preset.d.ts",
+      "default": "./vitest.preset.js"
+    }
   },
   "files": [
     "tsconfig.base.json",
     "tsconfig.react.json",
-    "vitest.preset.js"
-  ]
+    "vitest.preset.js",
+    "vitest.preset.d.ts"
+  ],
+  "devDependencies": {
+    "vitest": "catalog:"
+  }
 }
