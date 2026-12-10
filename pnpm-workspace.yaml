@@ -8,6 +8,13 @@ packages:
 minimumReleaseAge: 4320
 blockExoticSubdeps: true
 
+# Dependency install scripts are blocked unless reviewed here (pnpm fails the install on new ones).
+allowBuilds:
+  # Downloads the Prisma schema engine binary used by `prisma migrate` and `prisma validate`.
+  '@prisma/engines': true
+  # Checks the Node.js version before installing the Prisma CLI.
+  prisma: true
+
 # One version for shared dependencies across the workspace.
 catalog:
   '@types/node': 24.19.4

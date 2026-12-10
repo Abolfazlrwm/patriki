@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   decodeClientFrame,
   decodeServerFrame,
+  displayNameSchema,
   encodeFrame,
   ERROR_CODES,
   generateRoomCode,
@@ -146,5 +147,37 @@ describe('room codes and tokens', () => {
     expect(utf8Length('abc')).toBe(3);
     expect(utf8Length('ی')).toBe(2);
     expect(utf8Length('🙂')).toBe(4);
+  });
+});
+
+describe('display names', () => {
+  it('normalizes to NFC, trims and keeps the Persian zero-width non-joiner', () => {
+    expect(displayNameSchema.parse('  Cafe\u0301  ')).toBe('Caf\u00e9');
+    expect(displayNameSchema.parse('\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645')).toBe(
+      '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645',
+    );
+  });
+
+  it('rejects control, direction-changing and invisible characters', () => {
+    for (const name of [
+      'evil\u202egnp.exe',
+      'a\u200bb',
+      'tab\there',
+      'b\ufeffom',
+      'x\u2066y\u2069',
+      '\u061cname',
+    ]) {
+      expect(displayNameSchema.safeParse(name).success, JSON.stringify(name)).toBe(false);
+    }
+  });
+
+  it('drops leading and trailing whitespace, including a byte order mark', () => {
+    expect(displayNameSchema.parse('\ufeffname\ufeff')).toBe('name');
+  });
+
+  it('rejects empty and over-long names', () => {
+    expect(displayNameSchema.safeParse('   ').success).toBe(false);
+    expect(displayNameSchema.safeParse('x'.repeat(33)).success).toBe(false);
+    expect(displayNameSchema.safeParse('x'.repeat(32)).success).toBe(true);
   });
 });

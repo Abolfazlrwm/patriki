@@ -1,0 +1,50 @@
+import type { INestApplication, LogLevel } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import helmet from 'helmet';
+import { AppModule } from './app.module.js';
+import { ErrorFilter } from './common/error.filter.js';
+import type { AppConfig } from './config/config.js';
+import { RedisStreamsIoAdapter } from './modules/sessions/redis-io.adapter.js';
+import { RedisService } from './redis/redis.service.js';
+
+/** Largest accepted JSON request body. Every API request is small. */
+export const HTTP_BODY_LIMIT = '16kb';
+
+export interface CreateAppOptions {
+  readonly logger?: false | LogLevel[];
+}
+
+/** Builds the fully configured application (used by main.ts and by the integration tests). */
+export async function createApp(
+  config: AppConfig,
+  options: CreateAppOptions = {},
+): Promise<INestApplication> {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), {
+    bodyParser: false,
+    logger: options.logger ?? ['log', 'warn', 'error'],
+  });
+  // JSON only, small bodies: other content types are not parsed at all.
+  app.useBodyParser('json', { limit: HTTP_BODY_LIMIT });
+  app.disable('x-powered-by');
+  app.use(
+    helmet({
+      // An API serves no HTML: forbid everything a browser could do with a response.
+      contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+      crossOriginResourcePolicy: { policy: 'same-site' },
+    }),
+  );
+  app.enableCors({
+    origin: [...config.corsOrigins],
+    methods: ['GET', 'POST'],
+    allowedHeaders: ['authorization', 'content-type'],
+    credentials: false,
+    maxAge: 600,
+  });
+  app.useGlobalFilters(new ErrorFilter());
+  app.useWebSocketAdapter(
+    new RedisStreamsIoAdapter(app, app.get(RedisService).adapterClient, config.corsOrigins),
+  );
+  app.enableShutdownHooks();
+  return app;
+}

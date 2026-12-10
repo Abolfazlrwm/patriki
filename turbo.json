@@ -2,17 +2,21 @@
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
   "tasks": {
+    "generate": {
+      "dependsOn": [],
+      "outputs": ["src/generated/**"]
+    },
     "build": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "generate"],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.test.tsx"],
       "outputs": ["dist/**"]
     },
     "typecheck": {
-      "dependsOn": [],
+      "dependsOn": ["generate"],
       "outputs": []
     },
     "test": {
-      "dependsOn": [],
+      "dependsOn": ["generate"],
       "outputs": []
     },
     "test:e2e": {

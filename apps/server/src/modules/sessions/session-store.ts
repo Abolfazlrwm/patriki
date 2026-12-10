@@ -1,0 +1,218 @@
+/**
+ * Persistence for online sessions. PostgreSQL is the source of truth: every accepted action is
+ * committed before it is acknowledged, with (session_id, seq) as the ordering guarantee and
+ * (session_id, action_id) as the idempotency guarantee. Redis only caches the latest snapshot.
+ */
+import { Injectable, Logger } from '@nestjs/common';
+import type {
+  GameSession,
+  GameResult,
+  JsonValue,
+  RecordedAction,
+  RngSeed,
+  SessionSnapshot,
+} from '@patriki/game-sdk';
+import { PrismaService } from '../../database/prisma.service.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import { RedisService } from '../../redis/redis.service.js';
+
+/** Server-only checkpoint: the session snapshot plus the secret seed, revealed after the end (ADR-0009). */
+export interface Checkpoint {
+  readonly snapshot: SessionSnapshot;
+  readonly seed: RngSeed;
+}
+
+export interface StoredSession {
+  readonly id: string;
+  readonly gameId: string;
+  readonly status: 'waiting' | 'active' | 'paused' | 'finished' | 'aborted';
+  readonly lastSeq: number;
+  readonly checkpoint: Checkpoint;
+  readonly actionsAfterCheckpoint: readonly RecordedAction[];
+  readonly players: readonly { readonly seat: number; readonly userId: string | null }[];
+}
+
+// A session game type is erased here: the store only moves JSON values around.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnySession = GameSession<any, any, any, any, any>;
+
+const SNAPSHOT_TTL_SECONDS = 24 * 60 * 60;
+const snapshotKey = (sessionId: string) => `patriki:session:${sessionId}:snapshot`;
+
+export class SessionConflictError extends Error {
+  override readonly name = 'SessionConflictError';
+}
+
+const asJson = (value: unknown): Prisma.InputJsonValue => value as Prisma.InputJsonValue;
+
+@Injectable()
+export class SessionStore {
+  readonly #logger = new Logger('SessionStore');
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
+  ) {}
+
+  /**
+   * Appends one accepted action. The conditional update makes a gap or a concurrent writer fail the
+   * whole transaction instead of producing an out-of-order log.
+   */
+  async appendAction(sessionId: string, action: RecordedAction): Promise<void> {
+    const payload = action.action as { readonly type?: unknown };
+    await this.prisma.$transaction(async (tx) => {
+      const advanced = await tx.gameSession.updateMany({
+        where: { id: sessionId, lastSeq: action.seq - 1, status: 'active' },
+        data: { lastSeq: action.seq },
+      });
+      if (advanced.count !== 1)
+        throw new SessionConflictError(`Session ${sessionId} is not at seq ${action.seq - 1}`);
+      await tx.gameAction.create({
+        data: {
+          sessionId,
+          seq: action.seq,
+          actionId: action.actionId,
+          seat: action.seat,
+          type: typeof payload.type === 'string' ? payload.type.slice(0, 64) : 'unknown',
+          payload: asJson(action.action),
+          at: BigInt(action.at),
+        },
+      });
+    });
+  }
+
+  /**
+   * Records the verified result and closes the session in one transaction. The match_results
+   * primary key makes this idempotent. Ratings are not touched: Phase 1 has no rated queue.
+   */
+  async finish(session: AnySession, checkpoint: Checkpoint, startedAt: Date): Promise<void> {
+    const result: GameResult | null = session.result;
+    const outcome = result?.outcome ?? 'aborted';
+    const endedAt = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.matchResult.findUnique({
+        where: { sessionId: session.id },
+        select: { sessionId: true },
+      });
+      if (existing) return;
+      await tx.matchResult.create({
+        data: {
+          sessionId: session.id,
+          outcome,
+          placements: asJson(result?.placements ?? []),
+          reasonKey: result?.reasonKey ?? 'core.aborted',
+          rated: false,
+          durationMs: Math.max(0, endedAt.getTime() - startedAt.getTime()),
+          moveCount: session.actionLog.length,
+        },
+      });
+      for (const placement of result?.placements ?? []) {
+        await tx.gamePlayer.update({
+          where: { sessionId_seat: { sessionId: session.id, seat: placement.seat } },
+          data: {
+            rank: placement.rank,
+            outcome:
+              outcome === 'draw'
+                ? 'draw'
+                : outcome === 'aborted'
+                  ? 'aborted'
+                  : placement.rank === 1
+                    ? 'win'
+                    : 'loss',
+          },
+        });
+      }
+      await tx.gameSession.update({
+        where: { id: session.id },
+        data: {
+          status: outcome === 'aborted' ? 'aborted' : 'finished',
+          endedAt,
+          seedRevealed: checkpoint.seed,
+          checkpoint: asJson(checkpoint),
+          checkpointSeq: checkpoint.snapshot.seq,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          action: 'session.finished',
+          targetType: 'session',
+          targetId: session.id,
+          metadata: {
+            outcome,
+            reasonKey: result?.reasonKey ?? 'core.aborted',
+            moves: session.actionLog.length,
+          },
+        },
+      });
+    });
+  }
+
+  async load(sessionId: string): Promise<StoredSession | null> {
+    const row = await this.prisma.gameSession.findUnique({
+      where: { id: sessionId },
+      include: { players: { select: { seat: true, userId: true }, orderBy: { seat: 'asc' } } },
+    });
+    if (!row) return null;
+    const checkpoint = row.checkpoint as unknown as Checkpoint;
+    const actions = await this.prisma.gameAction.findMany({
+      where: { sessionId, seq: { gt: row.checkpointSeq } },
+      orderBy: { seq: 'asc' },
+    });
+    return {
+      id: row.id,
+      gameId: row.gameId,
+      status: row.status,
+      lastSeq: row.lastSeq,
+      checkpoint,
+      players: row.players,
+      actionsAfterCheckpoint: actions.map((action) => ({
+        seq: action.seq,
+        seat: action.seat,
+        at: Number(action.at),
+        actionId: action.actionId,
+        action: action.payload as JsonValue,
+      })),
+    };
+  }
+
+  async seatOf(sessionId: string, userId: string): Promise<number | null> {
+    const player = await this.prisma.gamePlayer.findUnique({
+      where: { sessionId_userId: { sessionId, userId } },
+      select: { seat: true },
+    });
+    return player?.seat ?? null;
+  }
+
+  async startedAt(sessionId: string): Promise<Date> {
+    const row = await this.prisma.gameSession.findUniqueOrThrow({
+      where: { id: sessionId },
+      select: { startedAt: true },
+    });
+    return row.startedAt;
+  }
+
+  /** Best-effort cache; a failure only costs a slower reload from PostgreSQL. */
+  async cacheSnapshot(checkpoint: Checkpoint): Promise<void> {
+    try {
+      await this.redis.client.set(snapshotKey(checkpoint.snapshot.sessionId), JSON.stringify(checkpoint), {
+        expiration: { type: 'EX', value: SNAPSHOT_TTL_SECONDS },
+      });
+    } catch (error) {
+      this.#logger.warn(
+        `Snapshot cache write failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  async cachedSnapshot(sessionId: string): Promise<Checkpoint | null> {
+    try {
+      const raw = await this.redis.client.get(snapshotKey(sessionId));
+      return raw ? (JSON.parse(raw) as Checkpoint) : null;
+    } catch (error) {
+      this.#logger.warn(
+        `Snapshot cache read failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
+    }
+  }
+}

@@ -1,0 +1,42 @@
+# Development and test services for apps/server. Not a production deployment.
+#   docker compose -f infrastructure/docker/compose.dev.yml up -d --wait
+# Images are pinned by digest (tag kept for readability). Host ports are non-default and bound to
+# 127.0.0.1 so they neither clash with other local projects nor listen on the network.
+name: patriki-dev
+
+services:
+  postgres:
+    # PostgreSQL 18.7 (Alpine). PostgreSQL 18 provides uuidv7(), used for primary keys.
+    image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+    environment:
+      POSTGRES_USER: patriki
+      # Development-only credential; never reuse it outside this compose file.
+      POSTGRES_PASSWORD: patriki-dev-only
+      POSTGRES_DB: patriki
+    ports:
+      - '127.0.0.1:55418:5432'
+    volumes:
+      # PostgreSQL 18 images keep their data under /var/lib/postgresql/18/docker.
+      - postgres-data:/var/lib/postgresql
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U patriki -d patriki']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    # Redis 8.12.2 (Alpine), the default for Q-16 (Valkey remains a drop-in alternative).
+    image: redis:8-alpine@sha256:2bde1a2433be5f310d1be735ac9024348caee9e03de84e20f17bc324d8c04177
+    # Cache and fan-out only: nothing here must survive a restart.
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    ports:
+      - '127.0.0.1:56418:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:

@@ -12,7 +12,28 @@ export const sessionIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
 export const actionIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
 export const seqSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 export const seatSchema = z.number().int().min(0).max(31);
-export const displayNameSchema = z.string().trim().min(1).max(LIMITS.displayNameMaxLength);
+/**
+ * Control characters, bidi embeddings/overrides/isolates and invisible formatting characters
+ * (SECURITY.md S-H6). ZWNJ (U+200C) and ZWJ (U+200D) stay allowed: Persian text needs them.
+ */
+const FORBIDDEN_NAME_CHARACTERS =
+  // eslint-disable-next-line no-control-regex -- rejecting control characters is the purpose
+  /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]/u;
+
+/** Display names: NFC-normalized, trimmed, 1–32 characters, no hidden or direction-changing characters. */
+export const displayNameSchema = z
+  .string()
+  .max(LIMITS.displayNameMaxLength * 4)
+  .transform((value) => value.normalize('NFC').trim())
+  .pipe(
+    z
+      .string()
+      .min(1)
+      .max(LIMITS.displayNameMaxLength)
+      .refine((value) => !FORBIDDEN_NAME_CHARACTERS.test(value), {
+        message: 'Display names cannot contain control, direction or invisible characters',
+      }),
+  );
 export const gameIdSchema = z
   .string()
   .regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/)
