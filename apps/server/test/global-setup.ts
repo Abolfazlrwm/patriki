@@ -17,6 +17,25 @@ export const TEST_DATABASE_URL =
 export const TEST_REDIS_URL = process.env['TEST_REDIS_URL'] ?? 'redis://127.0.0.1:56418/1';
 const REQUIRE_SERVICES = process.env['TEST_REQUIRE_SERVICES'] === 'true';
 
+/**
+ * The integration suites migrate the database and TRUNCATE every user table between tests. Refuse
+ * any database whose name does not end in `_test`, so a TEST_DATABASE_URL copied from a real
+ * deployment (DATABASE_URL) can never wipe accounts, matches or ratings.
+ */
+export function assertDisposableTestDatabase(url: string): void {
+  let name: string;
+  try {
+    name = decodeURIComponent(new URL(url).pathname.replace(/^\//, ''));
+  } catch {
+    throw new Error('[patriki] TEST_DATABASE_URL is not a valid PostgreSQL URL');
+  }
+  if (!/^[A-Za-z0-9_]+_test$/.test(name)) {
+    throw new Error(
+      `[patriki] Refusing to run integration tests against database "${name}": the tests delete all data, so the database name must end in _test.`,
+    );
+  }
+}
+
 declare module 'vitest' {
   export interface ProvidedContext {
     integration: boolean;
@@ -52,6 +71,7 @@ async function reachable(): Promise<string | null> {
 }
 
 export default async function setup(project: TestProject): Promise<void> {
+  assertDisposableTestDatabase(TEST_DATABASE_URL);
   const problem = await reachable();
   project.provide('databaseUrl', TEST_DATABASE_URL);
   project.provide('redisUrl', TEST_REDIS_URL);
