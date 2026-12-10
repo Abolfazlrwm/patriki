@@ -51,3 +51,17 @@ test('registered player can sign in, renew after reload and sign out (live serve
   await page.getByRole('button', { name: 'Renew session' }).click();
   await expect(page.getByRole('status')).toContainText('session has expired');
 });
+
+test('an empty 204 with a JSON header is a successful password reset', async ({ page }) => {
+  // Protocol regression fixture; the live native test also traverses this response shape.
+  await page.route('**/api/auth/password/reset', (route) =>
+    route.fulfill({ status: 204, contentType: 'application/json' }),
+  );
+  await page.goto('/#/account');
+  await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: 'Set a new password' }).click();
+  await page.getByLabel('Recovery code from your email').fill('x'.repeat(43));
+  await page.getByLabel('Password', { exact: true }).fill('A local regression fixture only');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('main [role=status]')).toContainText('Password changed');
+});

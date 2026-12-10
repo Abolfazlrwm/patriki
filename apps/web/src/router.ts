@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 export type Route =
   | { readonly name: 'home' }
   | { readonly name: 'play'; readonly gameId: string }
+  | { readonly name: 'about' }
   | { readonly name: 'account' }
   | { readonly name: 'settings' };
 
@@ -10,6 +11,7 @@ export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, '') || '/';
   const play = /^\/play\/([a-z0-9-]+)$/.exec(path);
   if (play?.[1]) return { name: 'play', gameId: play[1] };
+  if (path === '/about') return { name: 'about' };
   if (path === '/account') return { name: 'account' };
   if (path === '/settings') return { name: 'settings' };
   return { name: 'home' };

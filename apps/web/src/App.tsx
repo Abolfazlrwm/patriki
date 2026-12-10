@@ -3,6 +3,7 @@ import type { PlatformServices } from '@patriki/platform';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hrefOf, useRoute } from './router';
+import { AboutScreen } from './screens/AboutScreen';
 import { AccountScreen } from './screens/AccountScreen';
 import { GameScreen } from './screens/GameScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -64,10 +65,12 @@ export function App({
 
   let content: ReactNode;
   if (route.name === 'settings') content = <SettingsScreen t={t} useSettings={useSettings} />;
+  else if (route.name === 'about')
+    content = <AboutScreen t={t} platform={platform} locale={locale} online={online} />;
   else if (route.name === 'account')
     content =
-      platform.device.shell === 'browser' ? (
-        <AccountScreen t={t} />
+      platform.device.shell === 'browser' || platform.accounts ? (
+        <AccountScreen t={t} bridge={platform.accounts} />
       ) : (
         <p role="status">{t('account.unavailable')}</p>
       );
@@ -82,12 +85,16 @@ export function App({
         reducedMotion={reducedMotion}
       />
     );
-  } else content = <HomeScreen t={t} />;
+  } else content = <HomeScreen t={t} accounts={platform.device.shell === 'browser' || !!platform.accounts} />;
 
   return (
     <div className="flex min-h-dvh flex-col">
       <a
         href="#main"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById('main')?.focus();
+        }}
         className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:rounded-ui focus:bg-surface focus:p-3"
       >
         {t('a11y.skipToContent')}
@@ -118,10 +125,13 @@ export function App({
           {t('status.offline')}
         </p>
       )}
-      <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
         {content}
       </main>
       <footer className="border-t border-border px-4 py-4 text-center text-sm text-muted-foreground">
+        <a href={hrefOf({ name: 'about' })} className="me-3 text-primary underline">
+          {t('about.title')}
+        </a>
         {t('footer.license')}
       </footer>
     </div>

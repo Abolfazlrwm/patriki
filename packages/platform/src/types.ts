@@ -58,7 +58,17 @@ export interface LanServices {
   readonly discovery: Capability;
 }
 
+export type AccountOperation = 'login' | 'register' | 'forgot' | 'reset' | 'resume' | 'logout' | 'revokeAll';
+/** Narrow native account operations: no arbitrary URL/headers, secret read or generic vault access. */
+export interface AccountBridge {
+  request(
+    operation: AccountOperation,
+    body?: Record<string, string>,
+    access?: string | null,
+  ): Promise<Response>;
+}
 export interface PlatformServices {
+  readonly accounts?: AccountBridge;
   readonly device: DeviceInfo;
   readonly storage: KeyValueStore;
   readonly secureStorage: SecureStorage;

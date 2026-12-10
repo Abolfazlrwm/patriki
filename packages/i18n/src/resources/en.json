@@ -1,13 +1,12 @@
 {
   "app.name": "patriki",
-  "app.tagline": "Play together: online, on your local network or against the computer.",
+  "app.tagline": "Welcome to patriki. Choose a game to play against the computer or a friend beside you.",
   "a11y.skipToContent": "Skip to content",
   "nav.home": "Home",
   "nav.settings": "Settings",
   "nav.back": "Back",
   "home.title": "Games",
   "home.play": "Play",
-  "home.comingSoon": "More games are coming.",
   "game.mode.title": "How do you want to play?",
   "game.mode.ai": "Against the computer",
   "game.mode.local": "Two players on this device",
@@ -81,5 +80,12 @@
   "account.done.forgot": "If the address belongs to an active account, check its inbox for a reset code.",
   "account.done.reset": "Password changed. Sign in again on each device.",
   "account.done.logout": "Signed out on this device.",
-  "account.done.revokeAll": "Signed out on all devices."
+  "account.done.revokeAll": "Signed out on all devices.",
+  "home.localNotice": "No sign-in or internet connection is needed. Leaving a game ends that round.",
+  "about.title": "About patriki",
+  "about.modes": "Four in a Row supports the computer and two people on one device. Internet and LAN rooms are not available in this edition.",
+  "about.network": "A network connection is present. This does not confirm access to an online service.",
+  "about.support": "For help, share the information below with the person who supplied this build. Do not send passwords or recovery codes.",
+  "about.diagnostics": "Support details · select to copy",
+  "account.logoutUnconfirmed": "Sign-out could not be confirmed. When connected, sign in and sign out on all devices."
 }

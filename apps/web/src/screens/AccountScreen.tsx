@@ -1,3 +1,4 @@
+import type { AccountBridge } from '@patriki/platform';
 import { useState, type FormEvent } from 'react';
 import type { Translate } from '../translate';
 
@@ -25,7 +26,13 @@ const labels: Record<string, string> = {
 const button = 'min-h-11 rounded-ui border border-input bg-surface px-4 py-2 font-semibold';
 const input = 'mt-1 w-full rounded-ui border border-input bg-surface px-3 py-2 text-foreground';
 
-export function AccountScreen({ t }: { readonly t: Translate }) {
+export function AccountScreen({
+  t,
+  bridge,
+}: {
+  readonly t: Translate;
+  readonly bridge?: AccountBridge | undefined;
+}) {
   const [mode, setMode] = useState<FormMode>('login');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -37,30 +44,38 @@ export function AccountScreen({ t }: { readonly t: Translate }) {
     const route = op === 'resume' || op === 'logout' || op === 'revokeAll' ? sessionRoutes[op] : routes[op];
     try {
       const send = () =>
-        fetch(`/api/auth/${route}`, {
-          method: 'POST',
-          credentials: 'same-origin',
-          cache: 'no-store',
-          redirect: 'error',
-          headers: {
-            'x-patriki-client': 'web',
-            ...(body ? { 'content-type': 'application/json' } : {}),
-            ...(op === 'revokeAll' && access ? { authorization: `Bearer ${access}` } : {}),
-          },
-          ...(body ? { body: JSON.stringify(body) } : {}),
-        });
+        bridge
+          ? bridge.request(op, body, access)
+          : fetch(`/api/auth/${route}`, {
+              method: 'POST',
+              credentials: 'same-origin',
+              cache: 'no-store',
+              redirect: 'error',
+              headers: {
+                'x-patriki-client': 'web',
+                ...(body ? { 'content-type': 'application/json' } : {}),
+                ...(op === 'revokeAll' && access ? { authorization: `Bearer ${access}` } : {}),
+              },
+              ...(body ? { body: JSON.stringify(body) } : {}),
+            });
       // Cooperating tabs must not rotate the same single-use cookie concurrently.
       const response = navigator.locks
         ? await navigator.locks.request('patriki-auth-session', send)
         : await send();
-      const json: unknown = response.headers.get('content-type')?.includes('application/json')
-        ? await response.json()
-        : null;
+      const json: unknown =
+        response.status !== 204 && response.headers.get('content-type')?.includes('application/json')
+          ? await response.json()
+          : null;
       if (!response.ok) {
         const code =
           json && typeof json === 'object' && 'error' in json && typeof json.error === 'string'
             ? json.error
             : '';
+        if (bridge && (op === 'logout' || op === 'revokeAll')) {
+          setAccess(null);
+          setMessage('account.logoutUnconfirmed');
+          return;
+        }
         if (response.status === 401) setAccess(null);
         setMessage(labels[code] ?? 'account.unavailable');
         return;
@@ -80,7 +95,10 @@ export function AccountScreen({ t }: { readonly t: Translate }) {
         if (op === 'forgot') setMode('reset');
       }
     } catch {
-      setMessage('account.unavailable');
+      if (bridge && (op === 'logout' || op === 'revokeAll')) {
+        setAccess(null);
+        setMessage('account.logoutUnconfirmed');
+      } else setMessage('account.unavailable');
     } finally {
       setBusy(false);
     }

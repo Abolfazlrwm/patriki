@@ -202,3 +202,16 @@ test.describe('screenshots (fa/en × light/dark)', () => {
     }
   }
 });
+
+test('skip link keeps the current screen and diagnostics expose only support fields', async ({ page }) => {
+  await page.goto('/#/settings');
+  const skip = page.getByRole('link', { name: 'Skip to content' });
+  await skip.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main')).toBeFocused();
+  await expect(page).toHaveURL(/#\/settings$/);
+  await page.getByRole('link', { name: 'About patriki' }).click();
+  await expect(page.getByRole('textbox')).toHaveValue(
+    /^patriki 0\.1\.0 \| browser \| en \| (?:offline|network-present)$/,
+  );
+});

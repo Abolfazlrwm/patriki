@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { invoke } from '@tauri-apps/api/core';
 import { getVersion } from '@tauri-apps/api/app';
 import { browserNetwork, detectOs, documentLifecycle, localStorageStore } from './browser.js';
 import { unavailableSecureStorage, type PlatformServices } from './types.js';
@@ -13,9 +14,25 @@ export const isTauri = (): boolean => '__TAURI_INTERNALS__' in window;
 export async function createTauriPlatform(): Promise<PlatformServices> {
   const appVersion = await getVersion();
   return {
+    ...((await invoke<boolean>('account_ready').catch(() => false))
+      ? {
+          accounts: {
+            async request(operation, body, access) {
+              const result = await invoke<{ status: number; token?: string; error?: string }>(
+                'account_request',
+                { operation, body: body ?? null, access: access ?? null },
+              );
+              return new Response(result.status === 204 ? null : JSON.stringify(result), {
+                status: result.status,
+                headers: { 'content-type': 'application/json' },
+              });
+            },
+          },
+        }
+      : {}),
     device: { shell: 'tauri', os: detectOs(navigator.userAgent), appVersion },
     storage: localStorageStore(),
-    secureStorage: unavailableSecureStorage('The OS keychain bridge (SP-04) is not implemented yet'),
+    secureStorage: unavailableSecureStorage('Raw secret access is not granted to the WebView'),
     lifecycle: documentLifecycle,
     network: browserNetwork,
     haptics: { available: false, reason: 'Desktop devices have no haptics', impact: () => undefined },
