@@ -203,9 +203,10 @@ if (violations.length > 0) {
 // ---------------------------------------------------------------------------------------------
 
 function licenseText(directory) {
-  const file = readdirSync(directory).find((name) =>
-    /^(licen[cs]e|copying|notice)(\.(md|txt|markdown))?$/i.test(name),
-  );
+  // License files in either spelling, COPYING or NOTICE, with or without an extension.
+  // cspell:disable-next-line
+  const pattern = /^(licen[cs]e|copying|notice)(\.(md|txt|markdown))?$/i;
+  const file = readdirSync(directory).find((name) => pattern.test(name));
   return file ? readFileSync(join(directory, file), 'utf8').replace(/\r\n/g, '\n').trim() : null;
 }
 
