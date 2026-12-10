@@ -35,6 +35,8 @@ jobs:
       - run: pnpm run registry:check
       - name: Version declarations agree
         run: pnpm run version:check
+      - name: MSI template ignores the NSIS install location (K-1 regression)
+        run: pnpm run installer:check
 
   test:
     name: Unit and integration tests

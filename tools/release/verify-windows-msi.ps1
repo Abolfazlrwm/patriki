@@ -1,12 +1,13 @@
 # MSI checks: fresh per-machine install, launch, uninstall; upgrade from the previous release's
 # MSI; MSI and NSIS side by side. Needs an elevated (administrator) PowerShell, for example:
-#   Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File tools\release\verify-windows-msi.ps1 -Root <repo>'
+#   Start-Process powershell -Verb RunAs -WindowStyle Minimized -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File tools\release\verify-windows-msi.ps1 -Root <repo>'
 # Results go to .cache\msi-test.log (msiexec logs to .cache\msi-*.log). Refuses to run when any
 # patriki installation is registered or C:\Program Files\patriki exists.
-# Tauri's MSI takes INSTALLDIR from HKCU\Software\patriki contributors\patriki, which the NSIS
-# installer writes and a normal NSIS uninstall leaves behind. The script exports that key, removes
-# it for the default-location tests, restores it at the end and then records (without failing)
-# where the MSI installs while the key is present.
+# The NSIS installer records its folder in HKCU\Software\patriki contributors\patriki (default
+# value; a normal NSIS uninstall leaves it behind) and the MSI records its own InstallDir there.
+# The script exports that key, removes it for the tests, restores it exactly at the end, and
+# checks (K-1 regression) that the MSI ignores a stale or side-by-side NSIS location.
+# Start it minimized: a click into the console starts QuickEdit selection, which pauses the script.
 param(
   [string]$Root = (Resolve-Path .).Path,
   [string]$OldVersion = '0.3.0'
@@ -108,14 +109,19 @@ try {
   if ((Msi "/i `"$old`"" 'old-install') -eq 0) { Assert-Installed $OldVersion "install $OldVersion" } else { $failures++ }
   if ((Msi "/i `"$new`"" 'upgrade') -eq 0) { Assert-Installed $version "upgrade $OldVersion -> $version"; Launch-Check "upgraded $version" } else { $failures++ }
   if ((Msi "/x `"$new`"" 'upgrade-uninstall') -eq 0) { Assert-Removed 'uninstall after upgrade' } else { $failures++ }
-  # 3. MSI and NSIS side by side (separate products: per-machine vs per-user)
-  if ((Msi "/i `"$new`"" 'coexist-install') -eq 0) {
-    $nsisDir = "$Root\.cache\msi-nsis-coexist"
-    $p = Start-Process -Wait -PassThru -FilePath $nsis -ArgumentList "/S /D=$nsisDir"
-    Note "NSIS install next to the MSI -> exit code $($p.ExitCode)"
+  # 3. NSIS first, then the MSI (the order that exposed K-1): two separate installations in
+  #    separate folders; the MSI must not take the NSIS folder.
+  $nsisDir = "$Root\.cache\msi-nsis-coexist"
+  $p = Start-Process -Wait -PassThru -FilePath $nsis -ArgumentList "/S /D=$nsisDir"
+  Note "NSIS install before the MSI -> exit code $($p.ExitCode)"
+  if ($p.ExitCode -eq 0 -and (Msi "/i `"$new`"" 'coexist-install') -eq 0) {
     $entries = @(Entries)
-    Note ("Registered entries side by side: " + (($entries | ForEach-Object { "$($_.PSChildName) $($_.DisplayVersion) $(if ($_.PSPath -like '*HKEY_LOCAL_MACHINE*') {'HKLM'} else {'HKCU'})" }) -join '; '))
+    Note ("Registered entries side by side: " + (($entries | ForEach-Object { "$($_.PSChildName) $($_.DisplayVersion) $(if ($_.PSPath -like '*HKEY_LOCAL_MACHINE*') {'HKLM'} else {'HKCU'}) $($_.InstallLocation)" }) -join '; '))
     Check ($entries.Count -eq 2) 'MSI and NSIS register as two separate installations'
+    $msiEntry = $entries | Where-Object { $_.PSPath -like '*HKEY_LOCAL_MACHINE*' } | Select-Object -First 1
+    Check ($msiEntry -and $msiEntry.InstallLocation.TrimEnd('\') -eq $installDir) "K-1 regression: MSI installed into $($msiEntry.InstallLocation), not the NSIS folder"
+    Check (Test-Path -LiteralPath (Join-Path $installDir 'patriki-desktop.exe')) 'MSI files in Program Files'
+    Check (Test-Path -LiteralPath (Join-Path $nsisDir 'patriki-desktop.exe')) 'NSIS files still in the NSIS folder'
     Check ((Test-Path -LiteralPath $commonShortcut) -and (Test-Path -LiteralPath $userShortcut)) 'both Start Menu shortcuts exist (all users and current user)'
     $u = Start-Process -Wait -PassThru -FilePath (Join-Path $nsisDir 'uninstall.exe') -ArgumentList '/S'
     for ($i = 0; $i -lt 40 -and (Test-Path -LiteralPath (Join-Path $nsisDir 'patriki-desktop.exe')); $i++) { Start-Sleep -Milliseconds 250 }
@@ -123,20 +129,24 @@ try {
     Check (-not (Test-Path -LiteralPath $userShortcut)) 'NSIS uninstall removed only its own shortcut'
     Check (Test-Path -LiteralPath (Join-Path $installDir 'patriki-desktop.exe')) 'MSI installation untouched by the NSIS uninstall'
     if ((Msi "/x `"$new`"" 'coexist-uninstall') -eq 0) { Assert-Removed 'MSI uninstall after coexistence' } else { $failures++ }
-    if (Test-Path -LiteralPath $nsisDir) { Remove-Item -LiteralPath $nsisDir -Recurse -Force }
   } else { $failures++ }
-  # 4. Informational: with the NSIS location key present, where does the MSI install?
-  if ($nsisKeyFound) {
-    cmd /c "reg import `"$nsisKeyBackup`" >nul 2>&1"
-    if ((Msi "/i `"$new`"" 'with-nsis-key-install') -eq 0) {
-      $entry = @(Entries)[0]
-      Note "OBSERVED with the NSIS location key present, the per-machine MSI installed into: $($entry.InstallLocation)"
-      if ((Msi "/x `"$new`"" 'with-nsis-key-uninstall') -ne 0) { $failures++ }
-      Check (@(Entries).Count -eq 0) 'MSI installed via the NSIS location key uninstalls cleanly'
-    } else { $failures++ }
-  }
+  if (Test-Path -LiteralPath $nsisDir) { Remove-Item -LiteralPath $nsisDir -Recurse -Force }
+  # 4. Stale NSIS location (what a normal NSIS uninstall leaves behind) pointing at a user folder:
+  #    the MSI must still install per-machine into Program Files.
+  $decoy = "$Root\.cache\stale-nsis-location"
+  New-Item -Path $nsisKey -Force | Out-Null
+  Set-ItemProperty -Path $nsisKey -Name '(default)' -Value $decoy
+  if ((Msi "/i `"$new`"" 'stale-nsis-key-install') -eq 0) {
+    $entry = @(Entries)[0]
+    Check ($entry.InstallLocation.TrimEnd('\') -eq $installDir) "K-1 regression: with a stale NSIS location the MSI installed into $($entry.InstallLocation)"
+    Check (-not (Test-Path -LiteralPath (Join-Path $decoy 'patriki-desktop.exe'))) 'nothing installed into the stale NSIS location'
+    if ((Msi "/x `"$new`"" 'stale-nsis-key-uninstall') -eq 0) { Assert-Removed 'MSI uninstall after the stale-location test' } else { $failures++ }
+  } else { $failures++ }
+  Remove-Item -Path $nsisKey -Recurse -ErrorAction SilentlyContinue
+  if (Test-Path -LiteralPath $decoy) { Remove-Item -LiteralPath $decoy -Recurse -Force }
 } finally {
-  if ($nsisKeyFound -and !(Test-Path $nsisKey)) { cmd /c "reg import `"$nsisKeyBackup`" >nul 2>&1" }
+  if (Test-Path $nsisKey) { Remove-Item -Path $nsisKey -Recurse -ErrorAction SilentlyContinue }
+  if ($nsisKeyFound) { cmd /c "reg import `"$nsisKeyBackup`" >nul 2>&1" }
   if ($nsisKeyFound) { Note "NSIS location key restored: $(Test-Path $nsisKey)" }
   if (Test-Path -LiteralPath "$Root\.cache\msi-profile") { Remove-Item -LiteralPath "$Root\.cache\msi-profile" -Recurse -Force -ErrorAction SilentlyContinue }
   Note "MSI test finished: $failures failure(s)"
