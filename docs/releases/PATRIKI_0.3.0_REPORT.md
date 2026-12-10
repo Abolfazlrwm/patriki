@@ -77,7 +77,7 @@ The online target was 15 games, and 17 are now enabled. The target of 25 games w
 | Mastermind (code-breaker) | random code, no repeats | random code consistent with all scores | minimax over consistent codes | minimax with probe codes over a larger sample |
 | Memory Match | remembers 25% of seen cards | 50% | 80% | perfect recall |
 
-The strength of each level was measured, not assumed. In Go trial games on a 9×9 board, medium beat easy 4 of 4, hard beat medium 3 of 4, and expert beat hard 3 of 4 at 800 ms per move. In the Crazy Eights, Hearts, Snake and Light Cycles test suites, the stronger levels must outperform easy. The AI tests also check legality, termination and cancellation.
+The strength of each level was measured, not assumed. In Go trial games on a 9×9 board with the final AI, hard beat medium in 4 of 4 games at 400 ms per move. Expert beat hard in 2 of 4: it won both games as White and lost both as Black, so the 7.5-point komi decides as much as the level does. In earlier trials, medium beat easy in 4 of 4. In the Crazy Eights, Hearts, Snake and Light Cycles test suites, the stronger levels must outperform easy. The AI tests also check legality, termination and cancellation.
 
 ### Multiplayer
 
@@ -173,4 +173,7 @@ All work is on `main` in `https://github.com/Abolfazlrwm/patriki`. Each group wa
 | `7f3ef84` | test(qa): cover 30 games, favorites and statistics in the browser |
 | `5335785` | chore(release): set version 0.3.0 and align game metadata |
 
-This report and the README updates follow in a `docs(release)` commit, together with the desktop release-check update. Dependabot has opened major-upgrade branches on GitHub, such as TypeScript 7 and `@types/node` 26. They were **not** merged because they fall outside the approved toolchain baseline (TypeScript 6.0.3, Node 24).
+This report and the README updates are in `bec1e90` (docs(release): prepare Patriki 0.3.0), which also updates the desktop release check. A final `fix(ci)` commit fixes two problems that GitHub Actions exposed:
+
+- The CI lint job had failed since the MVP commit `a8207e1`. ESLint's type-aware rules ran before the Prisma client was generated. `pnpm lint` now generates the Prisma client first.
+- The Go AI capture test was flaky on the slower CI runners. With few playouts, sampling noise could outweigh a capture. Hard and expert now play clearly forcing moves without sampling. Dependabot has opened major-upgrade branches on GitHub, such as TypeScript 7 and `@types/node` 26. They were **not** merged because they fall outside the approved toolchain baseline (TypeScript 6.0.3, Node 24).

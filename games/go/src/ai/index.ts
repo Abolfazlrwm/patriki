@@ -8,7 +8,8 @@
  *   the game (time-bounded), scored by area;
  * - expert: the best 10 candidates are valued two moves deep (after the opponent's best heuristic
  *   reply) and compared with more playouts.
- * Hard and expert blend the playout win rate with the heuristic (playouts alone are noisy).
+ * Hard and expert blend the playout win rate with the heuristic (playouts alone are noisy) and
+ * play clearly forcing moves (captures, a heuristic lead of 6+ points) without sampling.
  * All levels pass when nothing useful is left, and when the opponent has just passed and the AI is
  * ahead on the board (so a human can end a decided game with one pass).
  */
@@ -235,6 +236,12 @@ export function chooseAction(
     return { type: 'place', point: noisy[0]?.option.point ?? best.point };
   }
   const top = useful.slice(0, difficulty === 'hard' ? 8 : 10);
+  // A clearly forcing move (a capture, or a heuristic lead of 6+ points, such as saving a group in
+  // atari) is played without sampling, so playout noise never overrides tactics.
+  const [first, second] = top;
+  if (first && (first.captured > 0 || first.value - (second?.value ?? -Infinity) >= 6)) {
+    return { type: 'place', point: first.point };
+  }
   // Expert: two-ply look-ahead. Each candidate is valued by the opponent's best heuristic reply.
   const deep =
     difficulty === 'expert'
