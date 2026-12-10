@@ -7,6 +7,10 @@
 > **Status: Phase 1 foundation — pre-release, not production-ready.**
 > The monorepo, the Game SDK, the first game (connect-four, shown as "Four in a Row"), the web app, the Windows desktop build and the online server foundation work and are tested. Android, macOS and Linux builds, the native LAN host and matchmaking do not exist yet. See [docs/PHASE_1_REPORT.md](docs/PHASE_1_REPORT.md) for exactly what was built, tested and blocked.
 
+## Windows evaluation build
+
+The Windows installer includes Four in a Row against the computer or a second player on this device, in Persian or English. No account is required. No public account service, LAN rooms or updater is enabled. [Installation and support](docs/release/WINDOWS_INSTALLATION_GUIDE.md) · [release qualification and hashes](docs/release/WINDOWS_RELEASE_FINAL_REPORT.md).
+
 ## What works today
 
 | Area | State |

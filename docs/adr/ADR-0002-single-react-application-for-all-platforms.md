@@ -44,3 +44,7 @@ A single React + Vite application in `apps/web` is the only UI codebase. `apps/d
 
 - [ARCHITECTURE.md §4](../ARCHITECTURE.md#4-client-architecture)
 - [TECH_STACK_DECISIONS.md §6](../TECH_STACK_DECISIONS.md#6-platforms)
+
+## Windows qualification addendum
+
+The normal Windows distribution reuses the same React renderer without enabling account entry. A separate Windows-only `account-lab` Cargo feature exposes a fixed-operation native adapter for controlled tests. The adapter owns the refresh exchange and Credential Manager slot; it is not a raw keychain, filesystem or HTTP client for the WebView. The release build has no account endpoint. This avoids weakening CORS, persisting tokens in ordinary settings or injecting Windows APIs into game rules. Other shells retain their existing adapters. See [Windows security review](../release/SECURITY_RELEASE_REVIEW.md).

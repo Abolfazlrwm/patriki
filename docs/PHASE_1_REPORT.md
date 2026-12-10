@@ -311,3 +311,7 @@ On Windows 11, Node 24.16.0, pnpm 12.28.0, Prisma 7.10.1, PostgreSQL 18 and Redi
 | Native and hosted checks | No new native account claim. No GitHub workflow run. Native secure storage and production account activation remain blocked. |
 
 The Q-06 work was an additional session after §16; there is no claim that ten active hours were spent. `git log f60c9e9..HEAD` and `git diff --stat f60c9e9..HEAD` give the account update history and file manifest. No remote was configured or pushed.
+
+## Windows release checkpoint
+
+The subsequent Windows-first qualification does not certify other platforms. See the [Windows release report](release/WINDOWS_RELEASE_FINAL_REPORT.md) for the exact installer bytes and actual installed, browser and separate account-lab evidence.

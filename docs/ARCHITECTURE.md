@@ -422,3 +422,7 @@ What was built differs from this design in recorded, reversible ways ([DECISION_
 ## Registered identity in Phase 1
 
 Q-06 is closed. The server auth module owns email/password credentials, recovery and device sessions. The browser UI uses the same-origin account API; room guards and the gateway consume the same registered identity, not client-supplied player IDs. Offline and LAN authority do not depend on an account. See [the implemented contract and sequence of checks](phase-1/EMAIL_ACCOUNTS.md). Production activation and native storage are distinct release gates, not an open choice of login method.
+
+## Windows release checkpoint
+
+The Windows-first edition keeps the same React app and rules. `PlatformServices.accounts` is optional; only the controlled Windows account build provides it. The installed offline edition does not contact a local test service. See the [release architecture boundary](adr/ADR-0002-single-react-application-for-all-platforms.md#windows-qualification-addendum).

@@ -46,3 +46,7 @@ Requests for known and unknown accounts receive the same acceptance response bef
 - **Owner:** approve Q-11 (minimum password length), Q-13 (retention and deletion, including old refresh digests and security events), and Q-14 (minimum age). Technical expiry is enforced at use; no purge period has been chosen. Q-12 affects future usernames, not the email login implemented here.
 - **Operator:** supply an approved delivery path and sender and test actual inbox delivery. Establish HTTPS, credential redaction, proxy trust, rate-limit tuning, key rotation and a compromised-password check. Choose deployment resources only after measurement. Keep the production gate closed pending review.
 - **Engineering:** verify native secure storage before enabling native accounts, test simultaneous cross-instance disconnects and outage behavior, benchmark hash throughput, and run independent security and accessibility reviews. No dependency on SMS, a particular provider or native credential storage was introduced for offline games.
+
+## Windows release checkpoint
+
+The later Windows controlled build uses Credential Manager and a native transport rather than a browser cookie jar. The standard installer remains offline-first. [Windows review and scope](../release/SECURITY_RELEASE_REVIEW.md).

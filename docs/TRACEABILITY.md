@@ -42,3 +42,7 @@ This matrix maps every section of the Phase 0 brief to the place where it is add
 | 16. Execution plan | Steps 1–6 including the architecture review | [PHASE_0_REPORT.md §1–9](PHASE_0_REPORT.md#1-what-was-inspected) | Complete |
 | 17. Scope restrictions | No application code, migrations, game engines, UIs or production assets | Repository contents: documentation, decision records, a documentation checker and presentation material only | Complete |
 | 18. Definition of done | All 15 criteria and the final report | [PHASE_0_REPORT.md](PHASE_0_REPORT.md) | Complete; 18 open questions listed with decision deadlines |
+
+## Windows release checkpoint
+
+Windows-only qualification is tracked separately from the multi-platform roadmap: [features and platform matrix](release/WINDOWS_RELEASE_FEATURE_MATRIX.md), [tests and commands](release/RELEASE_EVIDENCE.md), [promotion decision](release/WINDOWS_RELEASE_FINAL_REPORT.md).

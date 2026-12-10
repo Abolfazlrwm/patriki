@@ -118,3 +118,7 @@ pnpm --filter @patriki/web dev
 ```
 
 Use the **Online account** link on the home screen. Accounts are not enabled in production. Recovery without mail configuration reports unavailable for every address. See [authentication API and policy gates](phase-1/EMAIL_ACCOUNTS.md).
+
+## Windows release checkpoint
+
+For the Windows offline edition build `pnpm build:desktop` without any Cargo feature. The `account-lab` build is a different executable and must never be packaged as the normal app. Follow the [installation guide](release/WINDOWS_INSTALLATION_GUIDE.md) or [engineering handoff](release/WINDOWS_RELEASE_FINAL_REPORT.md).
