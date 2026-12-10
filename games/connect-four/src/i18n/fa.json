@@ -1,0 +1,19 @@
+{
+  "connect-four.name": "چهار در یک ردیف",
+  "connect-four.description": "مهره‌ها را در ستون‌ها بیندازید و چهار مهره را افقی، عمودی یا مورب در یک ردیف بچینید.",
+  "connect-four.rules": "بازیکن‌ها به نوبت یک مهره را در یکی از هفت ستون می‌اندازند. مهره تا پایین‌ترین خانهٔ خالی همان ستون پایین می‌رود. نخستین بازیکنی که چهار مهرهٔ خودش را افقی، عمودی یا مورب در یک ردیف قرار دهد، برنده است. اگر صفحه زودتر پر شود، بازی مساوی می‌شود.",
+  "connect-four.result.four-in-a-row": "{player} چهار مهره را در یک ردیف چید!",
+  "connect-four.result.board-full": "صفحه پر شد؛ بازی مساوی است.",
+  "connect-four.column-full": "این ستون پر است.",
+  "connect-four.invalid-column": "این ستون وجود ندارد.",
+  "connect-four.not-your-turn": "نوبت شما نیست.",
+  "connect-four.finished": "بازی تمام شده است.",
+  "connect-four.board.label": "صفحهٔ بازی با {columns} ستون و {rows} ردیف",
+  "connect-four.column.drop": "انداختن مهره در ستون {column}",
+  "connect-four.column.full": "ستون {column} پر است",
+  "connect-four.announce.dropped": "{player} مهره‌ای در ستون {column} انداخت.",
+  "connect-four.disc.0": "مهرهٔ زعفرانی",
+  "connect-four.disc.1": "مهرهٔ اناری",
+  "connect-four.cell.empty": "خالی",
+  "connect-four.keyboard-help": "با کلیدهای جهت‌نمای چپ و راست ستون را انتخاب کنید و سپس با Enter یا Space مهره را بیندازید."
+}
