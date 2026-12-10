@@ -17,6 +17,7 @@ Phase 1 turned the Phase 0 architecture into working, tested code. This report s
 - The Tauri 2 desktop app, **built on Windows** (unsigned MSI and NSIS installers) and smoke-tested in its real WebView2.
 - CI workflows (quality, tests with PostgreSQL and Redis services, build, licenses and audit, Playwright, documentation, desktop on three systems, Android), linted with actionlint.
 - Spike SP-07 (two server instances) **passed** after fixing two defects it found; SP-03, SP-05, SP-08 and SP-09 are partially verified on Windows.
+- Fourteen defects found during Phase 1 were fixed, most with an automated guard that was seen to fail against the old code (§8.1). Two of them were in the test infrastructure itself: CI would have skipped the integration tests while staying green, and cached server results survived changes to the game rules (P1-40).
 
 **Not working yet or not built**
 
@@ -118,11 +119,13 @@ Real-time play uses Socket.IO namespace `/play`, WebSocket transport only, with 
 
 | Platform | State |
 |---|---|
-| Web | Built (`vite build`), served by `vite preview`, 15 Playwright tests pass in Microsoft Edge |
-| Windows desktop | **Built**: release compile 11 min 28 s; `patriki_0.1.0_x64_en-US.msi` (2.37 MiB) and `patriki_0.1.0_x64-setup.exe` (1.86 MiB), unsigned. Smoke test in the running app: 6 of 6 checks, including a refused non-granted command |
+| Web | Built (`vite build`), served by `vite preview`, 17 Playwright tests pass in Microsoft Edge |
+| Windows desktop | **Built**: first release compile 11 min 28 s; rebuilt from the final tree at 09:16 UTC (1 min 33 s incremental); `patriki_0.1.0_x64_en-US.msi` (2.37 MiB) and `patriki_0.1.0_x64-setup.exe` (1.86 MiB), unsigned. Smoke test in the running app: 6 of 6 checks, including a refused non-granted command; the page fits the 1100×800 window without scrolling (screenshot below) |
 | macOS, Linux desktop | Configured in `.github/workflows/desktop.yml`; **not built** |
 | Android | Project configured (min SDK 26, target 37, INTERNET only, backups off); **not built**: no JDK or Android SDK on this machine |
 | iOS | Not started; the Tauri library target and the shared web app keep it possible |
+
+![The Windows desktop app in its WebView2, 1100×800 window (smoke test)](phase-1/evidence/desktop-windows-webview2.png)
 
 Secure storage, durable native storage, notifications, haptics and LAN capabilities report "unavailable" with a reason in every adapter; nothing pretends to work.
 
@@ -135,10 +138,10 @@ Environment for every run: Windows 11 x64 (12 logical CPUs), Node.js 24.16.0, pn
 | Formatting | `pnpm format:check` | All files formatted |
 | Lint | `pnpm lint` | 0 problems (`--max-warnings 0`) |
 | Types | `pnpm typecheck` | 10 packages, 0 errors |
-| Unit and integration | `pnpm test` (inside `pnpm verify`: exit 0 in 300 s; rerun on the final tree at 09:00 UTC, exit 0 in 96 s) | **112 tests passed, 0 failed**: game-sdk 18, connect-four 22, protocol 17, net 12, i18n 8, platform 3, web 3, server 29 (ui has no tests). Turborepo replays cached results for packages whose inputs did not change; every suite also ran uncached earlier in the session |
+| Unit and integration | `pnpm test` inside `TEST_REQUIRE_SERVICES=true pnpm verify` (final run at 09:25 UTC, uncached after the `turbo.json` change, exit 0 in 93 s) | **112 tests passed, 0 failed, 0 skipped**: game-sdk 18, connect-four 22, protocol 17, net 12, i18n 8, platform 3, web 3, server 29 (ui has no tests) |
 | Server integration (PostgreSQL + Redis) | part of `pnpm test` | 22 of the server's 29 tests use the real services: HTTP security, rooms, limits, the full online game, online parity, reconnection, restart recovery, socket security |
 | Authority parity | `packages/net` and `apps/server/test/online.test.ts` | Offline, LAN (in memory) and the real server reach the same final state hash |
-| End-to-end | `PLAYWRIGHT_CHANNEL=msedge pnpm --filter @patriki/web test:e2e` | **15 passed** in 39 s (screenshots below) |
+| End-to-end | `PLAYWRIGHT_CHANNEL=msedge pnpm test:e2e` (builds the web app first) | **17 passed** in 30 s (screenshots below) |
 | Dependency boundaries | `pnpm deps:check` | 0 violations |
 | Licenses | `pnpm licenses:check` | 610 packages scanned, 164 in the production closure, 0 violations, notices up to date |
 | Known vulnerabilities | `pnpm audit --registry https://registry.npmjs.org/` | No known vulnerabilities (after P1-39) |
@@ -153,6 +156,25 @@ Environment for every run: Windows 11 x64 (12 logical CPUs), Node.js 24.16.0, pn
 ![The game in Persian, dark theme (Playwright, Edge 158)](phase-1/evidence/web-game-fa-dark.png)
 
 Not run: GitHub Actions (no remote), WebdriverIO, Android builds and tests, macOS and Linux builds, LAN tests between devices, load tests beyond SP-07.
+
+### 8.1 Defects found and fixed
+
+| Defect | Found by | Fix | Guard |
+|---|---|---|---|
+| Playwright reused an unrelated local server on its port and tested another application | First end-to-end run | Own ports (5317, 4317) and no server reuse | A busy port fails the run |
+| A Tailwind `@source` wildcard matched no files, so the board's column buttons were unstyled | Looking at the running app | File globs instead of a directory wildcard | End-to-end "column buttons cover the board columns" (fails against the old glob) |
+| The AI end-to-end test waited for a transient "thinking" status | Intermittent failure | Poll for the settled state | The test itself |
+| A heavy AI unit test exceeded its time limit | Test timeout | Search time and node budgets | AI budget tests |
+| Import cycles between the app shell and its screens | dependency-cruiser | Modules split | `no-circular` rule |
+| Game-specific imports in the app | Review | Generated registries | `web-reaches-games-through-the-registry` rule, `pnpm registry:check` |
+| "You wins!" in English results | Reviewing the strings | A separate "You win!" message | End-to-end AI game accepts only the corrected texts |
+| An AI crash stalled offline games | Fault-injection test | Legal fallback move and an `ai.failed` event | `net` test for the fallback |
+| `env()` in the Prisma config broke `prisma generate` without a database | Build without `DATABASE_URL` | Datasource only when the URL is set | CI build job has no database |
+| The game page scrolled in the 1100×800 desktop window (first the buttons, later the footer) | Desktop smoke screenshots | Height-aware board size | End-to-end no-scroll test in Persian and English (fails with the old sizes) |
+| Connection-pool exhaustion under load | SP-07 | One-statement action append (P1-37) | SP-07 harness |
+| Connection-pool self-deadlock in the room join | SP-07 | Transaction client only (P1-38) | Server regression test (12 × HTTP 500 before the fix) |
+| Turborepo dropped the CI database settings, so CI would have skipped 22 integration tests and stayed green | SP-09 experiment | Declared task variables and `TEST_REQUIRE_SERVICES` (P1-40) | Experiment rerun: invalid settings now skip with a warning, or fail with the switch |
+| Cached server tests survived changes to the game rules | Reviewing cache hits | `transit` task (P1-40) | A probe edit changes the server's test hash |
 
 ## 9. Security
 
@@ -227,7 +249,7 @@ Apache-2.0 is in force (`LICENSE`, `NOTICE`). The license policy passes with no 
 | Documentation QA | Met | `pnpm docs:qa` |
 | Documented SDK contracts, tested protocol, deterministic engines | Met | [GAME_SDK.md](GAME_SDK.md), 18 SDK and 17 protocol tests, conformance kit |
 | Authority parity | Met | Offline, LAN (in memory) and the real server |
-| Playable web connect-four with valid rules, win and draw detection | Met | 22 game tests, 15 end-to-end tests |
+| Playable web connect-four with valid rules, win and draw detection | Met | 22 game tests, 17 end-to-end tests |
 | Working AI opponent | Met | AI tests, end-to-end game against the AI |
 | Responsive, accessible renderer | Met, without a formal audit | Keyboard, touch, labels, live announcements, layout tests |
 | Persian and English support | Met | Parity check, RTL and LTR end-to-end tests |
@@ -245,7 +267,7 @@ Apache-2.0 is in force (`LICENSE`, `NOTICE`). The license policy passes with no 
 ## 14. Git report
 
 - Branch: `main`. Remote: **none configured**; nothing was pushed.
-- Phase 1 commits, oldest first: `a7b0512` license and baseline; `881ac5e` workspace foundation; `2782f3e` Game SDK; `1386591` connect-four; `6eb50f1` protocol; `65bb2f6` net; `6832d68` i18n, ui and platform; `0205242` active seats and AI fallback; `e215b73` web app, renderer and registry; `1706f05` server; `f280b8b` boundaries and license policy; `eacb79e` desktop, Android, CI and security policy; `229c548` SP-07 fixes; `4151fdd` patched development dependencies and an all-dependency audit in CI; `9503d47` this report, the spike reports and the guides; and a final commit that records these hashes.
+- Phase 1 commits, oldest first: `a7b0512` license and baseline; `881ac5e` workspace foundation; `2782f3e` Game SDK; `1386591` connect-four; `6eb50f1` protocol; `65bb2f6` net; `6832d68` i18n, ui and platform; `0205242` active seats and AI fallback; `e215b73` web app, renderer and registry; `1706f05` server; `f280b8b` boundaries and license policy; `eacb79e` desktop, Android, CI and security policy; `229c548` SP-07 fixes; `4151fdd` patched development dependencies and an all-dependency audit in CI; `9503d47` this report, the spike reports and the guides; `abab850` report hashes; `dd99255` desktop-window layout fix and two regression tests; `03dd972` Turborepo test settings and the CI integration requirement (P1-40); followed by the documentation commit that brings this report up to date.
 - History was not rewritten. Generated and local files (`node_modules`, `dist`, `src/generated`, `.cache`, `.env`, test results, Rust `target`) are ignored.
 
 ## 15. Handoff commands
@@ -258,7 +280,7 @@ pnpm --filter @patriki/server run db:migrate            # migrations (DATABASE_U
 pnpm build && pnpm --filter @patriki/server start       # build, then start the server
 pnpm test                                               # unit and integration tests
 pnpm lint && pnpm typecheck                             # lint and types
-PLAYWRIGHT_CHANNEL=msedge pnpm --filter @patriki/web test:e2e
+PLAYWRIGHT_CHANNEL=msedge pnpm test:e2e                 # builds the web app, then end-to-end tests in Edge
 pnpm --filter @patriki/web build                        # web build
 pnpm build:desktop                                      # desktop bundles (Rust required)
 pnpm mobile:sync && (cd apps/mobile/android && ./gradlew assembleDebug)   # Android (JDK 21 + SDK)
@@ -268,4 +290,4 @@ pnpm verify                                             # every gate
 
 ## 16. Time
 
-The Phase 1 session ran from about 02:26 to 09:05 UTC on 2026-12-10, about 6 hours 40 minutes of wall-clock time. That span includes a pause of about two hours (04:25 to 06:31 UTC) in which no work was done, so the active working time was at most about four and a half hours. Long steps included the first Rust release build (11.5 minutes), the SP-07 load runs and the full `pnpm verify` runs (5 minutes uncached). The work that remains is listed in §12 and §13.
+The Phase 1 session ran from about 02:26 to 09:35 UTC on 2026-12-10, about 7 hours 10 minutes of wall-clock time. That span includes a pause of about two hours (04:25 to 06:31 UTC) in which no work was done, so the active working time was at most about five hours. Long steps included the first Rust release build (11.5 minutes), the SP-07 load runs and the full `pnpm verify` runs (5 minutes uncached). The work that remains is listed in §12 and §13.
