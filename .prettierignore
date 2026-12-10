@@ -21,3 +21,5 @@ NOTICE
 # Research and caches
 .research/
 .cache/
+# WiX installer template (XML derived from Tauri); Prettier treats .wxs as JavaScript.
+apps/desktop/src-tauri/wix/
