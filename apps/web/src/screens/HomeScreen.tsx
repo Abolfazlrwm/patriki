@@ -10,6 +10,12 @@ export function HomeScreen({ t }: { readonly t: Translate }) {
         <h1 className="text-3xl font-extrabold">{t('home.title')}</h1>
         <p className="text-muted-foreground">{t('app.tagline')}</p>
       </div>
+      <a
+        className="inline-flex min-h-11 items-center text-primary underline"
+        href={hrefOf({ name: 'account' })}
+      >
+        {t('account.title')}
+      </a>
       <ul className="grid gap-4 sm:grid-cols-2">
         {gameModules.map((game) => (
           <li key={game.metadata.id}>

@@ -3,6 +3,7 @@ import type { PlatformServices } from '@patriki/platform';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hrefOf, useRoute } from './router';
+import { AccountScreen } from './screens/AccountScreen';
 import { GameScreen } from './screens/GameScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -63,6 +64,13 @@ export function App({
 
   let content: ReactNode;
   if (route.name === 'settings') content = <SettingsScreen t={t} useSettings={useSettings} />;
+  else if (route.name === 'account')
+    content =
+      platform.device.shell === 'browser' ? (
+        <AccountScreen t={t} />
+      ) : (
+        <p role="status">{t('account.unavailable')}</p>
+      );
   else if (route.name === 'play') {
     content = (
       <GameScreen

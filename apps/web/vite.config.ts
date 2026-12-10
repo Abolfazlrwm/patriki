@@ -40,6 +40,9 @@ function contentSecurityPolicy(): Plugin {
 }
 
 // Workspace packages are consumed from their TypeScript sources ("source" export condition).
+const accountProxy = {
+  '/api/auth/': { target: 'http://127.0.0.1:3317', rewrite: (path: string) => path.slice(4) },
+};
 export default defineConfig({
   plugins: [react(), tailwindcss(), contentSecurityPolicy()],
   define: { __APP_VERSION__: JSON.stringify(version) },
@@ -49,6 +52,6 @@ export default defineConfig({
   base: './',
   build: { target: 'es2023', sourcemap: true },
   // Dedicated ports (not Vite's defaults) so another local project can never be mistaken for this one.
-  server: { host: '127.0.0.1', port: 5317, strictPort: true },
-  preview: { host: '127.0.0.1', port: 4317, strictPort: true },
+  server: { proxy: accountProxy, host: '127.0.0.1', port: 5317, strictPort: true },
+  preview: { proxy: accountProxy, host: '127.0.0.1', port: 4317, strictPort: true },
 });

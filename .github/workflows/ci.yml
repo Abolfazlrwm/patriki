@@ -98,12 +98,36 @@ jobs:
     name: Playwright (Chromium)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+        env:
+          POSTGRES_USER: patriki
+          POSTGRES_PASSWORD: patriki-ci-only
+          POSTGRES_DB: patriki_test
+        ports: ['55418:5432']
+        options: >-
+          --health-cmd "pg_isready -U patriki -d patriki_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+      redis:
+        image: redis:8-alpine@sha256:2bde1a2433be5f310d1be735ac9024348caee9e03de84e20f17bc324d8c04177
+        ports: ['56418:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgresql://patriki:patriki-ci-only@127.0.0.1:55418/patriki_test
+      TEST_REDIS_URL: redis://127.0.0.1:56418/1
+      # Fail instead of skipping the integration suites when a service is unreachable.
+      TEST_REQUIRE_SERVICES: 'true'
+      TEST_AUTH_E2E: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: pnpm exec turbo run build --filter @patriki/web
+      - run: pnpm exec turbo run build --filter @patriki/web --filter @patriki/server
+      - run: DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter @patriki/server db:migrate
       - name: Install Chromium for Playwright
         working-directory: apps/web
         run: pnpm exec playwright install --with-deps chromium
