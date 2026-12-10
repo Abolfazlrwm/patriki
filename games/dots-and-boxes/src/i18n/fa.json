@@ -1,0 +1,22 @@
+{
+  "dots-and-boxes.name": "نقطه‌بازی",
+  "dots-and-boxes.description": "بین نقطه‌ها خط بکشید و مربع‌ها را ببندید تا مال شما شوند.",
+  "dots-and-boxes.rules": "بازیکنان به‌نوبت یک خط افقی یا عمودی بین دو نقطهٔ مجاور می‌کشند. اگر خط شما ضلع چهارم یک مربع را کامل کند، آن مربع مال شماست و دوباره خط می‌کشید. وقتی همهٔ خط‌ها کشیده شد، بازیکنی که مربع بیشتری دارد برنده است.",
+  "dots-and-boxes.result.boxes": "همهٔ خط‌ها کشیده شد. بازیکنی که مربع بیشتری دارد برنده است.",
+  "dots-and-boxes.result.draw": "تعداد مربع‌ها برابر است. بازی مساوی است.",
+  "dots-and-boxes.finished": "بازی تمام شده است.",
+  "dots-and-boxes.not-your-turn": "نوبت شما نیست.",
+  "dots-and-boxes.taken": "این خط قبلاً کشیده شده است.",
+  "dots-and-boxes.no-line": "این خط وجود ندارد.",
+  "dots-and-boxes.preset.small": "۳ × ۳",
+  "dots-and-boxes.preset.medium": "۴ × ۴",
+  "dots-and-boxes.preset.large": "۵ × ۵",
+  "dots-and-boxes.board.label": "صفحهٔ نقطه‌بازی",
+  "dots-and-boxes.line.h": "خط افقی، ردیف {row, number}، ستون {column, number}",
+  "dots-and-boxes.line.v": "خط عمودی، ردیف {row, number}، ستون {column, number}",
+  "dots-and-boxes.line.drawn": "{line}، کشیده‌شده",
+  "dots-and-boxes.box": "مربع: {owner}",
+  "dots-and-boxes.score": "{first}: {a, number} · {second}: {b, number}",
+  "dots-and-boxes.announce": "{player} یک خط کشید.",
+  "dots-and-boxes.claimed": "{player} {count, plural, one {# مربع} other {# مربع}} را بست و دوباره بازی می‌کند."
+}

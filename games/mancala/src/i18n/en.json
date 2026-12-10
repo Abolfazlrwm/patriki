@@ -1,0 +1,16 @@
+{
+  "mancala.name": "Mancala",
+  "mancala.description": "Sow seeds around the board and fill your store (Kalah rules).",
+  "mancala.rules": "Each side has six pits with four seeds and a store on the right. On your turn, pick up all seeds from one of your pits and sow them one by one counter-clockwise, skipping your opponent’s store. If the last seed lands in your store, you move again. If it lands in one of your empty pits, you capture it and all seeds in the opposite pit. When one side runs out of seeds, the other player puts their remaining seeds in their store. The larger store wins.",
+  "mancala.result.seeds": "The larger store wins.",
+  "mancala.result.draw": "Both stores are equal. It is a draw.",
+  "mancala.finished": "The game is already over.",
+  "mancala.not-your-turn": "It is not your turn.",
+  "mancala.empty-pit": "That pit is empty.",
+  "mancala.board.label": "Mancala board",
+  "mancala.pit": "{owner} pit {pit, number}: {seeds, plural, one {# seed} other {# seeds}}",
+  "mancala.store": "{owner} store: {seeds, plural, one {# seed} other {# seeds}}",
+  "mancala.extra": "{player} landed in the store and moves again.",
+  "mancala.capture": "{player} captured {seeds, plural, one {# seed} other {# seeds}}.",
+  "mancala.announce": "{player} sowed pit {pit, number}."
+}

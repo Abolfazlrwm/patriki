@@ -1,0 +1,22 @@
+{
+  "dots-and-boxes.name": "Dots and Boxes",
+  "dots-and-boxes.description": "Draw lines between dots and close boxes to claim them.",
+  "dots-and-boxes.rules": "Players take turns drawing one horizontal or vertical line between two neighbouring dots. If your line completes the fourth side of a box, the box is yours and you draw again. When every line has been drawn, the player with more boxes wins.",
+  "dots-and-boxes.result.boxes": "All lines are drawn. The player with more boxes wins.",
+  "dots-and-boxes.result.draw": "Equal boxes. It is a draw.",
+  "dots-and-boxes.finished": "The game is already over.",
+  "dots-and-boxes.not-your-turn": "It is not your turn.",
+  "dots-and-boxes.taken": "That line is already drawn.",
+  "dots-and-boxes.no-line": "That line does not exist.",
+  "dots-and-boxes.preset.small": "3 × 3",
+  "dots-and-boxes.preset.medium": "4 × 4",
+  "dots-and-boxes.preset.large": "5 × 5",
+  "dots-and-boxes.board.label": "Dots and Boxes board",
+  "dots-and-boxes.line.h": "Horizontal line, row {row, number}, column {column, number}",
+  "dots-and-boxes.line.v": "Vertical line, row {row, number}, column {column, number}",
+  "dots-and-boxes.line.drawn": "{line}, drawn",
+  "dots-and-boxes.box": "Box: {owner}",
+  "dots-and-boxes.score": "{first}: {a, number} · {second}: {b, number}",
+  "dots-and-boxes.announce": "{player} drew a line.",
+  "dots-and-boxes.claimed": "{player} closed {count, plural, one {# box} other {# boxes}} and plays again."
+}
