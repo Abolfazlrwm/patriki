@@ -111,10 +111,11 @@ export function ConnectFourBoard({
     buttons.current[target]?.focus();
   };
 
-  // The board (7:6) is limited by the width and by the height left for it after the surrounding
-  // controls (about 22rem), so the whole game fits without scrolling in desktop windows.
+  // The board (7:6) is limited by the width and by the height left for it after the header,
+  // controls and footer (24rem: 22rem overflowed the 1100×800 desktop window by 18–20 px, and the
+  // rest is margin for font metrics on other systems), so the whole page fits without scrolling.
   return (
-    <div className="mx-auto w-full max-w-[min(92vw,640px,max(18rem,calc((100dvh_-_22rem)*7/6)))] space-y-3">
+    <div className="mx-auto w-full max-w-[min(92vw,640px,max(18rem,calc((100dvh_-_24rem)*7/6)))] space-y-3">
       <ul aria-label={t('connect-four.players.label')} className="flex flex-wrap justify-center gap-3">
         {SEATS.map((seat) => {
           const current = !finished && view.turn === seat;

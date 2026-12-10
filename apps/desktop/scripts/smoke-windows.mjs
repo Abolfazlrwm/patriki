@@ -72,6 +72,8 @@ try {
   const discs = await page.locator('[data-testid^="disc-"]').count();
   check('pass-and-play moves are rendered', discs === 3, `${discs} discs`);
   if (screenshotPath) {
+    // Let the 0.35 s drop animation of the last disc finish so the screenshot shows the board at rest.
+    await page.waitForTimeout(500);
     await page.screenshot({ path: screenshotPath });
     console.log(`Screenshot: ${screenshotPath}`);
   }

@@ -113,6 +113,26 @@ test.describe('connect-four (English)', () => {
     await expect(page.locator('button[data-column="0"]')).toHaveAttribute('data-discs', '6');
   });
 
+  // Regression: a Tailwind @source wildcard that matched no files left the game's classes
+  // uncompiled, so the column buttons sat under the board instead of covering its columns.
+  test('column buttons cover the board columns', async ({ page }) => {
+    await startLocalGame(page);
+    const board = await page
+      .getByRole('group', { name: 'Game board with 7 columns and 6 rows' })
+      .boundingBox();
+    expect(board).not.toBeNull();
+    const { x, y, width, height } = board ?? { x: 0, y: 0, width: 0, height: 0 };
+    for (let column = 0; column < 7; column += 1) {
+      const button = await page.locator(`button[data-column="${column}"]`).boundingBox();
+      expect(button).not.toBeNull();
+      const box = button ?? { x: -1, y: -1, width: 0, height: 0 };
+      expect(Math.abs(box.x - (x + (column * width) / 7))).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(box.y - y)).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(box.width - width / 7)).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(box.height - height)).toBeLessThanOrEqual(1.5);
+    }
+  });
+
   test('shows a clear message for an unknown game', async ({ page }) => {
     await page.goto('/#/play/no-such-game');
     await expect(page.getByRole('alert')).toContainText('This game does not exist.');
@@ -121,17 +141,22 @@ test.describe('connect-four (English)', () => {
   });
 });
 
-test.describe('desktop window', () => {
-  test.use({ locale: 'en-US', viewport: { width: 1100, height: 800 } });
+// Regressions at the Tauri default window size (1100×800): first the board pushed the game buttons
+// below the fold, then the footer still made the page scroll by 18 px.
+for (const locale of ['en-US', 'fa-IR']) {
+  test.describe(`desktop window (${locale})`, () => {
+    test.use({ locale, viewport: { width: 1100, height: 800 } });
 
-  // Regression: at the Tauri default window size the board pushed the game buttons below the fold.
-  test('fits the whole game without scrolling', async ({ page }) => {
-    await startLocalGame(page);
-    const newGame = await page.getByRole('button', { name: 'New game' }).boundingBox();
-    expect(newGame).not.toBeNull();
-    expect((newGame?.y ?? 0) + (newGame?.height ?? 0)).toBeLessThanOrEqual(800);
+    test('fits the whole game without scrolling', async ({ page }) => {
+      await page.goto('/#/play/connect-four');
+      await page.getByRole('radio').nth(1).click();
+      await page.getByRole('button', { name: /^(Start game|شروع بازی)$/ }).click();
+      await expect(page.locator('button[data-column="3"]')).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
   });
-});
+}
 
 // Device emulation without switching the browser engine (Pixel 7 viewport, touch and user agent).
 const { defaultBrowserType: _engine, ...pixel7 } = devices['Pixel 7'];
@@ -153,9 +178,11 @@ test.describe('screenshots (fa/en × light/dark)', () => {
   for (const locale of ['fa-IR', 'en-US']) {
     for (const scheme of ['light', 'dark'] as const) {
       test(`${locale} ${scheme}`, async ({ browser }, testInfo) => {
+        // Reduced motion: the screenshot shows settled discs instead of a drop in flight.
         const context = await browser.newContext({
           locale,
           colorScheme: scheme,
+          reducedMotion: 'reduce',
           viewport: { width: 1280, height: 900 },
         });
         const page = await context.newPage();
