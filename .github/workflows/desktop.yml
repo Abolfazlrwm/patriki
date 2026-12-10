@@ -9,6 +9,7 @@ on:
       - apps/web/**
       - packages/**
       - games/**
+      - tools/release/**
       - .github/workflows/desktop.yml
   workflow_dispatch:
 
@@ -54,6 +55,28 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Build the web app and the unsigned desktop bundles
         run: pnpm run build:desktop
+      - name: Install, reinstall and uninstall the NSIS build (silent; the app is not launched)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tools/release/verify-windows-installer.ps1 -NoLaunch -Reinstall -Shortcuts -Target "$env:RUNNER_TEMP\patriki install check"
+      - name: Stage the Windows installers with verified SHA-256 checksums
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tools/release/package-windows.ps1 -OutDir "$env:RUNNER_TEMP\windows-installers"
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installers
+          path: ${{ runner.temp }}/windows-installers
+          if-no-files-found: error
+          retention-days: 7
+      - name: SHA-256 checksums of the bundles
+        if: runner.os != 'Windows'
+        working-directory: apps/desktop/src-tauri/target/release/bundle
+        shell: bash
+        run: |
+          find . -type f \( -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -print0 \
+            | sort -z | xargs -0 shasum -a 256 | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.os }}
