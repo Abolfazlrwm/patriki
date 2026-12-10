@@ -165,4 +165,4 @@ Open questions block specific work. Answering them by these milestones keeps the
 
 ## Phase 1 implementation status
 
-Phase 1 produced the foundation described in [PHASE_1_REPORT.md](PHASE_1_REPORT.md). Items of this roadmap that remain open after Phase 1: Android and macOS/Linux builds on real systems, the native LAN hosts (SP-01, SP-02), secure storage (SP-04), Android reconnection (SP-06), CI executed on GitHub, real authentication (Q-06) and matchmaking. Spike outcomes are in [spikes/README.md](spikes/README.md).
+Phase 1 produced the foundation described in [PHASE_1_REPORT.md](PHASE_1_REPORT.md). Items of this roadmap that remain open after Phase 1: Android and macOS/Linux builds on real systems, the native LAN hosts (SP-01, SP-02), secure storage (SP-04), Android reconnection (SP-06), CI executed on GitHub, real authentication (Q-06) and matchmaking. Spike outcomes are in [spikes/README.md](spikes/README.md). In the decision deadlines above, Q-01 (license: Apache-2.0) and Q-05 (game id: `connect-four`) have been answered by the project owner; every other question keeps its deadline.
