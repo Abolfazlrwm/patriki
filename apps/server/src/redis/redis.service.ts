@@ -15,15 +15,18 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   readonly #logger = new Logger('Redis');
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
-    this.client = createClient({ url: config.redisUrl });
+    this.client = createClient({
+      url: config.redisUrl,
+      disableOfflineQueue: true,
+      socket: {
+        connectTimeout: 3000,
+        reconnectStrategy: (retries) => (retries >= 5 ? false : Math.min(250 * (retries + 1), 1000)),
+      },
+    });
     this.adapterClient = this.client.duplicate();
     for (const connection of [this.client, this.adapterClient]) {
       // Without an error listener a dropped connection would crash the process.
-      connection.on('error', (error: unknown) => {
-        this.#logger.error(
-          `Redis connection error: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      });
+      connection.on('error', () => this.#logger.error('Redis connection unavailable'));
     }
   }
 

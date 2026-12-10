@@ -13,6 +13,6 @@ async function main(): Promise<void> {
 main().catch((error: unknown) => {
   // Configuration problems are expected operator errors: print them without a stack trace.
   if (error instanceof ConfigError) console.error(error.message);
-  else console.error(error);
+  else console.error('Server startup failed; check service readiness and configuration.');
   process.exitCode = 1;
 });

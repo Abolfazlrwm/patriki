@@ -83,11 +83,8 @@ export class PlayGateway implements OnModuleDestroy, OnGatewayInit<Namespace>, O
     for (const sessionId of state.sessions) {
       try {
         this.#deliver(await this.authority.leave(sessionId, socket.id));
-      } catch (error) {
-        this.#logger.error(
-          `leave failed for ${sessionId}`,
-          error instanceof Error ? error.stack : String(error),
-        );
+      } catch {
+        this.#logger.error('Session leave failed');
       }
     }
   }
@@ -101,8 +98,8 @@ export class PlayGateway implements OnModuleDestroy, OnGatewayInit<Namespace>, O
     }
     try {
       await this.#handle(socket, state, payload);
-    } catch (error) {
-      this.#logger.error('message handling failed', error instanceof Error ? error.stack : String(error));
+    } catch {
+      this.#logger.error('Message handling failed');
       this.#send(socket.id, { t: 'error', d: { code: ERROR_CODES.internal, retryable: true } });
     }
   }

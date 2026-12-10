@@ -32,6 +32,14 @@ describe.skipIf(!integration)('HTTP API (PostgreSQL 18 + Redis)', () => {
     });
   });
 
+  it('issues independent diagnostic IDs and does not echo a supplied ID', async () => {
+    const a = await api(server.url, '/users/me', { headers: { 'x-request-id': 'caller-value' } });
+    const b = await api(server.url, '/health');
+    expect(a.status).toBe(401);
+    expect(a.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(a.headers.get('x-request-id')).not.toBe(b.headers.get('x-request-id'));
+  });
+
   it('sends security headers and no framework banner', async () => {
     const { headers } = await api(server.url, '/health');
     expect(headers.get('content-security-policy')).toContain("default-src 'none'");

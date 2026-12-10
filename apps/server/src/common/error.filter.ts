@@ -29,10 +29,7 @@ export class ErrorFilter implements ExceptionFilter {
 
   catch(exception: unknown, host: ArgumentsHost): void {
     if (host.getType() !== 'http') {
-      this.#logger.error(
-        'Unhandled non-HTTP exception',
-        exception instanceof Error ? exception.stack : String(exception),
-      );
+      this.#logger.error('Unhandled non-HTTP exception');
       return;
     }
     const response = host.switchToHttp().getResponse<HttpResponse>();

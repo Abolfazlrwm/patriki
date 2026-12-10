@@ -51,11 +51,8 @@ async function check(name: string, probe: () => Promise<void>): Promise<boolean>
   try {
     await Promise.race([probe(), timeout]);
     return true;
-  } catch (error) {
-    // Details go to the log only; the public response just says which dependency is down.
-    logger.warn(
-      `Readiness check failed for ${name}: ${error instanceof Error ? error.message : String(error)}`,
-    );
+  } catch {
+    logger.warn(`Readiness check failed for ${name}`);
     return false;
   } finally {
     clearTimeout(timer);
