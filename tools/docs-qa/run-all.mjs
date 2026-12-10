@@ -80,6 +80,7 @@ const results = [
     'docs/phase-1/*.md',
     'docs/release/*.md',
     'docs/mvp/*.md',
+    'docs/releases/*.md',
     'docs/spikes/*.md',
     'docs/presentation/README.md',
     'docs/presentation/assets/fonts/README.md',

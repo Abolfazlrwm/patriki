@@ -162,10 +162,22 @@ async function installed() {
   // The desktop build has no game server configured, so it must not offer online play.
   await expect(fresh.getByTestId('nav-online')).toHaveCount(0);
   await fresh.getByTestId('nav-games').click();
-  await expect(fresh.locator('[data-testid^="game-card-"]')).toHaveCount(15);
+  await expect(fresh.locator('[data-testid^="game-card-"]')).toHaveCount(30);
   await fresh.getByTestId('catalog-search').fill('backgammon');
   await expect(fresh.locator('[data-testid^="game-card-"]')).toHaveCount(1);
-  for (const id of ['backgammon', 'chess', 'ludo', 'battleship', 'dominoes', 'hangman']) {
+  for (const id of [
+    'backgammon',
+    'chess',
+    'ludo',
+    'battleship',
+    'dominoes',
+    'hangman',
+    'go',
+    'hearts',
+    'klondike',
+    'snake',
+    'breakout',
+  ]) {
     await goto(fresh, `/play/${id}`);
     await fresh.getByTestId('start-game').click();
     await expect(fresh.getByTestId('game-status')).toBeVisible();
@@ -173,7 +185,7 @@ async function installed() {
     await fresh.getByTestId('exit-game').click();
     await expect(fresh.getByTestId('start-game')).toBeVisible();
   }
-  check('catalog of 15 games, search, no online entry without a server, and six more games launched');
+  check('catalog of 30 games, search, no online entry without a server, and eleven more games launched');
   await goto(fresh, '/');
   await fresh.context().setOffline(true);
   await expect(fresh.getByRole('status').filter({ hasText: 'You are offline' })).toBeVisible();

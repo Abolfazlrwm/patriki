@@ -47,7 +47,7 @@ pnpm i18n:check
 pnpm docs:qa
 ```
 
-The Playwright configuration serves the production build on `127.0.0.1:4317` and never reuses a server that is already listening, so a busy port fails loudly instead of testing another application. `pnpm --filter @patriki/web test:e2e` skips the build step and tests whatever is in `apps/web/dist`; use the root command after changing code. Without `PLAYWRIGHT_CHANNEL`, install Playwright's Chromium first (`pnpm --filter @patriki/web exec playwright install chromium`).
+The Playwright configuration serves the production build on `127.0.0.1:4317` and never reuses a server that is already listening, so a busy port fails loudly instead of testing another application. If another application needs that port, set `PATRIKI_PREVIEW_PORT` (for example `4517`). The preview server and Playwright both read it. `pnpm --filter @patriki/web test:e2e` skips the build step and tests whatever is in `apps/web/dist`; use the root command after changing code. Without `PLAYWRIGHT_CHANNEL`, install Playwright's Chromium first (`pnpm --filter @patriki/web exec playwright install chromium`).
 
 ## Registered account checks
 

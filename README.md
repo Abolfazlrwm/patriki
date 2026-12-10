@@ -4,21 +4,22 @@
 
 **patriki** is an open-source, cross-platform social gaming platform for Windows, macOS, Linux and Android (with iOS kept architecturally possible). It offers online, LAN and offline play with AI opponents, in Persian (RTL) and English (LTR).
 
-> **Status: MVP 0.2.0, a Windows release candidate for controlled evaluation; not ready for public release.**
-> 15 playable games with AI opponents, local play and online play for eight games through the real server, in Persian and English. The installers are unsigned and no public game server or account service is running yet. See the [MVP overview](docs/mvp/MVP_OVERVIEW.md) and the [MVP final report](docs/mvp/MVP_FINAL_REPORT.md) for exactly what was built, tested and deferred.
+> **Status: 0.3.0, a Windows release candidate for controlled evaluation; not ready for public release.**
+> 30 playable games: 23 with computer opponents at four levels, 24 with local multiplayer, and 17 with online play through the real server, in Persian and English. The installers are unsigned, and no public game server or account service is running yet. The [0.3.0 report](docs/releases/PATRIKI_0.3.0_REPORT.md) records exactly what was built, tested and deferred.
 
-## Windows MVP build (0.2.0)
+## Windows build (0.3.0)
 
-The Windows installer includes all 15 games against the computer (four levels) or with other players on the same device, in Persian or English. No account or internet connection is required. Online play, accounts, LAN rooms and updates are not enabled in the desktop build. [Installation and hashes](docs/mvp/WINDOWS_MVP_INSTALLATION.md) · [test evidence](docs/mvp/TEST_EVIDENCE.md) · [known issues](docs/mvp/KNOWN_ISSUES.md).
+The Windows installer includes all 30 games: against the computer (four levels), with other players on the same device, or alone for the puzzles, solitaires and arcade games. It works in Persian or English with no account or internet connection. Online play, accounts, LAN rooms and updates are not enabled in the desktop build. See [installation, hashes and test results](docs/releases/PATRIKI_0.3.0_REPORT.md#builds-and-installation) and the [known issues](docs/releases/PATRIKI_0.3.0_REPORT.md#known-issues).
 
 ## What works today
 
 | Area | State |
 |---|---|
-| Games | 15 playable games: Four in a Row, Tic-Tac-Toe, Gomoku, Reversi, Checkers, Chess, Backgammon, Ludo, Mancala, Dots and Boxes, Battleship, Dominoes, Rock Paper Scissors, Nim and Hangman ([catalog](docs/mvp/GAME_CATALOG.md)) |
-| AI opponents | 14 games with four difficulty levels each, run in a Web Worker; Hangman needs a word list first (Q-07) |
-| Local play | All games on one device; Ludo for 2–4 players; hand-over privacy screens for games with secrets |
-| Online play | Eight games (Four in a Row, Tic-Tac-Toe, Gomoku, Reversi, Checkers, Chess, Battleship, Rock Paper Scissors) through the NestJS + Socket.IO server with room codes, lobby, presence, reconnect, resign and leave; tested with two independent clients. Browser build with a self-run server only ([status](docs/mvp/MULTIPLAYER_STATUS.md)) |
+| Games | 30 playable games ([full list](docs/releases/PATRIKI_0.3.0_REPORT.md#game-list)). **Board and strategy:** Four in a Row, Tic-Tac-Toe, Gomoku, Reversi, Checkers, Chess, Backgammon, Ludo, Mancala, Dominoes, Battleship, Hex, Quoridor and Go. **Cards:** Crazy Eights, Hearts, Klondike and FreeCell. **Puzzle and party:** Dots and Boxes, Nim, Hangman, Rock Paper Scissors, Mastermind, Memory Match, 2048, Minesweeper and Sudoku. **Arcade:** Snake, Light Cycles and Breakout |
+| AI opponents | 23 games, each with four difficulty levels that differ in strategy (search depth, Monte-Carlo sampling, card counting or memory). Turn-based AIs run in a Web Worker; Snake and Light Cycles drivers run inside the engine. Hangman needs a word list first (Q-07) |
+| Local play | 24 games on one device (Hearts with 4 players; Ludo, Crazy Eights and Memory Match with 2–4), with hand-over privacy screens for games with secrets. Snake and Light Cycles share one keyboard |
+| Online play | 17 games through the NestJS + Socket.IO server with room codes, lobby, presence, reconnect, resign and leave. Every one of them is tested with two independent clients. Browser build with a self-run server only |
+| Progress | Favorites, per-game records (played, won, lost, drawn, best score) and recent results, all stored only on the device |
 | Accounts | Email and password with rotating sessions in the opt-in web sandbox; public registration stays gated ([details](docs/phase-1/EMAIL_ACCOUNTS.md)) |
 | LAN play | Host authority tested in memory only; hidden in the app |
 | Desktop | Tauri 2 build verified on Windows as an installed application (unsigned MSI and NSIS); macOS and Linux only configured in CI |
@@ -48,7 +49,7 @@ Server, database, desktop and Android instructions: [docs/SETUP.md](docs/SETUP.m
 | `packages/protocol` | Validated message schemas, limits and error codes |
 | `packages/net` | Shared authority core, session client, offline and LAN authorities |
 | `packages/i18n`, `packages/ui`, `packages/platform`, `packages/config` | Localization, design system, platform adapters, shared configuration |
-| `games/<id>` | One package per game (15): rules engine, AI, renderer and Persian/English strings |
+| `games/<id>` | One package per game (30): rules engine, AI, renderer and Persian/English strings |
 | `infrastructure/docker` | PostgreSQL and Redis for development and tests |
 | `tools/` | Registry generator, license policy, translation parity, documentation QA |
 
