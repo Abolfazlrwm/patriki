@@ -11,6 +11,8 @@ export const ERROR_CODES = {
   sessionNotFound: 'session.not-found',
   notMember: 'session.not-member',
   notSeated: 'session.not-seated',
+  /** Offline only: the AI failed or proposed an illegal move; a legal fallback move was played. */
+  aiFailed: 'ai.failed',
   internal: 'internal',
 } as const;
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

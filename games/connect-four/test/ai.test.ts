@@ -14,7 +14,8 @@ describe('connect-four AI', () => {
       const action = await aiFactory.create(difficulty).chooseAction({
         observation: viewOf(state),
         seat: state.turn,
-        budget: { timeMs: 1000 },
+        // Legality, not strength, is under test: a small node budget keeps this fast on busy CI machines.
+        budget: { timeMs: 1000, maxNodes: 20_000 },
         seed: seed++,
       });
       expect(rules.validate(state, action, state.turn, { now: 0 })).toEqual({ ok: true });
@@ -44,6 +45,22 @@ describe('connect-four AI', () => {
     const first = chooseColumn(view, { difficulty: 'hard', seed: 42 });
     const second = chooseColumn(view, { difficulty: 'hard', seed: 42 });
     expect(second).toEqual(first);
+  });
+
+  it('stops deepening when the time budget runs out', () => {
+    // A fake clock that advances 1 ms per reading; it is read once at the start and then every
+    // 1024 positions, so a 20 ms budget allows at most 21 * 1024 positions.
+    let clock = 0;
+    const result = chooseColumn(viewOf(initialState()), {
+      difficulty: 'expert',
+      seed: 1,
+      timeMs: 20,
+      now: () => (clock += 1),
+    });
+    expect(result.nodes).toBeLessThanOrEqual(21 * 1024);
+    expect(result.depth).toBeGreaterThanOrEqual(1);
+    expect(result.depth).toBeLessThan(9);
+    expect(result.column).toBeGreaterThanOrEqual(0);
   });
 
   it('respects the node budget', () => {

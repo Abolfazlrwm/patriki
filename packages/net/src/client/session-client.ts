@@ -23,6 +23,8 @@ export interface SessionClientState<V> {
   readonly players: readonly PlayerInfo[];
   readonly yourSeat: number | null;
   readonly status: 'active' | 'finished' | 'aborted';
+  /** Seats the authority is waiting for; empty when the game is over. */
+  readonly activeSeats: readonly number[];
   readonly result: ResultMessage | null;
   readonly verified: boolean;
   readonly pendingActionId: string | null;
@@ -75,6 +77,7 @@ export class SessionClient<V> {
       players: [],
       yourSeat: null,
       status: 'active',
+      activeSeats: [],
       result: null,
       verified: false,
       pendingActionId: null,
@@ -170,6 +173,7 @@ export class SessionClient<V> {
           players: d.players,
           yourSeat: d.yourSeat,
           status: d.status,
+          activeSeats: d.activeSeats,
           result: d.result,
         });
         return;
@@ -194,8 +198,10 @@ export class SessionClient<V> {
         if (applied.length === 0) return;
         const last = d.batches.at(-1);
         // The attached view describes the state after the last batch; only use it if we reached it.
-        const view = last && last.seq === seq ? (d.view as V) : this.#state.view;
-        this.#update({ seq, view, recent: [...this.#state.recent, ...applied].slice(-8) });
+        const reachedLast = last !== undefined && last.seq === seq;
+        const view = reachedLast ? (d.view as V) : this.#state.view;
+        const activeSeats = reachedLast ? d.activeSeats : this.#state.activeSeats;
+        this.#update({ seq, view, activeSeats, recent: [...this.#state.recent, ...applied].slice(-8) });
         return;
       }
       case 'session.ack':
@@ -218,6 +224,7 @@ export class SessionClient<V> {
         this.#clearPending();
         this.#update({
           status: 'finished',
+          activeSeats: [],
           result: message.d.result,
           verified: message.d.verified,
           pendingActionId: null,

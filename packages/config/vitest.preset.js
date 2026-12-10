@@ -8,5 +8,8 @@ export const sharedVitestConfig = {
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'test/**/*.test.ts'],
     restoreMocks: true,
     passWithNoTests: false,
+    // Turbo runs every package's tests in parallel and CI runners are slower than a desktop; heavy
+    // tests (AI searches, random playouts) must still bound their own work with budgets.
+    testTimeout: 15_000,
   },
 };

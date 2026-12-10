@@ -14,7 +14,12 @@ import {
   type RngSeed,
   type SeatIndex,
 } from '@patriki/game-sdk';
-import { validateClientMessage, type ClientMessage, type ServerMessage } from '@patriki/protocol';
+import {
+  ERROR_CODES,
+  validateClientMessage,
+  type ClientMessage,
+  type ServerMessage,
+} from '@patriki/protocol';
 import { SessionHost, type Delivery } from './authority/session-host.js';
 import { deliverLater, systemScheduler, type Scheduler } from './scheduler.js';
 import { Listeners, type ClientTransport } from './transport.js';
@@ -38,6 +43,8 @@ export interface LocalAuthorityOptions<C, S, A, V, E extends GameEvent> {
   readonly scheduler?: Scheduler;
   /** Pause before each AI move so it does not appear instantly. Default 0. */
   readonly aiDelayMs?: number;
+  /** Called when the AI crashed or proposed an illegal move (a legal fallback move is played). */
+  readonly onAIFailure?: (error: unknown) => void;
 }
 
 const UI_CONNECTION = 'local-ui';
@@ -156,10 +163,25 @@ export class LocalAuthority<C, S, A, V, E extends GameEvent> {
     const player = seat === undefined ? undefined : session.players[seat];
     const ai = this.#options.ai;
     if (seat === undefined || !player || !ai) return;
-    this.#aiTask = this.#playAI(ai, seat, player.aiDifficulty ?? 'medium').finally(() => {
-      this.#aiTask = null;
-      this.#maybePlayAI();
-    });
+    this.#aiTask = this.#playAI(ai, seat, player.aiDifficulty ?? 'medium')
+      .then(
+        () => true,
+        (error: unknown) => {
+          // No legal move could be played for the AI: stop instead of retrying forever.
+          this.#options.onAIFailure?.(error);
+          this.#deliver([
+            {
+              connectionId: UI_CONNECTION,
+              message: { t: 'error', d: { code: ERROR_CODES.internal, retryable: false } },
+            },
+          ]);
+          return false;
+        },
+      )
+      .then((keepPlaying) => {
+        this.#aiTask = null;
+        if (keepPlaying) this.#maybePlayAI();
+      });
   }
 
   async #playAI(ai: AIRunner<V, A>, seat: SeatIndex, difficulty: Difficulty): Promise<void> {
@@ -168,15 +190,43 @@ export class LocalAuthority<C, S, A, V, E extends GameEvent> {
     if (delay > 0) await new Promise<void>((resolve) => this.#scheduler.setTimeout(resolve, delay));
     if (this.#disposed || session.status !== 'active') return;
     const seed = (Math.imul(session.seq + 1, 2654435761) ^ seat) >>> 0;
-    const action = await ai.choose({ seat, view: session.viewFor({ kind: 'seat', seat }), difficulty, seed });
-    if (this.#disposed) return;
+    let proposal: A | undefined;
+    let failure: unknown = null;
+    try {
+      proposal = await ai.choose({ seat, view: session.viewFor({ kind: 'seat', seat }), difficulty, seed });
+    } catch (error) {
+      failure = error;
+    }
+    if (this.#disposed || session.status !== 'active') return;
+    if (proposal !== undefined && this.#submitAI(seat, proposal)) return;
+
+    // The AI crashed or proposed a move the rules rejected. Never let the game stall: report the
+    // failure to the UI and play a seeded legal move instead (when the game lists legal actions).
+    this.#options.onAIFailure?.(failure ?? new Error('The AI proposed an action that the rules rejected'));
+    this.#deliver([
+      {
+        connectionId: UI_CONNECTION,
+        message: { t: 'error', d: { code: ERROR_CODES.aiFailed, retryable: false } },
+      },
+    ]);
+    const legal = session.legalActions(seat);
+    const fallback = legal[seed % Math.max(1, legal.length)];
+    if (fallback === undefined || !this.#submitAI(seat, fallback)) {
+      throw new Error('The AI failed and no legal fallback action is available');
+    }
+  }
+
+  /** Submits an AI action; returns false when the rules rejected it. */
+  #submitAI(seat: SeatIndex, action: A): boolean {
+    const { session } = this.host;
     // Game actions are objects with a string `type` (GAME_SDK.md §4.5); the session validates the rest.
     const payload = action as { type: string };
     const seqBefore = session.seq;
     const envelope = { sessionId: session.id, actionId: randomId(), baseSeq: seqBefore, action: payload };
     const deliveries = this.host.submitForSeat(seat, envelope, this.#scheduler.now());
-    if (session.seq !== seqBefore + 1) throw new Error('The AI proposed an action that the rules rejected');
+    if (session.seq !== seqBefore + 1) return false;
     this.#deliver(deliveries);
+    return true;
   }
 
   #deliver(deliveries: readonly Delivery[]): void {

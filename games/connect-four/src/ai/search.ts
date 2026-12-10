@@ -13,6 +13,13 @@ export interface SearchOptions {
   readonly seed: number;
   /** Upper bound on searched positions; the deepest completed iteration is used. */
   readonly maxNodes?: number;
+  /**
+   * Thinking time in milliseconds, checked every 1024 positions; the deepest completed iteration
+   * is used. Results are reproducible for a seed as long as this budget is not reached.
+   */
+  readonly timeMs?: number;
+  /** Clock for `timeMs` (milliseconds); defaults to `performance.now()`. Injected by tests. */
+  readonly now?: () => number;
 }
 
 export interface SearchResult {
@@ -33,6 +40,15 @@ const ORDER = [3, 2, 4, 1, 5, 0, 6];
 const WIN = 1_000_000;
 
 class BudgetExceeded extends Error {}
+
+interface Budget {
+  nodes: number;
+  readonly max: number;
+  readonly deadline: number;
+  readonly now: () => number;
+}
+
+const defaultClock = (): number => globalThis.performance.now();
 
 export function chooseColumn(view: ConnectFourView, options: SearchOptions): SearchResult {
   const level = LEVELS[options.difficulty];
@@ -55,7 +71,13 @@ export function chooseColumn(view: ConnectFourView, options: SearchOptions): Sea
     return { column, score: 0, depth: 0, nodes: 0 };
   }
 
-  const budget = { nodes: 0, max: options.maxNodes ?? level.nodes };
+  const now = options.now ?? defaultClock;
+  const budget: Budget = {
+    nodes: 0,
+    max: options.maxNodes ?? level.nodes,
+    deadline: options.timeMs === undefined ? Infinity : now() + options.timeMs,
+    now,
+  };
   let best: SearchResult = { column: open[0] ?? 0, score: -Infinity, depth: 0, nodes: 0 };
   for (let depth = 1; depth <= level.depth; depth += 1) {
     try {
@@ -91,10 +113,11 @@ function negamax(
   beta: number,
   player: number,
   ply: number,
-  budget: { nodes: number; max: number },
+  budget: Budget,
 ): number {
   budget.nodes += 1;
   if (budget.nodes > budget.max) throw new BudgetExceeded();
+  if ((budget.nodes & 1023) === 0 && budget.now() > budget.deadline) throw new BudgetExceeded();
   const open = ORDER.filter((column) => heightOf(board, column) < ROWS);
   if (open.length === 0) return 0;
   if (depth === 0) return evaluate(board, player);
@@ -208,10 +231,12 @@ export function createAI(difficulty: Difficulty): GameAI<ConnectFourView, Connec
   return {
     chooseAction: (request: AIRequest<ConnectFourView, ConnectFourAction>) => {
       if (request.signal?.aborted) return Promise.reject(new Error('AI request was cancelled'));
-      const options: SearchOptions =
-        request.budget.maxNodes === undefined
-          ? { difficulty, seed: request.seed }
-          : { difficulty, seed: request.seed, maxNodes: request.budget.maxNodes };
+      const options: SearchOptions = {
+        difficulty,
+        seed: request.seed,
+        timeMs: request.budget.timeMs,
+        ...(request.budget.maxNodes === undefined ? {} : { maxNodes: request.budget.maxNodes }),
+      };
       const { column } = chooseColumn(request.observation, options);
       return Promise.resolve({ type: 'drop', column });
     },

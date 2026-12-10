@@ -80,6 +80,8 @@ export interface GameConfigSpec<C> {
 // ---------------------------------------------------------------------------------------------
 
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert';
+/** Every AI-capable game implements all four levels (GAME_SDK.md §9). */
+export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard', 'expert'];
 
 export interface GamePlayer {
   readonly seat: SeatIndex;
@@ -271,6 +273,10 @@ export interface GameAIFactory<V, A> {
   readonly difficulties: readonly Difficulty[];
   create(difficulty: Difficulty): GameAI<V, A>;
 }
+
+/** An AI factory whose type parameters are erased, for the AI worker registry. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type AnyGameAIFactory = GameAIFactory<any, any>;
 
 // ---------------------------------------------------------------------------------------------
 // Replays

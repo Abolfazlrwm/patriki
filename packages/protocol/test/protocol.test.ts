@@ -88,9 +88,25 @@ describe('server message validation', () => {
         sessionId: 'session-0001',
         batches: [{ seq: 1, at: 5, events: [{ type: 'disc.dropped', data: { column: 3 } }] }],
         view: { board: [] },
+        activeSeats: [1],
       },
     };
     expect(decodeServerFrame(encodeFrame(message))).toEqual({ ok: true, message });
+  });
+
+  it('rejects events without active seats and out-of-range seats', () => {
+    const base = {
+      sessionId: 'session-0001',
+      batches: [{ seq: 1, at: 5, events: [{ type: 'disc.dropped' }] }],
+      view: null,
+    };
+    expect(decodeServerFrame(JSON.stringify({ t: 'session.events', d: base })).ok).toBe(false);
+    expect(
+      decodeServerFrame(JSON.stringify({ t: 'session.events', d: { ...base, activeSeats: [32] } })).ok,
+    ).toBe(false);
+    expect(
+      decodeServerFrame(JSON.stringify({ t: 'session.events', d: { ...base, activeSeats: [0] } })).ok,
+    ).toBe(true);
   });
 });
 

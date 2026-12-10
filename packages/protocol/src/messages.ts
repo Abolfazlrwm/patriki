@@ -99,6 +99,7 @@ export const resultSchema = z
   .strict();
 
 export const sessionStatusSchema = z.enum(['active', 'finished', 'aborted']);
+export const activeSeatsSchema = z.array(seatSchema).max(32);
 
 export const welcomeSchema = z
   .object({
@@ -122,6 +123,8 @@ export const snapshotSchema = z
     yourSeat: seatSchema.nullable(),
     status: sessionStatusSchema,
     result: resultSchema.nullable(),
+    /** Seats whose input the authority is waiting for (public information). */
+    activeSeats: activeSeatsSchema,
   })
   .strict();
 
@@ -143,7 +146,13 @@ export const eventBatchSchema = z
   .strict();
 
 export const eventsSchema = z
-  .object({ sessionId: sessionIdSchema, batches: z.array(eventBatchSchema).min(1), view: jsonSchema })
+  .object({
+    sessionId: sessionIdSchema,
+    batches: z.array(eventBatchSchema).min(1),
+    /** View and active seats after the last batch. */
+    view: jsonSchema,
+    activeSeats: activeSeatsSchema,
+  })
   .strict();
 
 export const presenceSchema = z

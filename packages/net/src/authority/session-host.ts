@@ -143,6 +143,7 @@ export class SessionHost<C, S, A, V, E extends GameEvent> {
         yourSeat: viewer.kind === 'seat' ? viewer.seat : null,
         status: session.status,
         result: toResultMessage(session.result),
+        activeSeats: [...session.activeSeats()],
       },
     };
   }
@@ -165,6 +166,7 @@ export class SessionHost<C, S, A, V, E extends GameEvent> {
           events: batch.events.map(toEventMessage),
         })),
         view: this.session.viewFor(viewer),
+        activeSeats: [...this.session.activeSeats()],
       },
     };
   }

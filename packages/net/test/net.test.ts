@@ -36,18 +36,59 @@ describe('SessionClient ordering rules', () => {
     const client = new SessionClient<{ n: number }>(transport, 'session-0001');
     push({
       t: 'session.events',
-      d: { sessionId: 'session-0001', batches: [batch(1), batch(2)], view: { n: 2 } },
+      d: { sessionId: 'session-0001', batches: [batch(1), batch(2)], view: { n: 2 }, activeSeats: [0] },
     });
     expect(client.state.seq).toBe(2);
     expect(client.state.view).toEqual({ n: 2 });
-    push({ t: 'session.events', d: { sessionId: 'session-0001', batches: [batch(2)], view: { n: 2 } } });
+    push({
+      t: 'session.events',
+      d: { sessionId: 'session-0001', batches: [batch(2)], view: { n: 2 }, activeSeats: [0] },
+    });
     expect(client.state.seq).toBe(2);
-    push({ t: 'session.events', d: { sessionId: 'session-0001', batches: [batch(4)], view: { n: 4 } } });
+    push({
+      t: 'session.events',
+      d: { sessionId: 'session-0001', batches: [batch(4)], view: { n: 4 }, activeSeats: [0] },
+    });
     expect(client.state.seq).toBe(2);
     expect(client.state.view).toEqual({ n: 2 });
     expect(sent.at(-1)).toEqual({ t: 'session.resync', d: { sessionId: 'session-0001', lastSeq: 2 } });
-    push({ t: 'session.events', d: { sessionId: 'other-session', batches: [batch(3)], view: { n: 9 } } });
+    push({
+      t: 'session.events',
+      d: { sessionId: 'other-session', batches: [batch(3)], view: { n: 9 }, activeSeats: [0] },
+    });
     expect(client.state.seq).toBe(2);
+  });
+
+  it('takes active seats from snapshots and from events that reach the last batch', () => {
+    const { transport, push } = fakeTransport();
+    const client = new SessionClient<{ n: number }>(transport, 'session-0001');
+    push({
+      t: 'session.snapshot',
+      d: {
+        sessionId: 'session-0001',
+        gameId: 'connect-four',
+        engineVersion: '1.0.0',
+        seq: 0,
+        view: { n: 0 },
+        players: [],
+        yourSeat: 0,
+        status: 'active',
+        result: null,
+        activeSeats: [0],
+      },
+    });
+    expect(client.state.activeSeats).toEqual([0]);
+    push({
+      t: 'session.events',
+      d: { sessionId: 'session-0001', batches: [batch(1)], view: { n: 1 }, activeSeats: [1] },
+    });
+    expect(client.state.activeSeats).toEqual([1]);
+    // A batch beyond a gap is not applied, so its active seats are not either.
+    push({
+      t: 'session.events',
+      d: { sessionId: 'session-0001', batches: [batch(3)], view: { n: 3 }, activeSeats: [0] },
+    });
+    expect(client.state.activeSeats).toEqual([1]);
   });
 
   it('retries an unacknowledged action with the same actionId, then gives up', () => {
@@ -175,6 +216,46 @@ describe('LocalAuthority (offline)', () => {
     }
     expect(client.state.status).toBe('finished');
     expect(client.state.seq).toBe(authority.host.session.seq);
+  });
+
+  it('plays a legal fallback move and reports ai.failed when the AI crashes or proposes an illegal move', async () => {
+    const failures: unknown[] = [];
+    let calls = 0;
+    const authority = new LocalAuthority({
+      definition: connectFour,
+      players: [
+        { seat: 0, ref: 'local:me', kind: 'human', displayName: 'Me' },
+        { seat: 1, ref: 'ai:1', kind: 'ai', displayName: 'AI', aiDifficulty: 'easy' },
+      ],
+      seed: SEED,
+      onAIFailure: (error) => failures.push(error),
+      ai: {
+        choose: () => {
+          calls += 1;
+          // First reply: the worker crashes. Second reply: a column that does not exist.
+          return calls === 1
+            ? Promise.reject(new Error('worker crashed'))
+            : Promise.resolve({ type: 'drop' as const, column: 99 });
+        },
+      },
+    });
+    const client = new SessionClient<ConnectFourView>(authority.connect(), authority.sessionId);
+    client.join();
+    await waitFor(client, (state) => state.phase === 'joined');
+    expect(client.state.activeSeats).toEqual([0]);
+
+    client.dispatch({ type: 'drop', column: 3 });
+    await waitFor(client, (state) => state.seq === 2);
+    expect(client.state.lastError).toBe('ai.failed');
+    expect(client.state.activeSeats).toEqual([0]);
+
+    client.dispatch({ type: 'drop', column: 3 });
+    await waitFor(client, (state) => state.seq === 4);
+    await authority.idle();
+    expect(failures).toHaveLength(2);
+    expect(String(failures[0])).toContain('worker crashed');
+    expect(authority.host.session.status).toBe('active');
+    expect(authority.host.session.actionLog.map((entry) => entry.seat)).toEqual([0, 1, 0, 1]);
   });
 });
 
