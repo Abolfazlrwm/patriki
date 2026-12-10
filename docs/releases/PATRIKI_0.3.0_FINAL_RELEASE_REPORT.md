@@ -106,7 +106,7 @@ The browser tests ran on port 4517 because another local project uses the defaul
 | R-04 | In 2 of 7 test runs, a silent uninstall started a few seconds after a reinstall failed on its first attempt: once it left the files with exit code 0, once it returned exit code 2. A second attempt worked both times. The test script now waits and retries, and reports when a retry was needed. The cause is not proven; a file scan of the freshly written executable is suspected. |
 | R-05 | The Windows build has no online play or accounts; no server is hosted (Q-08). |
 | R-06 | The issues in the [0.3.0 report](PATRIKI_0.3.0_REPORT.md#known-issues) still apply: four-player games and real-time games are not online, Go has no dead-stone phase, and there are no sounds, daily challenges or achievements. |
-| R-07 | The Android CI job failed on `87c4fe3` at the APK assembly step, after passing on `bec1e90` with no Android change in between. The log could not be downloaded from this network. Android is a deferred platform. |
+| R-07 | The Android CI job failed once, on `87c4fe3`, at the APK assembly step; no Android code had changed. It passed on `bec1e90` and on the release commit `af4e734`, so the failure was transient. Android is still a deferred platform. |
 
 ## Documentation
 
@@ -130,4 +130,14 @@ The GitHub delivery (pushed commits, the `v0.3.0` tag and the GitHub Release wit
 
 ### GitHub delivery
 
-Pending confirmation.
+Everything below was confirmed through the GitHub API.
+
+| Item | Result |
+|---|---|
+| Branch | `main` was pushed without force; the remote head was `af4e7346fe7bf15d8fdbe1d391c09e11d0f24dec` when the tag was created |
+| CI on `af4e734` | **CI** succeeded. **Desktop (Tauri)** succeeded on Windows, macOS and Ubuntu. **Android (Capacitor)** succeeded |
+| Tag | `v0.3.0` is an annotated tag (`7f6563395115ef09749b31d0a6fc01cd5c630d24`) on `af4e734`. It did not exist before |
+| Release | [Patriki 0.3.0 — Windows Release Candidate](https://github.com/Abolfazlrwm/patriki/releases/tag/v0.3.0), published 2026-12-10T19:45:13Z and marked as a pre-release |
+| Assets | `patriki_0.3.0_x64-setup.exe` (1,647,655 bytes), `patriki_0.3.0_x64_en-US.msi` (2,183,168 bytes) and `SHA256SUMS.txt`. All three were downloaded again from GitHub, and their SHA-256 values match the table above |
+
+This section was added in a documentation commit after the tag. The tag itself points to the release source described in this report.
