@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path .).Path
 if (!(Test-Path "$root\apps\desktop\src-tauri\tauri.conf.json")) { throw 'Run in the patriki workspace.' }
 $target = "$root\.cache\windows-install-check"
-$installer = "$root\apps\desktop\src-tauri\target\release\bundle\nsis\patriki_0.1.0_x64-setup.exe"
+$installer = "$root\apps\desktop\src-tauri\target\release\bundle\nsis\patriki_0.2.0_x64-setup.exe"
 $keys = @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\patriki',
   'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\patriki',
   'HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\patriki',
@@ -16,7 +16,7 @@ function Install-TestCopy {
   $process = Start-Process -Wait -PassThru -FilePath $installer -ArgumentList "/S /NS /D=$target"
   if ($process.ExitCode -ne 0) { throw "Installer returned $($process.ExitCode)" }
   $registration = $keys | Where-Object { Test-Path $_ } | ForEach-Object {Get-ItemProperty $_} | Select-Object -First 1
-  if (!$registration -or $registration.InstallLocation.Trim('"') -ne $target -or $registration.DisplayVersion -ne '0.1.0' -or $registration.Publisher -ne 'patriki contributors') { throw 'Unexpected installer identity or location.' }
+  if (!$registration -or $registration.InstallLocation.Trim('"') -ne $target -or $registration.DisplayVersion -ne '0.2.0' -or $registration.Publisher -ne 'patriki contributors') { throw 'Unexpected installer identity or location.' }
   foreach ($file in 'patriki-desktop.exe','uninstall.exe','LICENSE','NOTICE','THIRD_PARTY_NOTICES.txt') {
     if (!(Test-Path "$target\$file")) { throw "Missing packaged file: $file" }
   }

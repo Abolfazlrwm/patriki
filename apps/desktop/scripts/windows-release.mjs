@@ -101,7 +101,7 @@ async function installed() {
   await page.getByRole('button', { name: 'فارسی' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await page.getByRole('link', { name: 'دربارهٔ پاتریکی' }).click();
-  await expect(page.getByRole('textbox')).toHaveValue(/^patriki 0\.1\.0 \| tauri \| fa \|/);
+  await expect(page.getByRole('textbox')).toHaveValue(/^patriki 0\.2\.0 \| tauri \| fa \|/);
   await stop();
   // Check stored language before normalizing the second launch to English.
   const fresh = await launch(true);
@@ -137,13 +137,14 @@ async function installed() {
   await expect(status).toHaveText('Player 1 wins!');
   await fresh.emulateMedia({ reducedMotion: 'reduce' });
   await fresh.screenshot({ path: join(root, 'docs', 'release', 'installed-windows-board.png') });
-  await fresh.getByRole('button', { name: 'New game' }).click();
+  await fresh.getByRole('button', { name: 'Play again' }).click();
   await play([
     0, 1, 0, 1, 0, 1, 2, 3, 2, 3, 2, 3, 4, 5, 4, 5, 4, 5, 6, 6, 6, 6, 6, 6, 1, 0, 1, 0, 1, 0, 3, 2, 3, 2, 3,
     2, 5, 4, 5, 4, 5, 4,
   ]);
   await expect(status).toHaveText("It's a draw.");
-  await fresh.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(fresh.getByTestId('result-panel')).toBeVisible();
+  await fresh.getByRole('button', { name: 'Change settings', exact: true }).click();
   await fresh.getByRole('radio', { name: 'Against the computer' }).click();
   await fresh.getByRole('button', { name: 'Start game' }).click();
   const start = performance.now();
@@ -157,9 +158,25 @@ async function installed() {
   await fresh.getByRole('button', { name: 'Resign' }).click();
   await expect(status).toHaveText('You resigned.');
   await fresh.getByRole('link', { name: 'Home', exact: true }).click();
-  await expect(fresh.getByRole('heading', { name: 'Games', exact: true })).toBeVisible();
+  await expect(fresh.getByRole('heading', { name: 'Featured', exact: true })).toBeVisible();
+  // The desktop build has no game server configured, so it must not offer online play.
+  await expect(fresh.getByTestId('nav-online')).toHaveCount(0);
+  await fresh.getByTestId('nav-games').click();
+  await expect(fresh.locator('[data-testid^="game-card-"]')).toHaveCount(15);
+  await fresh.getByTestId('catalog-search').fill('backgammon');
+  await expect(fresh.locator('[data-testid^="game-card-"]')).toHaveCount(1);
+  for (const id of ['backgammon', 'chess', 'ludo', 'battleship', 'dominoes', 'hangman']) {
+    await goto(fresh, `/play/${id}`);
+    await fresh.getByTestId('start-game').click();
+    await expect(fresh.getByTestId('game-status')).toBeVisible();
+    await expect(fresh.locator('main [role="alert"]')).toHaveCount(0);
+    await fresh.getByTestId('exit-game').click();
+    await expect(fresh.getByTestId('start-game')).toBeVisible();
+  }
+  check('catalog of 15 games, search, no online entry without a server, and six more games launched');
+  await goto(fresh, '/');
   await fresh.context().setOffline(true);
-  await expect(fresh.getByRole('status')).toContainText('You are offline');
+  await expect(fresh.getByRole('status').filter({ hasText: 'You are offline' })).toBeVisible();
   await goto(fresh, '/play/connect-four');
   await fresh.getByRole('button', { name: 'Start game' }).click();
   await fresh.locator('button[data-column="2"]').click();
