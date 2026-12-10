@@ -26,6 +26,14 @@
     "dev": {
       "cache": false,
       "persistent": true
+    },
+    "build:desktop": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
+    "sync": {
+      "dependsOn": ["^build"],
+      "cache": false
     }
   }
 }

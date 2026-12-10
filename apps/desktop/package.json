@@ -1,0 +1,21 @@
+{
+  "name": "@patriki/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Tauri 2 desktop shell (Windows, macOS, Linux) around the apps/web build.",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build:desktop": "tauri build",
+    "build:desktop:debug": "tauri build --debug --no-bundle",
+    "icons": "tauri icon app-icon.svg",
+    "smoke:windows": "node scripts/smoke-windows.mjs"
+  },
+  "devDependencies": {
+    "@patriki/web": "workspace:*",
+    "@playwright/test": "1.65.2",
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

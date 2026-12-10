@@ -1,0 +1,27 @@
+[package]
+name = "patriki-desktop"
+version = "0.1.0"
+description = "patriki desktop shell: the apps/web build in the system WebView"
+authors = ["patriki contributors"]
+license = "Apache-2.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[lib]
+# The library form keeps the same entry point usable by Tauri's mobile targets later (iOS readiness).
+name = "patriki_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.0", features = [] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

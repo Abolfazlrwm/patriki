@@ -1,7 +1,14 @@
 # Store text with LF line endings in the repository and in working trees on every OS.
 * text=auto eol=lf
 
+# Windows scripts need CRLF (gradlew.bat in apps/mobile/android).
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
 # Binary files: never convert line endings or diff as text.
 *.pdf binary
 *.png binary
 *.woff2 binary
+*.ico binary
+*.icns binary
+*.jar binary

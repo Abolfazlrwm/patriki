@@ -18,7 +18,8 @@ const CSP = [
   "font-src 'self' data:",
   "img-src 'self' data:",
   "worker-src 'self' blob:",
-  "connect-src 'self' ws: wss:",
+  // ipc: and http://ipc.localhost are Tauri's IPC endpoints (desktop shell); harmless in browsers.
+  "connect-src 'self' ipc: http://ipc.localhost ws: wss:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'none'",

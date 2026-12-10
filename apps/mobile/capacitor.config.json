@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.abolfazlrwm.patriki",
+  "appName": "patriki",
+  "webDir": "../web/dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

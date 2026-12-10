@@ -121,6 +121,18 @@ test.describe('connect-four (English)', () => {
   });
 });
 
+test.describe('desktop window', () => {
+  test.use({ locale: 'en-US', viewport: { width: 1100, height: 800 } });
+
+  // Regression: at the Tauri default window size the board pushed the game buttons below the fold.
+  test('fits the whole game without scrolling', async ({ page }) => {
+    await startLocalGame(page);
+    const newGame = await page.getByRole('button', { name: 'New game' }).boundingBox();
+    expect(newGame).not.toBeNull();
+    expect((newGame?.y ?? 0) + (newGame?.height ?? 0)).toBeLessThanOrEqual(800);
+  });
+});
+
 // Device emulation without switching the browser engine (Pixel 7 viewport, touch and user agent).
 const { defaultBrowserType: _engine, ...pixel7 } = devices['Pixel 7'];
 

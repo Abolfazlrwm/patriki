@@ -9,6 +9,9 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "build:desktop": "turbo run build:desktop",
+    "build:android": "turbo run sync --filter @patriki/mobile && cd apps/mobile/android && gradlew assembleDebug",
+    "mobile:sync": "turbo run sync --filter @patriki/mobile",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",

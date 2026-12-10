@@ -1,0 +1,22 @@
+{
+  "name": "@patriki/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Capacitor 9 Android shell around the apps/web build (iOS can be added later).",
+  "type": "module",
+  "scripts": {
+    "cap": "cap",
+    "sync": "cap sync android",
+    "open:android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.0",
+    "@patriki/web": "workspace:*"
+  }
+}

@@ -1,0 +1,36 @@
+version: 2
+# Weekly update PRs. Pre-releases are never proposed; the pnpm install policy additionally refuses
+# releases younger than three days (pnpm-workspace.yaml, decision P1-07).
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      nestjs:
+        patterns: ['@nestjs/*']
+      prisma:
+        patterns: ['prisma', '@prisma/*']
+      tauri:
+        patterns: ['@tauri-apps/*']
+      capacitor:
+        patterns: ['@capacitor/*']
+    ignore:
+      # Prisma is pinned to 7.10.1 by an approved decision; majors need explicit approval.
+      - dependency-name: prisma
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@prisma/*'
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: cargo
+    directory: /apps/desktop/src-tauri
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /infrastructure/docker
+    schedule:
+      interval: monthly
