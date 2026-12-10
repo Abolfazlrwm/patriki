@@ -250,15 +250,15 @@ The Phase 0 documentation itself is tested; the same checks move into CI in Phas
 
 | Check | Tool | Result at the end of the Phase 0 review |
 |---|---|---|
-| Internal links and anchors resolve | `tools/docs-qa/check-docs.mjs` (no dependencies) | 0 broken links (404 links in 36 files) |
+| Internal links and anchors resolve | `tools/docs-qa/check-docs.mjs` (no dependencies) | 0 broken links (409 links in 37 files) |
 | External links answer | Same script with `--external` (needs network; 401/403/429 are listed for a manual browser check) | 54 of 54 reachable |
 | Identifier consistency (`D-`, `Q-`, `SP-`, `TR-`, `S-` risks, `S-` sources, `X-`) | Same script | Every referenced ID is defined |
-| Markdown structure | markdownlint-cli2 (line length disabled) | 0 findings |
-| Spelling (US English, technical dictionary) | cspell | Reviewed; British spellings normalized |
-| Diagrams | Mermaid 11 parser (all `mermaid` blocks), then a render of each diagram with mermaid-cli to check its width | All 22 diagrams parse; none wider than about 1,280 px |
-| SDK interface proposals | TypeScript 6.0.3 `--strict` on the extracted code blocks | 0 diagnostics |
+| Markdown structure | markdownlint-cli2 with `tools/docs-qa/markdownlint.jsonc` (line length disabled) | 0 findings in 35 files |
+| Spelling (US English) | cspell with the project word list in `tools/docs-qa/cspell.json` | 0 issues in 41 files; British spellings normalized |
+| Diagrams | `tools/docs-qa/validate-mermaid.mjs` (Mermaid 11 parser, all `mermaid` blocks); each diagram was also rendered with mermaid-cli to check its width | All 22 diagrams parse; none wider than about 1,280 px |
+| SDK interface proposals | `tools/docs-qa/check-sdk-types.mjs`: TypeScript 6.0.3 `--strict` on the extracted code blocks | 0 diagnostics (12 blocks) |
 | Color tokens | WCAG contrast formula | All semantic pairings pass after two fixes ([UI_GUIDELINES.md §2.2](UI_GUIDELINES.md#22-verified-contrast)) |
 | Persian text | Same script: Persian `ی`/`ک` instead of Arabic variants, and zero-width non-joiners in verb prefixes and plural or comparative suffixes (rules tested against a file with known violations) | Pass |
 | Slide decks | `tools/presentation/build-decks.mjs`, then a visual review of every slide (HTML) and every PDF page (rendered with pdf.js) | Both decks build; one PDF defect and one contrast defect found and fixed ([presentation/README.md](presentation/README.md#quality-checks-done-in-phase-0)) |
 
-Run locally with `node tools/docs-qa/check-docs.mjs` (add `--external` to check external links).
+Run everything with `node tools/docs-qa/run-all.mjs` (add `--external` to check external links). The first run installs the pinned tool versions into the git-ignored `.cache/docs-qa`; `node tools/docs-qa/check-docs.mjs` alone needs no installation. Details: [tools/docs-qa/README.md](../tools/docs-qa/README.md).

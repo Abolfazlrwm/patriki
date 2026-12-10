@@ -204,7 +204,7 @@ Paths are relative to the repository root.
   - `permissions: contents: read` by default and SHA-pinned actions;
   - a matrix (`ubuntu`, `windows`, `macos`);
   - CodeQL, OSV-Scanner and secret-scanning push protection;
-  - a **docs job** (`tools/docs-qa/check-docs.mjs`, markdownlint, Mermaid parsing);
+  - a **docs job** running `node tools/docs-qa/run-all.mjs` (links, identifiers, Persian text, markdownlint, cspell, Mermaid parsing, SDK type-check);
   - Renovate or Dependabot set to ignore pre-releases (no Prisma 8 RC);
   - CODEOWNERS and a PR template with the security checklist.
 
@@ -292,7 +292,7 @@ Paths are relative to the repository root.
 | Scalability | Sticky in-memory authority (as in all references) would block horizontal scaling | Stateless authority (D-30, [ADR-0004](adr/ADR-0004-stateless-online-session-authority.md)) |
 | Licensing | PlotaGame and Playhouse are unlicensed; GPL chess UI and engine; content licenses; patented rating system | No reuse; GPL denied; Q-07 for content; TrueSkill avoided |
 | Missing requirements | Async play, account recovery, data retention, age policy, distribution channels | Reserved in the schema and roadmap; Q-06, Q-08, Q-13, Q-14 with deadlines |
-| Consistency | Identifiers, versions, anchors and terminology across 36 Markdown files (documents, ADRs and the two slide-deck sources) | Machine-checked (§9) |
+| Consistency | Identifiers, versions, anchors and terminology across 37 Markdown files (documents, ADRs, tool notes and the two slide-deck sources) | Machine-checked (§9) |
 
 ## 9. Review and hardening pass (2026-12-10)
 
@@ -330,17 +330,17 @@ After Phase 0 was first delivered, every document was re-read and every importan
 - **Architecture:** a per-directory boundary table; quality-attribute targets; a timing and limits table for networking; a session lifecycle state diagram.
 - **Security and licensing:** a standards-alignment section; an algorithms and patents section.
 - **Presentation:** a Persian README; English and Persian slide decks with speaker notes (HTML with presenter view, and PDF). Diagrams on the slides are HTML components of the deck theme, so they are sharp in the PDF and translated in the Persian deck.
-- **Tooling:** a dependency-free documentation checker and a reproducible deck build script.
+- **Tooling:** a dependency-free documentation checker, a one-command QA suite with pinned tool versions (`tools/docs-qa/run-all.mjs`) and a reproducible deck build script.
 
 ### 9.3 Final test results
 
 | Check | Result |
 |---|---|
-| Internal links and anchors (`tools/docs-qa/check-docs.mjs`) | 36 Markdown files, 404 relative links: 0 problems |
+| Internal links and anchors (`tools/docs-qa/check-docs.mjs`) | 37 Markdown files, 409 relative links: 0 problems |
 | External links (`check-docs.mjs --external`) | 54 unique external links: all reachable |
 | Identifier consistency (D, Q, SP, TR, S risks, S/X sources), including the slides | All referenced IDs defined (31 decisions, 18 questions, 9 spikes, 11 technical risks, 32 security risks, 58 + 4 sources) |
-| markdownlint-cli2 (34 files; slide sources excluded because they contain Marp directives and HTML) | 0 findings |
-| cspell (US English) | No misspellings; the remaining unknown words are product names, game titles and technical terms |
+| markdownlint-cli2 (35 files; slide sources excluded because they contain Marp directives and HTML) | 0 findings |
+| cspell (US English) | 41 files, 0 issues; product names, game titles and technical terms are listed in `tools/docs-qa/cspell.json` |
 | Mermaid 11 parser | 22 diagrams, 0 failures; every diagram also rendered and checked for readability at GitHub's content width |
 | TypeScript 6.0.3 strict on the SDK proposals | 12 code blocks, 0 diagnostics |
 | WCAG contrast | All 25 design-token pairings and all 25 text/background pairs of the deck theme pass AA |

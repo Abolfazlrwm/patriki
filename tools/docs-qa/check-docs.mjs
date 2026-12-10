@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // patriki documentation quality check (dependency-free; Node.js >= 20).
 //
-// Checks every Markdown file in README*.md and docs/**:
+// Checks every Markdown file in README*.md, docs/** and tools/**:
 //   1. relative links point to existing files and existing heading anchors (GitHub slug rules);
 //   2. every referenced identifier (D-, Q-, SP-, TR-, security S-, source S-, X-) is defined;
 //   3. Persian text uses Persian code points (U+06CC yeh, U+06A9 kaf; lines pairing both forms are examples)
@@ -34,7 +34,7 @@ function listMarkdown(directory) {
 
 const files = [
   ...readdirSync(root).filter((name) => /^README.*\.md$/.test(name)).map((name) => join(root, name)),
-  ...(existsSync(join(root, "docs")) ? listMarkdown(join(root, "docs")) : []),
+  ...["docs", "tools"].flatMap((dir) => (existsSync(join(root, dir)) ? listMarkdown(join(root, dir)) : [])),
 ];
 
 const stripCode = (text) => text.replace(/```[\s\S]*?```/g, "");

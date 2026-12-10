@@ -11,3 +11,6 @@ Thumbs.db
 
 # Temporary copies made while screenshotting slide decks
 docs/presentation/_qa-*.html
+
+# Pinned documentation tools installed by tools/docs-qa/run-all.mjs
+.cache/
