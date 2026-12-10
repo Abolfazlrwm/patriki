@@ -7,7 +7,12 @@
 // It connects over the Chrome DevTools Protocol, checks the shell and the capability lockdown,
 // plays a few pass-and-play moves and saves a screenshot. Exit code 1 means a check failed.
 /* global window, location, document -- used inside page.evaluate(), which runs in the WebView */
+import { readFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
+
+const expectedVersion = JSON.parse(
+  readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8'),
+).version;
 
 const screenshotPath = process.argv[2];
 const browser = await chromium.connectOverCDP('http://127.0.0.1:9333');
@@ -49,7 +54,7 @@ try {
   );
   check(
     'granted command works (app version)',
-    shell.version.ok && shell.version.value === '0.3.0',
+    shell.version.ok && shell.version.value === expectedVersion,
     JSON.stringify(shell.version),
   );
   check('command outside the capability is refused', !shell.notGranted.ok, shell.notGranted.value);

@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, existsSync } from 'node:fs';
+import { mkdtempSync, existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -15,6 +15,11 @@ const MODES = ['installed', 'lab', 'upgrade-before', 'upgrade-after'];
 if (process.platform !== 'win32' || !MODES.includes(mode))
   throw new Error(`Expected one of ${MODES.join(', ')} on Windows`);
 const root = process.cwd();
+// The expected version comes from the Tauri configuration, so a release bump needs no test edits.
+const appVersion = JSON.parse(
+  readFileSync(join(root, 'apps', 'desktop', 'src-tauri', 'tauri.conf.json'), 'utf8'),
+).version;
+const aboutLine = (version) => new RegExp(`^patriki ${version.replaceAll('.', '\\.')} \\| tauri \\| fa \\|`);
 // The installed copy lives in a test folder (overridable, for example to test a non-ASCII path).
 const installDir = process.env.PATRIKI_INSTALL_DIR ?? join(root, '.cache', 'windows-install-check');
 const exe =
@@ -106,7 +111,7 @@ async function installed() {
   await page.getByRole('button', { name: 'فارسی' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await page.getByRole('link', { name: 'دربارهٔ پاتریکی' }).click();
-  await expect(page.getByRole('textbox')).toHaveValue(/^patriki 0\.3\.0 \| tauri \| fa \|/);
+  await expect(page.getByRole('textbox')).toHaveValue(aboutLine(appVersion));
   await stop();
   // Check stored language before normalizing the second launch to English.
   const fresh = await launch(true);
@@ -295,7 +300,7 @@ async function upgradeBefore() {
 async function upgradeAfter() {
   const page = await launch(true, true);
   await goto(page, '/about');
-  await expect(page.getByRole('textbox')).toHaveValue(/^patriki 0\.3\.0 \| tauri \| fa \|/);
+  await expect(page.getByRole('textbox')).toHaveValue(aboutLine(appVersion));
   await goto(page, '/games');
   await expect(page.locator('[data-testid^="game-card-"]')).toHaveCount(30);
   await page.getByTestId('favorite-go').click();
@@ -311,7 +316,7 @@ async function upgradeAfter() {
     timeout: 15000,
   });
   check(
-    'upgrade kept the Persian setting, runs 0.3.0 with 30 games, keeps a new favorite and the Go AI replies',
+    `upgrade kept the Persian setting, runs ${appVersion} with 30 games, keeps a new favorite and the Go AI replies`,
   );
 }
 try {

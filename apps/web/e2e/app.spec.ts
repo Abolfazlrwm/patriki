@@ -1,4 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { devices, expect, test, type Page } from '@playwright/test';
+
+// The About line shows the version of this web package (injected by vite.config.ts).
+const appVersion = (
+  JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }
+).version;
 
 const drop = (page: Page, column: number) =>
   page.getByRole('button', { name: `Drop a disc in column ${column}`, exact: true }).click();
@@ -212,6 +218,8 @@ test('skip link keeps the current screen and diagnostics expose only support fie
   await expect(page).toHaveURL(/#\/settings$/);
   await page.getByRole('link', { name: 'About patriki' }).click();
   await expect(page.getByRole('textbox')).toHaveValue(
-    /^patriki 0\.3\.0 \| browser \| en \| (?:offline|network-present)$/,
+    new RegExp(
+      `^patriki ${appVersion.replaceAll('.', '\\.')} \\| browser \\| en \\| (?:offline|network-present)$`,
+    ),
   );
 });
