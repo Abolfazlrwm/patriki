@@ -8,8 +8,10 @@ import { metadata as chessMetadata } from '@patriki/game-chess/manifest';
 import { metadata as connectFourMetadata } from '@patriki/game-connect-four/manifest';
 import { metadata as dominoesMetadata } from '@patriki/game-dominoes/manifest';
 import { metadata as dotsAndBoxesMetadata } from '@patriki/game-dots-and-boxes/manifest';
+import { metadata as goMetadata } from '@patriki/game-go/manifest';
 import { metadata as gomokuMetadata } from '@patriki/game-gomoku/manifest';
 import { metadata as hangmanMetadata } from '@patriki/game-hangman/manifest';
+import { metadata as hexMetadata } from '@patriki/game-hex/manifest';
 import { metadata as ludoMetadata } from '@patriki/game-ludo/manifest';
 import { metadata as mancalaMetadata } from '@patriki/game-mancala/manifest';
 import { metadata as mastermindMetadata } from '@patriki/game-mastermind/manifest';
@@ -17,6 +19,7 @@ import { metadata as memoryMatchMetadata } from '@patriki/game-memory-match/mani
 import { metadata as merge2048Metadata } from '@patriki/game-merge-2048/manifest';
 import { metadata as minesweeperMetadata } from '@patriki/game-minesweeper/manifest';
 import { metadata as nimMetadata } from '@patriki/game-nim/manifest';
+import { metadata as quoridorMetadata } from '@patriki/game-quoridor/manifest';
 import { metadata as reversiMetadata } from '@patriki/game-reversi/manifest';
 import { metadata as rockPaperScissorsMetadata } from '@patriki/game-rock-paper-scissors/manifest';
 import { metadata as sudokuMetadata } from '@patriki/game-sudoku/manifest';
@@ -67,6 +70,12 @@ export const gameModules: readonly GameModule[] = [
     loadMessages: async () => (await import('@patriki/game-dots-and-boxes/i18n')).messages,
   },
   {
+    metadata: goMetadata,
+    loadEngine: async () => (await import('@patriki/game-go')).definition,
+    loadRenderer: async () => (await import('@patriki/game-go/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-go/i18n')).messages,
+  },
+  {
     metadata: gomokuMetadata,
     loadEngine: async () => (await import('@patriki/game-gomoku')).definition,
     loadRenderer: async () => (await import('@patriki/game-gomoku/renderer')).renderer,
@@ -77,6 +86,12 @@ export const gameModules: readonly GameModule[] = [
     loadEngine: async () => (await import('@patriki/game-hangman')).definition,
     loadRenderer: async () => (await import('@patriki/game-hangman/renderer')).renderer,
     loadMessages: async () => (await import('@patriki/game-hangman/i18n')).messages,
+  },
+  {
+    metadata: hexMetadata,
+    loadEngine: async () => (await import('@patriki/game-hex')).definition,
+    loadRenderer: async () => (await import('@patriki/game-hex/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-hex/i18n')).messages,
   },
   {
     metadata: ludoMetadata,
@@ -119,6 +134,12 @@ export const gameModules: readonly GameModule[] = [
     loadEngine: async () => (await import('@patriki/game-nim')).definition,
     loadRenderer: async () => (await import('@patriki/game-nim/renderer')).renderer,
     loadMessages: async () => (await import('@patriki/game-nim/i18n')).messages,
+  },
+  {
+    metadata: quoridorMetadata,
+    loadEngine: async () => (await import('@patriki/game-quoridor')).definition,
+    loadRenderer: async () => (await import('@patriki/game-quoridor/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-quoridor/i18n')).messages,
   },
   {
     metadata: reversiMetadata,

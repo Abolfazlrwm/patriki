@@ -285,7 +285,13 @@ export function reasonText(state: SessionClientState<unknown>, t: Translate, gam
     const score = state.result?.stats?.['score'];
     return typeof score === 'number' ? t('game.result.score', { score }) : null;
   }
-  return key?.startsWith(`${gameId}.`) ? t(key) : null;
+  if (!key?.startsWith(`${gameId}.`)) return null;
+  // Numeric result details (for example a final score) are available to the message.
+  const details: Record<string, number> = {};
+  for (const [name, value] of Object.entries(state.result?.stats ?? {})) {
+    if (typeof value === 'number') details[name] = value;
+  }
+  return t(key, details);
 }
 
 interface PlayScreenProps extends GameScreenProps {

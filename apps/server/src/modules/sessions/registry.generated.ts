@@ -8,8 +8,10 @@ import { definition as chess } from '@patriki/game-chess';
 import { definition as connectFour } from '@patriki/game-connect-four';
 import { definition as dominoes } from '@patriki/game-dominoes';
 import { definition as dotsAndBoxes } from '@patriki/game-dots-and-boxes';
+import { definition as go } from '@patriki/game-go';
 import { definition as gomoku } from '@patriki/game-gomoku';
 import { definition as hangman } from '@patriki/game-hangman';
+import { definition as hex } from '@patriki/game-hex';
 import { definition as ludo } from '@patriki/game-ludo';
 import { definition as mancala } from '@patriki/game-mancala';
 import { definition as mastermind } from '@patriki/game-mastermind';
@@ -17,6 +19,7 @@ import { definition as memoryMatch } from '@patriki/game-memory-match';
 import { definition as merge2048 } from '@patriki/game-merge-2048';
 import { definition as minesweeper } from '@patriki/game-minesweeper';
 import { definition as nim } from '@patriki/game-nim';
+import { definition as quoridor } from '@patriki/game-quoridor';
 import { definition as reversi } from '@patriki/game-reversi';
 import { definition as rockPaperScissors } from '@patriki/game-rock-paper-scissors';
 import { definition as sudoku } from '@patriki/game-sudoku';
@@ -31,8 +34,10 @@ export const serverGames: ReadonlyMap<string, AnyGameDefinition> = new Map<strin
   [connectFour.metadata.id, connectFour],
   [dominoes.metadata.id, dominoes],
   [dotsAndBoxes.metadata.id, dotsAndBoxes],
+  [go.metadata.id, go],
   [gomoku.metadata.id, gomoku],
   [hangman.metadata.id, hangman],
+  [hex.metadata.id, hex],
   [ludo.metadata.id, ludo],
   [mancala.metadata.id, mancala],
   [mastermind.metadata.id, mastermind],
@@ -40,6 +45,7 @@ export const serverGames: ReadonlyMap<string, AnyGameDefinition> = new Map<strin
   [merge2048.metadata.id, merge2048],
   [minesweeper.metadata.id, minesweeper],
   [nim.metadata.id, nim],
+  [quoridor.metadata.id, quoridor],
   [reversi.metadata.id, reversi],
   [rockPaperScissors.metadata.id, rockPaperScissors],
   [sudoku.metadata.id, sudoku],
