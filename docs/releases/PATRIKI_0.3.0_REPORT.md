@@ -110,6 +110,8 @@ The web test port is configurable with `PATRIKI_PREVIEW_PORT`. Another local pro
 
 ## Builds and installation
 
+> **Superseded:** the installers below were built before the final Go AI change and are not released. The released installers, their checksums and the installation tests are in the [final release report](PATRIKI_0.3.0_FINAL_RELEASE_REPORT.md).
+
 | Artifact | Size (bytes) | SHA-256 | Signed |
 |---|---|---|---|
 | `patriki_0.3.0_x64-setup.exe` (NSIS, per-user) | 2,768,505 | `8E82D7D5CA122DD15E9BFDE27BBCEFD0E056CF3A17EE0AD41FA9C30C67CBFA00` | No |

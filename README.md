@@ -9,7 +9,7 @@
 
 ## Windows build (0.3.0)
 
-The Windows installer includes all 30 games: against the computer (four levels), with other players on the same device, or alone for the puzzles, solitaires and arcade games. It works in Persian or English with no account or internet connection. Online play, accounts, LAN rooms and updates are not enabled in the desktop build. See [installation, hashes and test results](docs/releases/PATRIKI_0.3.0_REPORT.md#builds-and-installation) and the [known issues](docs/releases/PATRIKI_0.3.0_REPORT.md#known-issues).
+The Windows installer includes all 30 games: against the computer (four levels), with other players on the same device, or alone for the puzzles, solitaires and arcade games. It works in Persian or English with no account or internet connection. Online play, accounts, LAN rooms and updates are not enabled in the desktop build. See the [installation guide](docs/releases/WINDOWS_INSTALLATION_0.3.0.md), [release notes](docs/releases/RELEASE_NOTES_0.3.0.md) and [final release report](docs/releases/PATRIKI_0.3.0_FINAL_RELEASE_REPORT.md), which covers checksums, installation and upgrade tests, and known issues.
 
 ## What works today
 
