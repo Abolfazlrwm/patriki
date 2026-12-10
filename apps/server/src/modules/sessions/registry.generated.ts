@@ -6,12 +6,16 @@ import { definition as battleship } from '@patriki/game-battleship';
 import { definition as checkers } from '@patriki/game-checkers';
 import { definition as chess } from '@patriki/game-chess';
 import { definition as connectFour } from '@patriki/game-connect-four';
+import { definition as crazyEights } from '@patriki/game-crazy-eights';
 import { definition as dominoes } from '@patriki/game-dominoes';
 import { definition as dotsAndBoxes } from '@patriki/game-dots-and-boxes';
+import { definition as freecell } from '@patriki/game-freecell';
 import { definition as go } from '@patriki/game-go';
 import { definition as gomoku } from '@patriki/game-gomoku';
 import { definition as hangman } from '@patriki/game-hangman';
+import { definition as hearts } from '@patriki/game-hearts';
 import { definition as hex } from '@patriki/game-hex';
+import { definition as klondike } from '@patriki/game-klondike';
 import { definition as ludo } from '@patriki/game-ludo';
 import { definition as mancala } from '@patriki/game-mancala';
 import { definition as mastermind } from '@patriki/game-mastermind';
@@ -32,12 +36,16 @@ export const serverGames: ReadonlyMap<string, AnyGameDefinition> = new Map<strin
   [checkers.metadata.id, checkers],
   [chess.metadata.id, chess],
   [connectFour.metadata.id, connectFour],
+  [crazyEights.metadata.id, crazyEights],
   [dominoes.metadata.id, dominoes],
   [dotsAndBoxes.metadata.id, dotsAndBoxes],
+  [freecell.metadata.id, freecell],
   [go.metadata.id, go],
   [gomoku.metadata.id, gomoku],
   [hangman.metadata.id, hangman],
+  [hearts.metadata.id, hearts],
   [hex.metadata.id, hex],
+  [klondike.metadata.id, klondike],
   [ludo.metadata.id, ludo],
   [mancala.metadata.id, mancala],
   [mastermind.metadata.id, mastermind],

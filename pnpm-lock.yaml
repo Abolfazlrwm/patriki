@@ -320,12 +320,18 @@ importers:
       '@patriki/game-connect-four':
         specifier: workspace:*
         version: link:../../games/connect-four
+      '@patriki/game-crazy-eights':
+        specifier: workspace:*
+        version: link:../../games/crazy-eights
       '@patriki/game-dominoes':
         specifier: workspace:*
         version: link:../../games/dominoes
       '@patriki/game-dots-and-boxes':
         specifier: workspace:*
         version: link:../../games/dots-and-boxes
+      '@patriki/game-freecell':
+        specifier: workspace:*
+        version: link:../../games/freecell
       '@patriki/game-go':
         specifier: workspace:*
         version: link:../../games/go
@@ -335,9 +341,15 @@ importers:
       '@patriki/game-hangman':
         specifier: workspace:*
         version: link:../../games/hangman
+      '@patriki/game-hearts':
+        specifier: workspace:*
+        version: link:../../games/hearts
       '@patriki/game-hex':
         specifier: workspace:*
         version: link:../../games/hex
+      '@patriki/game-klondike':
+        specifier: workspace:*
+        version: link:../../games/klondike
       '@patriki/game-ludo':
         specifier: workspace:*
         version: link:../../games/ludo
@@ -465,12 +477,18 @@ importers:
       '@patriki/game-connect-four':
         specifier: workspace:*
         version: link:../../games/connect-four
+      '@patriki/game-crazy-eights':
+        specifier: workspace:*
+        version: link:../../games/crazy-eights
       '@patriki/game-dominoes':
         specifier: workspace:*
         version: link:../../games/dominoes
       '@patriki/game-dots-and-boxes':
         specifier: workspace:*
         version: link:../../games/dots-and-boxes
+      '@patriki/game-freecell':
+        specifier: workspace:*
+        version: link:../../games/freecell
       '@patriki/game-go':
         specifier: workspace:*
         version: link:../../games/go
@@ -480,9 +498,15 @@ importers:
       '@patriki/game-hangman':
         specifier: workspace:*
         version: link:../../games/hangman
+      '@patriki/game-hearts':
+        specifier: workspace:*
+        version: link:../../games/hearts
       '@patriki/game-hex':
         specifier: workspace:*
         version: link:../../games/hex
+      '@patriki/game-klondike':
+        specifier: workspace:*
+        version: link:../../games/klondike
       '@patriki/game-ludo':
         specifier: workspace:*
         version: link:../../games/ludo
@@ -742,6 +766,37 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
+  games/crazy-eights:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
   games/dominoes:
     dependencies:
       '@patriki/game-sdk':
@@ -774,6 +829,37 @@ importers:
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   games/dots-and-boxes:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/freecell:
     dependencies:
       '@patriki/game-sdk':
         specifier: workspace:*
@@ -897,7 +983,69 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
+  games/hearts:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
   games/hex:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/klondike:
     dependencies:
       '@patriki/game-sdk':
         specifier: workspace:*

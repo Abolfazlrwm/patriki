@@ -6,12 +6,16 @@ import { metadata as battleshipMetadata } from '@patriki/game-battleship/manifes
 import { metadata as checkersMetadata } from '@patriki/game-checkers/manifest';
 import { metadata as chessMetadata } from '@patriki/game-chess/manifest';
 import { metadata as connectFourMetadata } from '@patriki/game-connect-four/manifest';
+import { metadata as crazyEightsMetadata } from '@patriki/game-crazy-eights/manifest';
 import { metadata as dominoesMetadata } from '@patriki/game-dominoes/manifest';
 import { metadata as dotsAndBoxesMetadata } from '@patriki/game-dots-and-boxes/manifest';
+import { metadata as freecellMetadata } from '@patriki/game-freecell/manifest';
 import { metadata as goMetadata } from '@patriki/game-go/manifest';
 import { metadata as gomokuMetadata } from '@patriki/game-gomoku/manifest';
 import { metadata as hangmanMetadata } from '@patriki/game-hangman/manifest';
+import { metadata as heartsMetadata } from '@patriki/game-hearts/manifest';
 import { metadata as hexMetadata } from '@patriki/game-hex/manifest';
+import { metadata as klondikeMetadata } from '@patriki/game-klondike/manifest';
 import { metadata as ludoMetadata } from '@patriki/game-ludo/manifest';
 import { metadata as mancalaMetadata } from '@patriki/game-mancala/manifest';
 import { metadata as mastermindMetadata } from '@patriki/game-mastermind/manifest';
@@ -58,6 +62,12 @@ export const gameModules: readonly GameModule[] = [
     loadMessages: async () => (await import('@patriki/game-connect-four/i18n')).messages,
   },
   {
+    metadata: crazyEightsMetadata,
+    loadEngine: async () => (await import('@patriki/game-crazy-eights')).definition,
+    loadRenderer: async () => (await import('@patriki/game-crazy-eights/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-crazy-eights/i18n')).messages,
+  },
+  {
     metadata: dominoesMetadata,
     loadEngine: async () => (await import('@patriki/game-dominoes')).definition,
     loadRenderer: async () => (await import('@patriki/game-dominoes/renderer')).renderer,
@@ -68,6 +78,12 @@ export const gameModules: readonly GameModule[] = [
     loadEngine: async () => (await import('@patriki/game-dots-and-boxes')).definition,
     loadRenderer: async () => (await import('@patriki/game-dots-and-boxes/renderer')).renderer,
     loadMessages: async () => (await import('@patriki/game-dots-and-boxes/i18n')).messages,
+  },
+  {
+    metadata: freecellMetadata,
+    loadEngine: async () => (await import('@patriki/game-freecell')).definition,
+    loadRenderer: async () => (await import('@patriki/game-freecell/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-freecell/i18n')).messages,
   },
   {
     metadata: goMetadata,
@@ -88,10 +104,22 @@ export const gameModules: readonly GameModule[] = [
     loadMessages: async () => (await import('@patriki/game-hangman/i18n')).messages,
   },
   {
+    metadata: heartsMetadata,
+    loadEngine: async () => (await import('@patriki/game-hearts')).definition,
+    loadRenderer: async () => (await import('@patriki/game-hearts/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-hearts/i18n')).messages,
+  },
+  {
     metadata: hexMetadata,
     loadEngine: async () => (await import('@patriki/game-hex')).definition,
     loadRenderer: async () => (await import('@patriki/game-hex/renderer')).renderer,
     loadMessages: async () => (await import('@patriki/game-hex/i18n')).messages,
+  },
+  {
+    metadata: klondikeMetadata,
+    loadEngine: async () => (await import('@patriki/game-klondike')).definition,
+    loadRenderer: async () => (await import('@patriki/game-klondike/renderer')).renderer,
+    loadMessages: async () => (await import('@patriki/game-klondike/i18n')).messages,
   },
   {
     metadata: ludoMetadata,
