@@ -7,8 +7,8 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const channel = process.env['PLAYWRIGHT_CHANNEL'];
 const isCI = Boolean(process.env['CI']);
-/** Must match `preview` in vite.config.ts. */
-const PREVIEW_URL = 'http://127.0.0.1:4317';
+/** Must match `preview` in vite.config.ts (both read PATRIKI_PREVIEW_PORT, default 4317). */
+const PREVIEW_URL = `http://127.0.0.1:${Number(process.env['PATRIKI_PREVIEW_PORT'] ?? 4317)}`;
 
 const liveAccounts = process.env['TEST_AUTH_E2E'] === 'true';
 const accountServer = {

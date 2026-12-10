@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
 
+/** Preview/e2e port; overridable with PATRIKI_PREVIEW_PORT (also read by playwright.config.ts). */
+const PREVIEW_PORT = Number(process.env['PATRIKI_PREVIEW_PORT'] ?? 4317);
+
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version: string;
 };
@@ -57,5 +60,6 @@ export default defineConfig({
   build: { target: 'es2023', sourcemap: true },
   // Dedicated ports (not Vite's defaults) so another local project can never be mistaken for this one.
   server: { proxy: accountProxy, host: '127.0.0.1', port: 5317, strictPort: true },
-  preview: { proxy: accountProxy, host: '127.0.0.1', port: 4317, strictPort: true },
+  // PATRIKI_PREVIEW_PORT moves the preview (and the e2e tests) off 4317 when another local app holds it.
+  preview: { proxy: accountProxy, host: '127.0.0.1', port: PREVIEW_PORT, strictPort: true },
 });

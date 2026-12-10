@@ -3,30 +3,57 @@ import { expect, test, type Page } from '@playwright/test';
 const GAMES = [
   'backgammon',
   'battleship',
+  'breakout',
   'checkers',
   'chess',
   'connect-four',
+  'crazy-eights',
   'dominoes',
   'dots-and-boxes',
+  'freecell',
+  'go',
   'gomoku',
   'hangman',
+  'hearts',
+  'hex',
+  'klondike',
   'ludo',
   'mancala',
+  'mastermind',
+  'memory-match',
+  'merge-2048',
+  'minesweeper',
   'nim',
+  'quoridor',
   'reversi',
   'rock-paper-scissors',
+  'snake',
+  'sudoku',
   'tic-tac-toe',
+  'tron',
 ];
+/** Games that start in single-player mode (no player strip). */
+const SOLO_FIRST = new Set([
+  'breakout',
+  'freecell',
+  'klondike',
+  'mastermind',
+  'memory-match',
+  'merge-2048',
+  'minesweeper',
+  'snake',
+  'sudoku',
+]);
 
 const cards = (page: Page) => page.locator('[data-testid^="game-card-"]');
 
 test.describe('catalog (English)', () => {
   test.use({ locale: 'en-US' });
 
-  test('lists all 15 games with true facts and filters by category', async ({ page }) => {
+  test('lists all 30 games with true facts and filters by category', async ({ page }) => {
     await page.goto('/#/games');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Games');
-    await expect(cards(page)).toHaveCount(15);
+    await expect(cards(page)).toHaveCount(GAMES.length);
     const ludo = page.getByTestId('game-card-ludo');
     await expect(ludo).toContainText('2–4 players');
     await expect(ludo).not.toContainText('Online');
@@ -39,10 +66,21 @@ test.describe('catalog (English)', () => {
       nodes.map((node) => node.getAttribute('data-testid')),
     );
     expect(party.sort()).toEqual(
-      ['battleship', 'dominoes', 'hangman', 'ludo', 'rock-paper-scissors'].map((id) => `game-card-${id}`),
+      [
+        'battleship',
+        'crazy-eights',
+        'dominoes',
+        'hangman',
+        'ludo',
+        'mastermind',
+        'memory-match',
+        'rock-paper-scissors',
+        'snake',
+        'tron',
+      ].map((id) => `game-card-${id}`),
     );
     await page.getByTestId('category-all').click();
-    await expect(cards(page)).toHaveCount(15);
+    await expect(cards(page)).toHaveCount(GAMES.length);
   });
 
   test('searches by name and description and offers a way out of an empty result', async ({ page }) => {
@@ -53,16 +91,16 @@ test.describe('catalog (English)', () => {
     await page.getByTestId('catalog-search').fill('zzzz');
     await expect(cards(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Clear search and filters' }).click();
-    await expect(cards(page)).toHaveCount(15);
+    await expect(cards(page)).toHaveCount(GAMES.length);
   });
 
   test('every game opens, starts, shows its board and exits back to its setup', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     for (const id of GAMES) {
       await page.goto(`/#/play/${id}`);
       await page.getByTestId('start-game').click();
       await expect(page.getByTestId('game-status')).toBeVisible();
-      await expect(page.getByTestId('player-strip')).toBeVisible();
+      await expect(page.getByTestId('player-strip')).toHaveCount(SOLO_FIRST.has(id) ? 0 : 1);
       await expect(page.locator('main [role="alert"]')).toHaveCount(0);
       await page.getByTestId('exit-game').click();
       await expect(page.getByTestId('start-game')).toBeVisible();
