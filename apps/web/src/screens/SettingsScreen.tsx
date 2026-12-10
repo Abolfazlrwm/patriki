@@ -1,6 +1,6 @@
 import { Card, SegmentedControl } from '@patriki/ui';
 import { directionOf } from '@patriki/i18n';
-import type { Translate } from '../App';
+import type { Translate } from '../translate';
 import type { SettingsHook, ThemePreference } from '../settings';
 
 export function SettingsScreen({

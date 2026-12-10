@@ -16,10 +16,15 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "deps:check": "depcruise --config .dependency-cruiser.cjs apps packages games",
-    "licenses:check": "node tools/licenses/check-licenses.mjs",
+    "licenses:check": "node tools/licenses/check-licenses.mjs --check-notices",
+    "licenses:notices": "node tools/licenses/check-licenses.mjs --notices",
     "i18n:check": "node tools/i18n/check-parity.mjs",
+    "registry:generate": "node tools/gen-registry/gen-registry.mjs",
+    "registry:check": "node tools/gen-registry/gen-registry.mjs --check",
     "docs:qa": "node tools/docs-qa/run-all.mjs",
-    "verify": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run deps:check && pnpm run licenses:check && pnpm run i18n:check"
+    "services:up": "docker compose -f infrastructure/docker/compose.dev.yml up -d --wait",
+    "services:down": "docker compose -f infrastructure/docker/compose.dev.yml down",
+    "verify": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run deps:check && pnpm run licenses:check && pnpm run i18n:check && pnpm run registry:check"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

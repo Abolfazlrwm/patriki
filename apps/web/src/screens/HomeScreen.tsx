@@ -1,5 +1,5 @@
 import { Badge, Card } from '@patriki/ui';
-import type { Translate } from '../App';
+import type { Translate } from '../translate';
 import { gameModules } from '../games/registry.generated';
 import { hrefOf } from '../router';
 

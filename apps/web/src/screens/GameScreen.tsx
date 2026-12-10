@@ -11,7 +11,7 @@ import type { Direction } from '@patriki/i18n';
 import type { SessionClientState } from '@patriki/net';
 import { Badge, Button, Card, SegmentedControl, Spinner } from '@patriki/ui';
 import { useCallback, useMemo, useState } from 'react';
-import type { Translate } from '../App';
+import type { Translate } from '../translate';
 import { createWorkerAIRunner } from '../ai/worker-runner';
 import { useLocalGame } from '../game/useLocalGame';
 import { gameModules } from '../games/registry.generated';

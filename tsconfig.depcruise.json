@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "//": "Only used by dependency-cruiser (.dependency-cruiser.cjs) to understand TypeScript imports.",
+  "extends": "./packages/config/tsconfig.base.json",
+  "compilerOptions": {
+    "customConditions": ["source"],
+    "jsx": "react-jsx",
+    "experimentalDecorators": true,
+    "noEmit": true
+  },
+  "include": ["apps/*/src", "packages/*/src", "games/*/src"]
+}

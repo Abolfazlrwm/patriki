@@ -1,30 +1,13 @@
-import { directionOf, toAsciiDigits, type Locale } from '@patriki/i18n';
+import { directionOf, type Locale } from '@patriki/i18n';
 import type { PlatformServices } from '@patriki/platform';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hrefOf, useRoute } from './router';
 import { GameScreen } from './screens/GameScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import type { SettingsHook } from './settings';
-
-export type Translate = (key: string, params?: Readonly<Record<string, string | number>>) => string;
-
-/** Translation with the user's digit preference applied (Persian or Latin digits in Persian). */
-export function useT(useSettings: SettingsHook): Translate {
-  const { t } = useTranslation();
-  const digits = useSettings((settings) => settings.digits);
-  const locale = useSettings((settings) => settings.locale);
-  return useCallback<Translate>(
-    (key, params) => {
-      const text = t(key, params ?? {});
-      return locale === 'fa' && digits === 'latin' && !key.startsWith('settings.digits')
-        ? toAsciiDigits(text)
-        : text;
-    },
-    [t, digits, locale],
-  );
-}
+import { useT } from './translate';
 
 /** Tracks a CSS media query, for example the system color scheme or reduced motion. */
 function useMediaQuery(query: string): boolean {
