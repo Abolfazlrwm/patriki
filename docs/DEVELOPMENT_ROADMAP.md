@@ -162,3 +162,7 @@ Open questions block specific work. Answering them by these milestones keeps the
 | Start of Phase 3 | Q-06 (login method), Q-08 (geography, hosting, stores, push), Q-11 (password policy), Q-12 (username rules), Q-13 (retention), Q-14 (minimum age), Q-16 (Redis licensing) | Accounts, infrastructure, privacy documentation, chat |
 | Start of Phase 4 | Q-03 (future card games), Q-07 (word and question content), Q-10 (party-game order) | Draw & Guess content and scheduling |
 | Before public release (Phase 6) | Q-01 (patriki's license), Q-09 (code signing), Q-15 (GPL chess engine) | Distribution, signing, notices |
+
+## Phase 1 implementation status
+
+Phase 1 produced the foundation described in [PHASE_1_REPORT.md](PHASE_1_REPORT.md). Items of this roadmap that remain open after Phase 1: Android and macOS/Linux builds on real systems, the native LAN hosts (SP-01, SP-02), secure storage (SP-04), Android reconnection (SP-06), CI executed on GitHub, real authentication (Q-06) and matchmaking. Spike outcomes are in [spikes/README.md](spikes/README.md).

@@ -134,3 +134,16 @@ flowchart LR
 | Supply chain | SLSA-style provenance through GitHub artifact attestations; CycloneDX SBOMs |
 
 Version numbers of OWASP standards are fixed when Phase 3 starts and recorded in a decision record, so requirements do not drift during implementation.
+
+## Phase 1 implementation status
+
+Controls implemented and tested in Phase 1 (evidence in [PHASE_1_REPORT.md](PHASE_1_REPORT.md)):
+
+- **Identity:** HS256 access tokens (issuer, audience, expiry, algorithm pinned); forged, expired, wrong-audience and unsigned tokens are refused. The only sign-in is the development guest flow, which configuration refuses in production (P1-05).
+- **Authority:** seats come from the database membership; a seat field in a message fails strict validation; spoofed turns are rejected; retries are idempotent; results are verified and stored only by the server; ratings are never written from LAN or offline play.
+- **Input and transport:** strict zod schemas, 16 KiB JSON bodies, 32 KiB WebSocket frames, WebSocket transport only, per-address HTTP limits, per-connection token buckets and disconnection after repeated violations; display names are NFC-normalized without direction-changing or invisible characters.
+- **Headers and origins:** helmet with `default-src 'none'`, an exact CORS allowlist and no framework banner; the desktop shell has a strict CSP and a single capability.
+- **Operations:** configuration validated at start-up without echoing secrets; errors return stable codes without stack traces; an append-only audit log records sign-ins, rooms and results; secrets stay out of the repository (`.env` is ignored).
+- **Supply chain:** exact pins, a three-day release-age rule, reviewed install scripts, a license policy with notices, and `pnpm audit` in CI.
+
+Open: real authentication and refresh tokens (Q-06), secure storage on devices ([SP-04](spikes/SP-04.md)), LAN trust on real networks, code signing (Q-09), and multi-instance rate limiting.

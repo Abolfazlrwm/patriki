@@ -378,3 +378,11 @@ A signed-in user can play LAN and offline. Those results still stay unverified a
 | SP-07 | Two server instances + Redis Streams adapter + lock/unique-key flow | 10,000 actions over 100 concurrent sessions with zero seq gaps or duplicates |
 
 Spikes SP-04 (secure storage) and SP-05 (local persistence) are described in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+
+## Phase 1 implementation status
+
+- **Offline** (`LocalAuthority`) and **LAN** (`LanHostAuthority`, `joinLanSession`) authorities are implemented in `@patriki/net` and tested; the LAN transport runs over an in-memory network only, because the native hosts in the shells do not exist yet ([SP-01](spikes/SP-01.md), [SP-02](spikes/SP-02.md)).
+- **Online**: `apps/server` runs the same `SessionHost` behind a Socket.IO gateway (namespace `/play`, WebSocket transport only, token in the handshake). Each accepted action is committed to PostgreSQL in one statement before it is acknowledged; sessions reload from Redis or from the PostgreSQL checkpoint and action log after a restart.
+- **Messages**: `session.snapshot` and `session.events` also carry `activeSeats` (P1-14). Display names are NFC-normalized and reject direction-changing and invisible characters (P1-27).
+- **Verified**: authority parity across offline, LAN and the real online server; reconnection; restart recovery; 10,010 actions over two instances without gaps or duplicates ([SP-07](spikes/SP-07.md)).
+- **Not built**: matchmaking (P1-29), disconnect grace timers and forfeits, spectators, and cross-instance session ownership (P1-25).

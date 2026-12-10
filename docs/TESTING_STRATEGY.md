@@ -262,3 +262,7 @@ The Phase 0 documentation itself is tested; the same checks move into CI in Phas
 | Slide decks | `tools/presentation/build-decks.mjs`, then a visual review of every slide (HTML) and every PDF page (rendered with pdf.js) | Both decks build; one PDF defect and one contrast defect found and fixed ([presentation/README.md](presentation/README.md#quality-checks-done-in-phase-0)) |
 
 Run everything with `node tools/docs-qa/run-all.mjs` (add `--external` to check external links). The first run installs the pinned tool versions into the git-ignored `.cache/docs-qa`; `node tools/docs-qa/check-docs.mjs` alone needs no installation. Details: [tools/docs-qa/README.md](../tools/docs-qa/README.md).
+
+## Phase 1 implementation status
+
+The suites that exist and how to run them are described in [TESTING.md](TESTING.md). Implemented from this strategy: rule and conformance tests, golden logs, AI legality tests, protocol validation, session-client ordering, offline, LAN-in-memory and online authority parity, server integration tests against PostgreSQL 18 and Redis 8, security tests, Playwright end-to-end tests in Persian and English, and a WebView2 smoke test of the desktop build. Not yet implemented: WebdriverIO tests for the desktop shells, Android tests, load tests in CI and multi-device LAN tests.

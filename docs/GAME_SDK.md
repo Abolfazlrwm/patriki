@@ -599,3 +599,12 @@ No edits to `apps/*` source code, `net` or `protocol` are required.
 | Leak test | No cross-seat secrets in views or events (hands, the Draw & Guess word); the RNG seed and stream state never appear in any view or event |
 | Golden logs | Hand-verified action logs (e.g. chess perft positions, scholar's mate, backgammon bear-off) yield expected states and results |
 | AI contract | Returns a legal action within budget; deterministic for a fixed seed; respects `AbortSignal` |
+
+## Phase 1 implementation status
+
+The SDK in `packages/game-sdk` implements these contracts with the following recorded differences ([DECISION_LOG.md](phase-1/DECISION_LOG.md)):
+
+- **Registry:** `tools/gen-registry` discovers games by `"patriki": { "game": true }` and writes three files: the UI registry (`GameModule`: metadata eagerly; engine, renderer and strings lazily), an AI registry imported only by the AI Web Worker, and the server registry (P1-15). A game's strings load with both locales at once.
+- **Entry-point names** checked by the generated code: `definition` (package root), `metadata` (`./manifest`), `renderer` (`./renderer`), `messages` (`./i18n`) and `aiFactory` (`./ai`).
+- **Session messages carry `activeSeats`**, so an app can show whose turn it is without game-specific code (P1-14); `DIFFICULTIES` lists the four standard AI levels.
+- **AI failures** in offline games are reported as `ai.failed` and a seeded legal move is played instead (P1-16); the connect-four AI honors both the node and the time budget (P1-17).

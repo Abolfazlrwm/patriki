@@ -1,0 +1,105 @@
+# Setup guide
+
+How to install, run, test and build patriki on a development machine. Every command here was run on Windows 11 during Phase 1; commands for macOS and Linux are the same unless noted, but were **not** run on those systems.
+
+## 1. Prerequisites
+
+| Tool | Version | Needed for |
+|---|---|---|
+| Node.js | 24.15 or later (`.nvmrc`: 24) | Everything |
+| Corepack | Bundled with Node.js 24 | Provides pnpm 12.28.0 from `package.json` |
+| Docker (Desktop or Engine) | Recent; Compose v2 | PostgreSQL 18 and Redis 8 for the server and its integration tests |
+| Rust | Stable, 1.85 or later, with the platform toolchain (MSVC on Windows) | Desktop builds only |
+| WebView2 runtime (Windows), WebKitGTK 4.1 (Linux) | System packages | Desktop builds only |
+| JDK 21 and the Android SDK (API 37) | Android Studio or command-line tools | Android builds only |
+
+Microsoft Edge or Chromium is used by the Playwright tests (`PLAYWRIGHT_CHANNEL=msedge` uses the installed Edge; otherwise run `pnpm --filter @patriki/web exec playwright install chromium`).
+
+## 2. pnpm through Corepack
+
+The repository pins `pnpm@12.28.0`. Turborepo starts package scripts with the `pnpm` found on `PATH`, so that `pnpm` must be the pinned version (decision P1-19):
+
+```bash
+corepack enable          # may need an administrator shell on Windows
+pnpm --version           # must print 12.28.0
+```
+
+Without administrator rights, install the shims into a folder of your own and put it first on `PATH`:
+
+```powershell
+New-Item -ItemType Directory -Force .cache/corepack-bin
+corepack enable --install-directory "$PWD\.cache\corepack-bin" pnpm
+$env:PATH = "$PWD\.cache\corepack-bin;" + $env:PATH
+```
+
+An older globally installed pnpm refuses to run in this repository ("This project is configured to use 12.28.0 of pnpm").
+
+## 3. Install
+
+```bash
+pnpm install
+```
+
+The install refuses packages younger than three days and runs install scripts only for the packages listed under `allowBuilds` in `pnpm-workspace.yaml` (today: the Prisma CLI and engines).
+
+## 4. Services: PostgreSQL 18 and Redis 8
+
+```bash
+pnpm services:up      # docker compose -f infrastructure/docker/compose.dev.yml up -d --wait
+pnpm services:down
+```
+
+The containers listen on `127.0.0.1:55418` (PostgreSQL 18.7) and `127.0.0.1:56418` (Redis 8.12.2), with development-only credentials. The first start also creates the `patriki_test` database used by the integration tests.
+
+## 5. Server configuration and database
+
+```bash
+cp apps/server/.env.example apps/server/.env      # then set AUTH_JWT_SECRET (at least 32 characters)
+pnpm --filter @patriki/server run db:migrate      # prisma migrate deploy
+```
+
+| Variable | Meaning |
+|---|---|
+| `DATABASE_URL`, `REDIS_URL` | Connection strings (defaults in `.env.example` match the containers) |
+| `DATABASE_POOL_MAX` | PostgreSQL connections per server instance (default 20) |
+| `AUTH_JWT_SECRET` | HS256 signing secret, 32 characters or more |
+| `AUTH_DEV_GUEST_ENABLED` | Development-only guest sign-in; refused when `NODE_ENV=production` |
+| `CORS_ORIGINS` | Exact browser origins allowed to call the API |
+| `HTTP_RATE_LIMIT_PER_MINUTE`, `AUTH_GUEST_BURST` | Per-address request limits |
+
+The server validates all variables at start-up and stops with a message that names (never prints) any invalid value.
+
+## 6. Everyday commands
+
+| Task | Command |
+|---|---|
+| Web app in development (`http://127.0.0.1:5317`) | `pnpm --filter @patriki/web dev` |
+| Build everything except the native shells | `pnpm build` |
+| Start the server (after `pnpm build`) | `pnpm --filter @patriki/server start` |
+| All quality gates | `pnpm verify` |
+| Unit and integration tests | `pnpm test` |
+| End-to-end tests (Edge on Windows) | `PLAYWRIGHT_CHANNEL=msedge pnpm --filter @patriki/web test:e2e` |
+| Lint and types | `pnpm lint` and `pnpm typecheck` |
+| Dependency boundaries | `pnpm deps:check` |
+| Licenses and notices | `pnpm licenses:check` (`pnpm licenses:notices` regenerates `THIRD_PARTY_NOTICES.txt`) |
+| Game registries | `pnpm registry:generate` (CI runs `pnpm registry:check`) |
+| Documentation QA | `pnpm docs:qa` |
+
+See [TESTING.md](TESTING.md) for what each test suite covers and how integration tests behave without Docker.
+
+## 7. Desktop (Tauri 2)
+
+```bash
+pnpm build:desktop
+```
+
+This builds the web app and then the unsigned bundles in `apps/desktop/src-tauri/target/release/bundle` (MSI and NSIS on Windows). The first build compiles the Rust dependencies and took 11.5 minutes on the Phase 1 machine. `pnpm --filter @patriki/desktop dev` runs the shell against the web dev server.
+
+## 8. Android (Capacitor 9)
+
+```bash
+pnpm mobile:sync                                   # builds the web app and copies it into apps/mobile/android
+cd apps/mobile/android && ./gradlew assembleDebug  # gradlew.bat on Windows
+```
+
+This needs JDK 21 and the Android SDK. It was **not** run during Phase 1 (neither was installed); the CI workflow `.github/workflows/android.yml` runs the same steps.

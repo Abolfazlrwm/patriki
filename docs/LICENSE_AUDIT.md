@@ -235,3 +235,11 @@
 | Vazirmatn `name`-table copyright and license strings | Binary not inspected | Phase 1 font integration task |
 | Exact Redis 8 obligations for the chosen deployment | Legal interpretation | Counsel review before launch (Q-16) |
 | patriki's own license | Product decision | **Open Question Q-01** (proprietary vs open source; affects contributor terms and dependency policy) |
+
+## Phase 1 implementation status
+
+- patriki is licensed under **Apache-2.0** (Q-01 answered), with `LICENSE` and `NOTICE` in the repository root.
+- `tools/licenses/check-licenses.mjs` (`pnpm licenses:check`) scans every installed package: production dependencies must use a permissive license from the allowlist; development-only tools may also use MPL-2.0, EPL-2.0 and data licenses (P1-30, owner review requested). The latest Phase 1 result (after the dependency security overrides, decision P1-39): 610 packages scanned, 164 in the production closure, no violations, no exceptions.
+- `THIRD_PARTY_NOTICES.txt` contains the license text of every production package and is shipped inside the desktop bundles (P1-31).
+- Non-code assets are listed in [ASSET_REGISTER.md](ASSET_REGISTER.md). No code or asset was copied from PlotaGame, Plato or the other reference projects.
+- The public name "Four in a Row" avoids the "Connect Four" trademark; this is not a legal clearance (Q-05 answered for the identifier only).

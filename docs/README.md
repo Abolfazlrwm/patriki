@@ -1,6 +1,6 @@
 # patriki Documentation
 
-- **Start here:** [EXECUTIVE_SUMMARY.md](EXECUTIVE_SUMMARY.md) (5 minutes), then [PHASE_0_REPORT.md](PHASE_0_REPORT.md) (20 minutes).
+- **Start here:** [PHASE_1_REPORT.md](PHASE_1_REPORT.md) for the current state of the code; [EXECUTIVE_SUMMARY.md](EXECUTIVE_SUMMARY.md) (5 minutes) and [PHASE_0_REPORT.md](PHASE_0_REPORT.md) (20 minutes) for the research and design behind it.
 - **Presenting Phase 0:** slide decks in [presentation/](presentation/README.md) (English and Persian, HTML with speaker notes, and PDF).
 
 ## Reading paths
@@ -34,6 +34,18 @@
 | 13 | [TESTING_STRATEGY.md](TESTING_STRATEGY.md) | Test pyramid, multiplayer/LAN testing, release gates |
 | 14 | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | Phases, spikes, exit criteria, decision deadlines |
 | 15 | [PHASE_0_REPORT.md](PHASE_0_REPORT.md) | Inspected, verified, decided; risks; open questions; Phase 1 checklist |
+
+### Phase 1 documents
+
+| Document | Purpose |
+|---|---|
+| [PHASE_1_REPORT.md](PHASE_1_REPORT.md) | What Phase 1 built, tested and could not test; evidence, open items and handoff |
+| [phase-1/IMPLEMENTATION_BASELINE.md](phase-1/IMPLEMENTATION_BASELINE.md) | Repository and tool audit at the start of Phase 1 |
+| [phase-1/DECISION_LOG.md](phase-1/DECISION_LOG.md) | Every implementation decision taken in Phase 1 |
+| [SETUP.md](SETUP.md) | Installing, running and building |
+| [TESTING.md](TESTING.md) | Test suites and how to run them |
+| [spikes/README.md](spikes/README.md) | Results of spikes SP-01 to SP-09 |
+| [ASSET_REGISTER.md](ASSET_REGISTER.md) | Sources and licenses of non-code assets |
 
 ### Supplementary material
 

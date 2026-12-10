@@ -1,0 +1,271 @@
+# Phase 1 Report
+
+Phase 1 turned the Phase 0 architecture into working, tested code. This report separates what was **built and tested**, what was **built but not tested on a real target**, and what is **blocked**. Every number below comes from a command that was run; the commands are listed in §8.
+
+**Verdict: the Phase 1 foundation is in place, but Phase 1 is not complete** under its own acceptance criteria (§13): GitHub Actions has never run (the repository has no remote), the Android build could not be attempted (no JDK or Android SDK), three spikes (SP-01, SP-02, SP-06) are blocked by missing hardware or operating systems, SP-04 waits for the login decision (Q-06), and four more are only partially verified.
+
+## 1. Executive summary
+
+**Implemented and tested**
+
+- A pnpm 12.28.0 and Turborepo monorepo with TypeScript 6.0.3 (strict), ESLint, Prettier, dependency-boundary rules, a dependency license policy with generated notices, translation parity and generated game registries, all behind one command: `pnpm verify`.
+- The Game SDK (contracts, session runtime, ChaCha20 RNG, replays, conformance kit), the validated protocol, and the networking package with one authority core shared by the offline device, the LAN host and the online server.
+- **connect-four** (public name "Four in a Row"): pure rules, a four-level AI in a Web Worker, an accessible SVG renderer, Persian and English strings.
+- The web app: home, game setup, play against the AI or two players on one device, settings, Persian (RTL) and English (LTR), light and dark themes, loading, error and offline states. Nothing game-specific is hard-coded in the app.
+- The NestJS 12 server: validated configuration, health and readiness, development-only guest tokens, users, a game catalog, private rooms with codes, a Socket.IO gateway running the shared authority, PostgreSQL 18 through Prisma 7.10.1, Redis 8 for snapshots and the Socket.IO adapter, verified results and an audit log.
+- **Authority parity**: the same 22-move game reaches the same final state hash under the offline authority, the LAN host and the real online server.
+- The Tauri 2 desktop app, **built on Windows** (unsigned MSI and NSIS installers) and smoke-tested in its real WebView2.
+- CI workflows (quality, tests with PostgreSQL and Redis services, build, licenses and audit, Playwright, documentation, desktop on three systems, Android), linted with actionlint.
+- Spike SP-07 (two server instances) **passed** after fixing two defects it found; SP-03, SP-05, SP-08 and SP-09 are partially verified on Windows.
+
+**Not working yet or not built**
+
+- Android: the Capacitor project exists but has never been built or run.
+- macOS and Linux desktop builds: configured in CI only.
+- LAN between real devices: the protocol and host authority run over an in-memory network only; no native host or mDNS exists.
+- Real login, refresh tokens, matchmaking, rated games, spectators, disconnect timers and multi-instance session ownership.
+
+**Decisions still required:** Q-02, Q-03, Q-04, Q-06 to Q-18 (§11). Q-01 (Apache-2.0) and Q-05 (`connect-four`) were answered.
+
+**Architectural changes during Phase 1** (all recorded in [DECISION_LOG.md](phase-1/DECISION_LOG.md)): the server imports the shared authority core (P1-10); session messages carry `activeSeats` (P1-14); the generated registries split UI and AI loading (P1-15); actions are stored with one atomic SQL statement (P1-37); platform adapters are chosen at runtime (P1-13).
+
+## 2. Repository structure and responsibilities
+
+| Path | Responsibility |
+|---|---|
+| `apps/web` | The React 19 application (Vite 8, Tailwind 4, Zustand, i18next); also the UI of both shells |
+| `apps/desktop` | Tauri 2.13 shell: configuration, capability, icons, Windows smoke and spike scripts |
+| `apps/mobile` | Capacitor 9.1 Android project |
+| `apps/server` | NestJS 12 server, Prisma schema and migrations, integration tests, SP-07 harness |
+| `packages/game-sdk` | Contracts, session runtime, deterministic RNG and seed commitments, replays, conformance kit |
+| `packages/protocol` | zod schemas for every message, limits, error codes, room codes, display-name rules |
+| `packages/net` | `SessionHost` (shared authority core), session client, offline and LAN authorities, token buckets |
+| `packages/i18n` | ICU messages in Persian and English, Persian digits, Solar Hijri dates, normalization |
+| `packages/ui` | Design tokens and accessible primitives (no tests yet) |
+| `packages/platform` | Storage, secure storage, network, lifecycle and LAN capability interfaces with browser, Tauri and Capacitor adapters |
+| `packages/config` | Shared TypeScript and Vitest configuration |
+| `games/connect-four` | Engine, schema, manifest, AI, renderer, strings |
+| `infrastructure/docker` | PostgreSQL 18.7 and Redis 8.12.2, pinned by digest |
+| `tools` | Registry generator, license policy, translation parity, documentation QA |
+
+Boundaries are enforced by `.dependency-cruiser.cjs`: 147 modules and 328 dependencies, no violations.
+
+## 3. Architecture as built
+
+```mermaid
+flowchart LR
+    subgraph device["Device (web, desktop, Android)"]
+        ui["apps/web screens"] --> registry["Generated registry"]
+        registry --> game["games/connect-four"]
+        ui --> client["SessionClient"]
+        client --> offline["LocalAuthority"]
+        worker["AI Web Worker"] --> offline
+    end
+    subgraph lan["LAN host device"]
+        lanhost["LanHostAuthority"]
+    end
+    subgraph server["apps/server"]
+        gateway["Socket.IO /play"] --> authority["AuthorityService"]
+        authority --> store["SessionStore"]
+    end
+    client -. "LAN (in-memory today)" .-> lanhost
+    client -- "Socket.IO, token in handshake" --> gateway
+    offline --> core["SessionHost + game-sdk session"]
+    lanhost --> core
+    authority --> core
+    store --> pg[("PostgreSQL 18")]
+    store --> redis[("Redis 8")]
+```
+
+- **One rules engine, three authorities.** `SessionHost` takes the acting seat from the connection's membership, validates every action with the game's schema and rules, and produces the messages to send. The offline device, the LAN host and the server wrap the same class.
+- **Durable before acknowledged.** The online authority serializes work per session; an accepted action is stored with one SQL statement that advances `last_seq` only from `seq − 1` before anyone is told. On a failed write the session is rebuilt from the database.
+- **Recovery.** Sessions reload from the Redis snapshot when it matches `last_seq`, otherwise from the PostgreSQL checkpoint plus the action log.
+- **Games are plugged in by generation.** `tools/gen-registry` writes the web, AI-worker and server registries from each game package; the app has no game-specific imports (enforced by a boundary rule).
+
+## 4. Dependencies and exact versions
+
+Every dependency is pinned exactly and was at least three days old when installed (pnpm `minimumReleaseAge`). Main versions:
+
+| Area | Packages |
+|---|---|
+| Toolchain | Node.js 24.16.0 (engines `>=24.15.0`), pnpm 12.28.0, TypeScript 6.0.3, Turborepo 2.11.14, ESLint 10.16.0 with typescript-eslint 8.74.0, Prettier 3.10.2, dependency-cruiser 18.9.0, Vitest 5.1.2, Playwright 1.65.2 |
+| Web | React 19.3.1, Vite 8.4.1, Tailwind CSS 4.3.5, Zustand 5.1.0, i18next 27.2.11, react-i18next 18.0.3, i18next-icu 2.7.1, Vazirmatn 5.3.0 (Fontsource) |
+| Shared | zod 4.6.7, @noble/ciphers 2.4.0, @noble/hashes 2.5.0 |
+| Server | NestJS 12.6.3, @nestjs/throttler 6.8.0, Socket.IO 4.8.4, @socket.io/redis-streams-adapter 0.3.1, redis 6.4.0, Prisma, @prisma/client and @prisma/adapter-pg 7.10.1, pg 8.23.1, helmet 8.3.0, jose 6.3.0 |
+| Shells | Tauri 2.13.0 (crate; CLI and API 2.13.0), tauri-build 2.8.0, Capacitor 9.1.0, @capacitor/app 9.0.2 |
+| Services | PostgreSQL 18.7, Redis 8.12.2 (Docker images pinned by digest) |
+
+Security overrides for development tools: `effect` 3.22.6, `ws` 8.23.1, `tar` 8.1.4 (P1-39).
+
+## 5. Database
+
+Prisma schema `apps/server/prisma/schema.prisma`; migrations `20261210063927_init` and `20261210064101_catalog_connect_four` (adds the `connect-four` catalog row). Tables: `users`, `user_profiles`, `games`, `rooms`, `room_members`, `game_sessions`, `game_players`, `game_actions`, `match_results`, `ratings`, `rating_history`, `audit_log`. UUIDv7 primary keys come from PostgreSQL 18's `uuidv7()`. Ordering is `PRIMARY KEY (session_id, seq)`; idempotency is `UNIQUE (session_id, action_id)`; finalization is idempotent through the `match_results` primary key. Users have no credential columns until the login method is decided. Migrations were applied to the development, test and spike databases.
+
+## 6. API and protocol contracts
+
+| HTTP endpoint | Access | Purpose |
+|---|---|---|
+| `GET /health`, `GET /health/ready` | Public, not rate-limited | Liveness; readiness checks PostgreSQL and Redis |
+| `POST /auth/guest` | Public, development only | Guest account and access token (404 unless enabled) |
+| `GET /users/me` | Bearer token | The caller's profile |
+| `GET /games` | Public | Games playable online |
+| `POST /rooms`, `POST /rooms/join`, `GET /rooms/:roomId` | Bearer token | Private rooms; the last join starts the session |
+| `GET /leaderboards/:pool` | Public | Rated players (empty: no rated games yet) |
+
+Real-time play uses Socket.IO namespace `/play`, WebSocket transport only, with the token in the handshake. Every message is a protocol v1 envelope on the `message` event: the client sends `hello`, `ping`, `session.join`, `session.action` and `session.resync`; the server sends `session.snapshot`, `session.ack`, `session.reject`, `session.events`, `session.presence`, `session.ended`, `pong` and `error`. Errors always have the shape `{ error, message? }` over HTTP and `{ code, retryable }` over sockets.
+
+## 7. Platform integration
+
+| Platform | State |
+|---|---|
+| Web | Built (`vite build`), served by `vite preview`, 15 Playwright tests pass in Microsoft Edge |
+| Windows desktop | **Built**: release compile 11 min 28 s; `patriki_0.1.0_x64_en-US.msi` (2.37 MiB) and `patriki_0.1.0_x64-setup.exe` (1.86 MiB), unsigned. Smoke test in the running app: 6 of 6 checks, including a refused non-granted command |
+| macOS, Linux desktop | Configured in `.github/workflows/desktop.yml`; **not built** |
+| Android | Project configured (min SDK 26, target 37, INTERNET only, backups off); **not built**: no JDK or Android SDK on this machine |
+| iOS | Not started; the Tauri library target and the shared web app keep it possible |
+
+Secure storage, durable native storage, notifications, haptics and LAN capabilities report "unavailable" with a reason in every adapter; nothing pretends to work.
+
+## 8. Test evidence
+
+Environment for every run: Windows 11 x64 (12 logical CPUs), Node.js 24.16.0, pnpm 12.28.0, Docker Desktop 29.6.2 with PostgreSQL 18.7 and Redis 8.12.2, Microsoft Edge 158.0.4370.61.
+
+| Category | Command | Result |
+|---|---|---|
+| Formatting | `pnpm format:check` | All files formatted |
+| Lint | `pnpm lint` | 0 problems (`--max-warnings 0`) |
+| Types | `pnpm typecheck` | 10 packages, 0 errors |
+| Unit and integration | `pnpm test` (inside `pnpm verify`: exit 0 in 300 s; rerun on the final tree at 09:00 UTC, exit 0 in 96 s) | **112 tests passed, 0 failed**: game-sdk 18, connect-four 22, protocol 17, net 12, i18n 8, platform 3, web 3, server 29 (ui has no tests). Turborepo replays cached results for packages whose inputs did not change; every suite also ran uncached earlier in the session |
+| Server integration (PostgreSQL + Redis) | part of `pnpm test` | 22 of the server's 29 tests use the real services: HTTP security, rooms, limits, the full online game, online parity, reconnection, restart recovery, socket security |
+| Authority parity | `packages/net` and `apps/server/test/online.test.ts` | Offline, LAN (in memory) and the real server reach the same final state hash |
+| End-to-end | `PLAYWRIGHT_CHANNEL=msedge pnpm --filter @patriki/web test:e2e` | **15 passed** in 39 s (screenshots below) |
+| Dependency boundaries | `pnpm deps:check` | 0 violations |
+| Licenses | `pnpm licenses:check` | 610 packages scanned, 164 in the production closure, 0 violations, notices up to date |
+| Known vulnerabilities | `pnpm audit --registry https://registry.npmjs.org/` | No known vulnerabilities (after P1-39) |
+| Translations | `pnpm i18n:check` | 2 message pairs, 73 keys, no problems |
+| Registries | `pnpm registry:check` | Up to date |
+| Workflows | `docker run rhysd/actionlint:latest` (1.7.12) | No problems |
+| Desktop build | `pnpm build:desktop` | MSI and NSIS bundles produced |
+| Desktop smoke | `node apps/desktop/scripts/smoke-windows.mjs` | 6 of 6 checks passed |
+| Server start | `node dist/main.js` with `.env` values | Starts; `/health` 200, `/health/ready` 200 with database and Redis up |
+| Documentation | `pnpm docs:qa` | Links, markdownlint, cspell, Mermaid and SDK snippets pass |
+
+![The game in Persian, dark theme (Playwright, Edge 158)](phase-1/evidence/web-game-fa-dark.png)
+
+Not run: GitHub Actions (no remote), WebdriverIO, Android builds and tests, macOS and Linux builds, LAN tests between devices, load tests beyond SP-07.
+
+## 9. Security
+
+Implemented and tested: token verification (forged, expired, wrong-audience and unsigned tokens refused); seats derived from membership; strict message schemas (a `seat` field in an action is rejected); idempotent retries; per-address HTTP limits and per-connection socket limits; 16 KiB HTTP bodies and 32 KiB socket frames; WebSocket transport only; exact CORS allowlist; helmet headers with `default-src 'none'`; errors without internals; configuration that refuses the guest sign-in in production and never echoes secrets; an append-only audit log; display names without control, direction-changing or invisible characters; a desktop capability that allows one command; strict CSPs in the web build and the desktop shell; reviewed install scripts; exact pins with a three-day age rule; a license policy; and a clean `pnpm audit`.
+
+Open security work (not known vulnerabilities in the built code, but missing protections): production authentication and refresh-token rotation (Q-06), secure token storage on devices (SP-04), TLS and deployment hardening, shared rate-limit storage and session ownership for multiple instances, code signing (Q-09), LAN trust on real networks, and an independent security review.
+
+## 10. License audit
+
+Apache-2.0 is in force (`LICENSE`, `NOTICE`). The license policy passes with no exceptions; development tools use MPL-2.0 (lightningcss), CC-BY-4.0 (caniuse-lite) and EPL-2.0 (elkjs, through Prisma Studio), allowed for development only by P1-30, which awaits the owner's review. `THIRD_PARTY_NOTICES.txt` covers all 164 production packages and is bundled with the desktop app. Assets: the Vazirmatn font (OFL-1.1) and original project artwork ([ASSET_REGISTER.md](ASSET_REGISTER.md)). Nothing was copied from PlotaGame, Plato or other references. "Four in a Row" is not a trademark clearance.
+
+## 11. Open decisions
+
+| Question | Blocks |
+|---|---|
+| Q-02 Relationship with the PlotaGame authors | Nothing in Phase 1 (no code was reused) |
+| Q-03 UNO-like card game | The card-game catalog |
+| Q-04 LAN WebSocket approval | Formal sign-off of the LAN transport used by `@patriki/net` (P1-04) |
+| Q-06 Email or SMS login | Real authentication, refresh tokens, account recovery, SP-04 |
+| Q-07 Persian and English content sources | Word lists and quiz content |
+| Q-08 Audience, hosting region and stores | Final app identifier (P1-33), hosting, store listings |
+| Q-09 Code-signing budget | Signed desktop installers and Android release builds |
+| Q-10 Draw & Guess priority | The order of the next games |
+| Q-11 Minimum password length | Password login, if chosen |
+| Q-12 Username rules | User names and search |
+| Q-13 Data retention | Cleanup jobs for sessions, actions and audit entries |
+| Q-14 Minimum user age | Registration, chat and moderation |
+| Q-15 Stockfish usage | The chess AI |
+| Q-16 Redis or Valkey | Production cache choice (Redis 8 used by default) |
+| Q-17 Persian editorial review | Final Persian wording, including long-date style (SP-08) |
+| Q-18 Team size | The schedule of later phases |
+
+## 12. Remaining improvements
+
+**Critical before any release**
+
+- Run every CI workflow on GitHub and fix what fails; build and test Android, macOS and Linux.
+- Replace the development guest sign-in with the decided login method (Q-06), including refresh-token rotation and secure storage on devices (SP-04).
+- Session ownership and sticky routing for more than one server instance, and shared rate-limit storage.
+- Deployment hardening: TLS, secrets management, backups, monitoring, and data-retention jobs (Q-13).
+- Code signing (Q-09) and an independent security review.
+
+**Required before a public beta**
+
+- Native LAN hosts with discovery on desktop and Android (SP-01, SP-02) and the joiner path on Android (SP-03).
+- Android reconnection behavior (SP-06); disconnect grace timers and forfeits.
+- Durable native storage in the shells (SP-05) and offline game history.
+- Matchmaking, rematch and rated queues with Glicko-2 updates from verified results only.
+- An automated accessibility audit (for example axe) and screen-reader testing in Persian and English; Persian editorial review (Q-17).
+- Online play in the web app (the client UI for rooms and the Socket.IO transport; the server side exists).
+
+**Recommended**
+
+- Tests for `packages/ui`; WebdriverIO or a CDP smoke test in CI for the desktop app.
+- Reduce the main web bundle (about 464 KB before compression) by splitting vendor chunks.
+- A shared session-client transport package for Socket.IO so the web app and the tests use the same code.
+- Faster server tests (one app instance per file instead of per test).
+
+**Future**
+
+- iOS shell, more games from the catalog, social features (friends, chat, invitations), tournaments, spectators and replays in the UI.
+
+## 13. Acceptance criteria (Phase 1 brief §11)
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| Clean, reproducible workspace setup | Met | Frozen lockfile, pinned toolchain, [SETUP.md](SETUP.md); needs pnpm 12.28.0 on `PATH` (P1-19) |
+| Correct package boundaries | Met | `pnpm deps:check`, 0 violations |
+| Pinned approved toolchain | Met | §4 |
+| Working CI | **Not met** | Workflows written and linted, never executed (no remote) |
+| License scanning | Met | `pnpm licenses:check` |
+| Documentation QA | Met | `pnpm docs:qa` |
+| Documented SDK contracts, tested protocol, deterministic engines | Met | [GAME_SDK.md](GAME_SDK.md), 18 SDK and 17 protocol tests, conformance kit |
+| Authority parity | Met | Offline, LAN (in memory) and the real server |
+| Playable web connect-four with valid rules, win and draw detection | Met | 22 game tests, 15 end-to-end tests |
+| Working AI opponent | Met | AI tests, end-to-end game against the AI |
+| Responsive, accessible renderer | Met, without a formal audit | Keyboard, touch, labels, live announcements, layout tests |
+| Persian and English support | Met | Parity check, RTL and LTR end-to-end tests |
+| Web build passes | Met | `pnpm build` |
+| Desktop build passes on the available host | Met (Windows) | §7 |
+| Android build passes if the toolchain is available | **Blocked** | No JDK or Android SDK |
+| Unsupported targets identified | Met | §7 |
+| NestJS server starts; Prisma schema validates; migrations work; health endpoint works | Met | §8 |
+| Security foundations tested | Met | §9 |
+| Lint, typecheck, unit, integration and Playwright tests pass | Met | §8 |
+| No known critical or high security issue unresolved | Met for known vulnerabilities | `pnpm audit` clean; the missing protections in §9 are tracked as work, not as accepted risks |
+| Dependency license checks pass | Met | §10 |
+| No unexplained failing tests | Met | §8 |
+
+## 14. Git report
+
+- Branch: `main`. Remote: **none configured**; nothing was pushed.
+- Phase 1 commits, oldest first: `a7b0512` license and baseline; `881ac5e` workspace foundation; `2782f3e` Game SDK; `1386591` connect-four; `6eb50f1` protocol; `65bb2f6` net; `6832d68` i18n, ui and platform; `0205242` active seats and AI fallback; `e215b73` web app, renderer and registry; `1706f05` server; `f280b8b` boundaries and license policy; `eacb79e` desktop, Android, CI and security policy; `229c548` SP-07 fixes; followed by the commit that adds this report, the spike reports and the guides.
+- History was not rewritten. Generated and local files (`node_modules`, `dist`, `src/generated`, `.cache`, `.env`, test results, Rust `target`) are ignored.
+
+## 15. Handoff commands
+
+```bash
+corepack enable && pnpm install                         # install (see SETUP.md without admin rights)
+pnpm --filter @patriki/web dev                          # start the web app
+pnpm services:up                                        # PostgreSQL 18 and Redis 8
+pnpm --filter @patriki/server run db:migrate            # migrations (DATABASE_URL from apps/server/.env)
+pnpm build && pnpm --filter @patriki/server start       # build, then start the server
+pnpm test                                               # unit and integration tests
+pnpm lint && pnpm typecheck                             # lint and types
+PLAYWRIGHT_CHANNEL=msedge pnpm --filter @patriki/web test:e2e
+pnpm --filter @patriki/web build                        # web build
+pnpm build:desktop                                      # desktop bundles (Rust required)
+pnpm mobile:sync && (cd apps/mobile/android && ./gradlew assembleDebug)   # Android (JDK 21 + SDK)
+pnpm docs:qa                                            # documentation QA
+pnpm verify                                             # every gate
+```
+
+## 16. Time
+
+The Phase 1 session ran from about 02:26 to 09:05 UTC on 2026-12-10, about 6 hours 40 minutes of wall-clock time. That span includes a pause of about two hours (04:25 to 06:31 UTC) in which no work was done, so the active working time was at most about four and a half hours. Long steps included the first Rust release build (11.5 minutes), the SP-07 load runs and the full `pnpm verify` runs (5 minutes uncached). The work that remains is listed in §12 and §13.

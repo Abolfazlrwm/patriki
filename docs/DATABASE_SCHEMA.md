@@ -555,3 +555,12 @@ Initial proposals, tuned by load tests in Phase 3:
 - Numbers are range-checked, JSON depth is limited (≤ 8) and payload sizes are capped.
 - Game actions are additionally validated by the game's `actionSchema` and `rules.validate`.
 - **Output encoding:** React escapes by default. User text is rendered inside `<bdi>` or with `dir="auto"` to contain bidi effects ([UI_GUIDELINES.md §7](UI_GUIDELINES.md#7-rtl-and-ltr-behavior)).
+
+## Phase 1 implementation status
+
+`apps/server/prisma/schema.prisma` implements a subset of this design (P1-22, P1-23): `users` (no credential columns until Q-06, Q-11 and Q-12 are decided), `user_profiles`, `games`, `rooms`, `room_members`, `game_sessions`, `game_players`, `game_actions`, `match_results`, `ratings`, `rating_history` and `audit_log`, in snake_case, with UUIDv7 keys from PostgreSQL 18. Migrations: `20261210063927_init` and the data migration `20261210064101_catalog_connect_four`.
+
+- Ordering and idempotency are enforced as designed: primary key `(session_id, seq)` and unique `(session_id, action_id)`; an action is stored only when `last_seq` advances from `seq − 1` (P1-37).
+- Room codes are unique for the table's lifetime; the partial unique index of §3.3 needs a hand-written migration later.
+- No rating is written in Phase 1: every session has `rated = false` (P1-28).
+- Not created yet: user settings, refresh-token sessions, friends, chat, reports and moderation.

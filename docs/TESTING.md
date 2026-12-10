@@ -1,0 +1,48 @@
+# Testing guide
+
+What runs, where it runs and how to run it. The strategy behind it is in [TESTING_STRATEGY.md](TESTING_STRATEGY.md); this guide describes the suites that exist after Phase 1.
+
+## 1. Rules
+
+- A test that cannot run (missing service, SDK or operating system) is reported as **skipped** or **blocked**, never as passed.
+- Every bug found gets a regression test. Examples from Phase 1: the Tailwind source glob that left the board's buttons unstyled, the AI test that missed a transient status, and the connection-pool self-deadlock found by SP-07.
+- Game rules are tested without React, a network or a platform: the same engine then runs under all three authorities.
+
+## 2. Suites
+
+| Suite | Location | Runner | Needs |
+|---|---|---|---|
+| Game SDK contracts, session runtime, ChaCha20 RNG (RFC 8439 vector) | `packages/game-sdk/test` | Vitest | Nothing |
+| connect-four rules, serializer, conformance kit, golden log, AI legality and budgets | `games/connect-four/test` | Vitest | Nothing |
+| Protocol schemas, limits, room codes, display-name rules | `packages/protocol/test` | Vitest | Nothing |
+| Session client ordering, offline and LAN authorities, **authority parity** | `packages/net/test` | Vitest | Nothing |
+| i18n (ICU messages, Persian digits, Solar Hijri dates) and platform adapters | `packages/i18n`, `packages/platform` | Vitest | Nothing |
+| Web settings store | `apps/web/src` | Vitest | Nothing |
+| Server configuration and Glicko-2 | `apps/server/test/config.test.ts`, `glicko2.test.ts` | Vitest | Nothing |
+| Server HTTP security, rooms, limits | `apps/server/test/http.test.ts` | Vitest + real HTTP | PostgreSQL 18, Redis 8 |
+| Online authority over Socket.IO: full game, **online parity**, reconnection, restart recovery, socket security | `apps/server/test/online.test.ts` | Vitest + Socket.IO client | PostgreSQL 18, Redis 8 |
+| Web end-to-end (Persian and English, light and dark, keyboard, touch, AI, layout) | `apps/web/e2e` | Playwright | A Chromium-based browser |
+| Desktop smoke test in the real WebView2 | `apps/desktop/scripts/smoke-windows.mjs` | Playwright over CDP | Windows, a desktop build |
+| Translation key parity | `tools/i18n/check-parity.mjs` | Node.js | Nothing |
+| Documentation QA | `tools/docs-qa/run-all.mjs` | Node.js | Network on the first run (installs pinned tools) |
+
+## 3. Authority parity
+
+The same connect-four action sequence (22 moves, seat 1 wins) is played under the offline authority (`LocalAuthority`), the LAN host (`LanHostAuthority` over an in-memory network) and the real online server (NestJS, Socket.IO, PostgreSQL, Redis). The test compares the final state hash stored by the server with the hashes of the other two authorities and compares the final views ([online.test.ts](../apps/server/test/online.test.ts)).
+
+## 4. Integration tests and services
+
+`apps/server/test/global-setup.ts` connects to `TEST_DATABASE_URL` and `TEST_REDIS_URL` (defaults: the Docker Compose services, database `patriki_test`, Redis database 1) and applies the migrations. If either service is unreachable it prints a warning and the integration suites are **skipped**. CI starts both services as job containers.
+
+## 5. Commands
+
+```bash
+pnpm test                                               # every Vitest suite through Turborepo
+pnpm --filter @patriki/server test                      # server only (start the services first)
+PLAYWRIGHT_CHANNEL=msedge pnpm --filter @patriki/web test:e2e
+node apps/desktop/scripts/smoke-windows.mjs shot.png    # with the desktop app started for CDP (see the script)
+pnpm i18n:check
+pnpm docs:qa
+```
+
+The Playwright configuration serves the production build on `127.0.0.1:4317` and never reuses a server that is already listening, so a busy port fails loudly instead of testing another application.

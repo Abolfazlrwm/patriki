@@ -409,3 +409,12 @@ These targets make the architecture testable. All numeric values are **Assumptio
 | Localizability | 100% key parity `fa`/`en`; correct RTL | Logical CSS, i18n checks | CI key check; visual snapshots in both directions |
 | Portability | Same UI on Windows, macOS, Linux, Android; iOS possible | D-04 single app; platform ports | Per-platform smoke tests; support-status vocabulary |
 | Maintainability | No dependency-rule violations; one engine per game | D-27 rules; package introduction schedule | `dependency-cruiser` gate |
+
+## Phase 1 implementation status
+
+What was built differs from this design in recorded, reversible ways ([DECISION_LOG.md](phase-1/DECISION_LOG.md)):
+
+- **Platform adapters** live in one package, `@patriki/platform`, with `./tauri` and `./capacitor` entries, and the web app picks one at runtime instead of through a build-time alias (P1-03, P1-13).
+- **The server uses the shared authority core**: `apps/server` imports `@patriki/net/authority` (only that entry), so the online server, the LAN host and the offline device run the same `SessionHost` (P1-10). The §7.3 row for `apps/server` is read with this exception.
+- **Boundaries are enforced** by `.dependency-cruiser.cjs` (`pnpm deps:check`): the rules of §8.1 plus "apps reach games only through the generated registries" and "the server uses only the authority entry of net".
+- **One server instance per session** in Phase 1: the Redis Streams adapter is wired, but session ownership across instances is future work (P1-25, [SP-07](spikes/SP-07.md)).
