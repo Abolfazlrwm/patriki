@@ -1,0 +1,43 @@
+{
+  "name": "@patriki/web",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "The patriki React application (browser target; wrapped by the Tauri and Capacitor shells).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@patriki/game-connect-four": "workspace:*",
+    "@patriki/game-sdk": "workspace:*",
+    "@patriki/i18n": "workspace:*",
+    "@patriki/net": "workspace:*",
+    "@patriki/platform": "workspace:*",
+    "@patriki/protocol": "workspace:*",
+    "@patriki/ui": "workspace:*",
+    "i18next": "27.2.11",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-i18next": "18.0.3",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@patriki/config": "workspace:*",
+    "@playwright/test": "1.65.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "6.3.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "catalog:",
+    "vite": "8.4.1",
+    "vitest": "catalog:"
+  }
+}

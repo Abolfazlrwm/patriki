@@ -15,5 +15,6 @@
   "connect-four.disc.0": "مهرهٔ زعفرانی",
   "connect-four.disc.1": "مهرهٔ اناری",
   "connect-four.cell.empty": "خالی",
-  "connect-four.keyboard-help": "با کلیدهای جهت‌نمای چپ و راست ستون را انتخاب کنید و سپس با Enter یا Space مهره را بیندازید."
+  "connect-four.keyboard-help": "با کلیدهای جهت‌نمای چپ و راست ستون را انتخاب کنید و سپس با Enter یا Space مهره را بیندازید.",
+  "connect-four.players.label": "بازیکنان"
 }

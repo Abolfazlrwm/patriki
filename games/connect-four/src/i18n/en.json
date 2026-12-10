@@ -15,5 +15,6 @@
   "connect-four.disc.0": "Saffron disc",
   "connect-four.disc.1": "Pomegranate disc",
   "connect-four.cell.empty": "empty",
-  "connect-four.keyboard-help": "Use the left and right arrow keys to choose a column, then press Enter or Space to drop a disc."
+  "connect-four.keyboard-help": "Use the left and right arrow keys to choose a column, then press Enter or Space to drop a disc.",
+  "connect-four.players.label": "Players"
 }

@@ -1,5 +1,5 @@
 {
-  "extends": "@patriki/config/tsconfig.base.json",
+  "extends": "@patriki/config/tsconfig.react.json",
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "dist",

@@ -45,5 +45,13 @@
   "status.loading": "Loading…",
   "error.generic": "Something went wrong.",
   "error.retry": "Try again",
-  "footer.license": "Open source under the Apache License 2.0"
+  "footer.license": "Open source under the Apache License 2.0",
+  "game.mode.unavailable": "This game cannot be played on this device yet.",
+  "game.result.youWin": "You win!",
+  "game.result.youResigned": "You resigned.",
+  "game.result.aborted": "The game was stopped.",
+  "game.error.aiFailed": "The computer ran into a problem and played a simple move instead.",
+  "game.error.stalled": "This game cannot continue. Please start a new game.",
+  "error.loadGame": "The game could not be loaded.",
+  "error.notFound": "This game does not exist."
 }

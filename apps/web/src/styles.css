@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+@import '@patriki/ui/styles.css';
+
+/* Workspace sources that contain Tailwind classes. Point at files, not at a wildcard directory:
+   a directory-only wildcard matched nothing and once left the board's column buttons unstyled. */
+@source '../../../packages/ui/src';
+@source '../../../games/*/src/renderer/**/*.tsx';
+
+body {
+  min-height: 100dvh;
+}

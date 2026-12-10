@@ -5,6 +5,9 @@
   "license": "Apache-2.0",
   "description": "connect-four (public name: Four in a Row): engine, AI, strings and renderer.",
   "type": "module",
+  "patriki": {
+    "game": true
+  },
   "exports": {
     ".": {
       "source": "./src/index.ts",
@@ -25,6 +28,11 @@
       "source": "./src/i18n/index.ts",
       "types": "./dist/i18n/index.d.ts",
       "default": "./dist/i18n/index.js"
+    },
+    "./renderer": {
+      "source": "./src/renderer/index.ts",
+      "types": "./dist/renderer/index.d.ts",
+      "default": "./dist/renderer/index.js"
     }
   },
   "files": [
@@ -43,6 +51,16 @@
     "@patriki/config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react": "catalog:",
+    "react": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   }
 }

@@ -45,5 +45,13 @@
   "status.loading": "در حال بارگذاری…",
   "error.generic": "مشکلی پیش آمد.",
   "error.retry": "دوباره تلاش کنید",
-  "footer.license": "متن‌باز با مجوز Apache 2.0"
+  "footer.license": "متن‌باز با مجوز Apache 2.0",
+  "game.mode.unavailable": "این بازی هنوز روی این دستگاه در دسترس نیست.",
+  "game.result.youWin": "شما برنده شدید!",
+  "game.result.youResigned": "شما تسلیم شدید.",
+  "game.result.aborted": "بازی متوقف شد.",
+  "game.error.aiFailed": "رایانه به مشکل خورد و به‌جای آن یک حرکت ساده انجام داد.",
+  "game.error.stalled": "این بازی نمی‌تواند ادامه پیدا کند. لطفاً یک بازی تازه شروع کنید.",
+  "error.loadGame": "بازی بارگذاری نشد.",
+  "error.notFound": "این بازی وجود ندارد."
 }

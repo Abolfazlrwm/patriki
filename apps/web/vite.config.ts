@@ -1,0 +1,53 @@
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
+import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
+
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
+
+/**
+ * Content Security Policy for production builds (SECURITY.md). Development builds skip it because
+ * Vite's hot reload injects inline scripts. Inline style attributes are allowed for layout values.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "img-src 'self' data:",
+  "worker-src 'self' blob:",
+  "connect-src 'self' ws: wss:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join('; ');
+
+function contentSecurityPolicy(): Plugin {
+  return {
+    name: 'patriki-csp',
+    apply: 'build',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP },
+        injectTo: 'head-prepend',
+      },
+    ],
+  };
+}
+
+// Workspace packages are consumed from their TypeScript sources ("source" export condition).
+export default defineConfig({
+  plugins: [react(), tailwindcss(), contentSecurityPolicy()],
+  define: { __APP_VERSION__: JSON.stringify(version) },
+  resolve: { conditions: ['source', ...defaultClientConditions] },
+  worker: { format: 'es' },
+  // Relative asset URLs so the same build works on http(s), tauri:// and https://localhost (Capacitor).
+  base: './',
+  build: { target: 'es2023', sourcemap: true },
+  // Dedicated ports (not Vite's defaults) so another local project can never be mistaken for this one.
+  server: { host: '127.0.0.1', port: 5317, strictPort: true },
+  preview: { host: '127.0.0.1', port: 4317, strictPort: true },
+});
