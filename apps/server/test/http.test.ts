@@ -61,7 +61,7 @@ describe.skipIf(!integration)('HTTP API (PostgreSQL 18 + Redis)', () => {
     expect(body.games).toContainEqual(
       expect.objectContaining({ id: 'connect-four', players: { min: 2, max: 2 }, rankable: true }),
     );
-    expect(body.games).toHaveLength(8);
+    expect(body.games).toHaveLength(17);
     expect(body.games.map((game) => game.id)).not.toContain('ludo');
   });
 

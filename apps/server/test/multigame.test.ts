@@ -1,14 +1,23 @@
 /**
- * The eight online MVP games through the real server: two guests create and join a room by code,
+ * Every online game through the real server: two guests create and join a room by code,
  * connect two independent Socket.IO clients, and play. Each client chooses its moves with that
  * game's AI from its own view only (what a real client sees), so hidden information is exercised
  * exactly as in a real match. Long games are ended by a resignation after a number of plies.
  */
+import { aiFactory as backgammonAi } from '@patriki/game-backgammon/ai';
 import { aiFactory as battleshipAi } from '@patriki/game-battleship/ai';
 import { aiFactory as checkersAi } from '@patriki/game-checkers/ai';
 import { aiFactory as chessAi } from '@patriki/game-chess/ai';
 import { aiFactory as connectFourAi } from '@patriki/game-connect-four/ai';
+import { aiFactory as dominoesAi } from '@patriki/game-dominoes/ai';
+import { aiFactory as dotsAndBoxesAi } from '@patriki/game-dots-and-boxes/ai';
+import { aiFactory as goAi } from '@patriki/game-go/ai';
 import { aiFactory as gomokuAi } from '@patriki/game-gomoku/ai';
+import { aiFactory as hexAi } from '@patriki/game-hex/ai';
+import { aiFactory as mancalaAi } from '@patriki/game-mancala/ai';
+import { aiFactory as mastermindAi } from '@patriki/game-mastermind/ai';
+import { aiFactory as nimAi } from '@patriki/game-nim/ai';
+import { aiFactory as quoridorAi } from '@patriki/game-quoridor/ai';
 import { aiFactory as reversiAi } from '@patriki/game-reversi/ai';
 import { aiFactory as rpsAi } from '@patriki/game-rock-paper-scissors/ai';
 import { aiFactory as ticTacToeAi } from '@patriki/game-tic-tac-toe/ai';
@@ -49,6 +58,16 @@ const SPECS: readonly Spec[] = [
   { gameId: 'reversi', ai: reversiAi, resignAfter: 12 },
   { gameId: 'checkers', ai: checkersAi, resignAfter: 12 },
   { gameId: 'chess', ai: chessAi, resignAfter: 12 },
+  // 0.3.0
+  { gameId: 'nim', ai: nimAi, resignAfter: Infinity },
+  { gameId: 'mastermind', ai: mastermindAi, resignAfter: Infinity },
+  { gameId: 'dominoes', ai: dominoesAi, resignAfter: Infinity },
+  { gameId: 'mancala', ai: mancalaAi, resignAfter: 16 },
+  { gameId: 'dots-and-boxes', ai: dotsAndBoxesAi, resignAfter: 16 },
+  { gameId: 'backgammon', ai: backgammonAi, resignAfter: 12 },
+  { gameId: 'hex', ai: hexAi, resignAfter: 12 },
+  { gameId: 'quoridor', ai: quoridorAi, resignAfter: 12 },
+  { gameId: 'go', ai: goAi, resignAfter: 12 },
 ];
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -132,7 +151,7 @@ async function playOut(players: readonly [Player, Player], spec: Spec): Promise<
   throw new Error(`${spec.gameId} did not finish`);
 }
 
-describe.skipIf(!integration)('eight online games with two independent clients through the server', () => {
+describe.skipIf(!integration)('every online game with two independent clients through the server', () => {
   let server: RunningServer;
   let alice: Guest;
   let bob: Guest;
@@ -150,11 +169,16 @@ describe.skipIf(!integration)('eight online games with two independent clients t
     await server.close();
   });
 
-  it('lists exactly the eight online games in the public catalog', async () => {
+  it('lists exactly the online games in the public catalog', async () => {
     const { body } = await api<{ games: { id: string }[] }>(server.url, '/games');
     expect(body.games.map((game) => game.id).sort()).toEqual(SPECS.map((spec) => spec.gameId).sort());
     const offline = await api(server.url, '/rooms', { token: alice.token, body: { gameId: 'ludo' } });
     expect(offline.status).toBe(404);
+    // Real-time and solo games are never offered online.
+    for (const gameId of ['snake', 'klondike', 'hearts']) {
+      const refused = await api(server.url, '/rooms', { token: alice.token, body: { gameId } });
+      expect(refused.status).toBe(404);
+    }
   });
 
   for (const spec of SPECS) {
@@ -219,6 +243,28 @@ describe.skipIf(!integration)('eight online games with two independent clients t
       (state) => ((state.view?.['rounds'] as unknown[] | undefined)?.length ?? 0) === 1,
     );
     expect(JSON.stringify(b.client.state.view?.['rounds'])).toContain('scissors');
+  }, 60_000);
+
+  it('mastermind never sends the secret code to the code-breaker before the game ends', async () => {
+    const room = await openRoom(server.url, alice, bob, 'mastermind');
+    const a = await connect(server.url, alice, room.sessionId);
+    const b = await connect(server.url, bob, room.sessionId);
+    sockets.push(a.socket, b.socket);
+    const pegs = Number(a.client.state.view?.['pegs']);
+    const colors = Number(a.client.state.view?.['colors']);
+    const code = Array.from({ length: pegs }, (_, index) => (colors - 1 - index + colors) % colors);
+    a.client.dispatch({ type: 'set', code });
+    await waitForState(b.client, (state) => state.view?.['phase'] === 'guessing');
+    expect(a.client.state.view?.['secret']).toEqual(code);
+    expect(b.client.state.view?.['secret']).toBeNull();
+    expect(JSON.stringify(b.received)).not.toContain(`"secret":${JSON.stringify(code)}`);
+    // Once the game is over the code is revealed to both.
+    const left = await api(server.url, `/rooms/${room.roomId}/leave`, { token: bob.token, body: {} });
+    expect(left.status).toBe(200);
+    const final = await waitForState(a.client, (state) => state.status === 'finished');
+    expect(final.result?.placements).toEqual(
+      expect.arrayContaining([expect.objectContaining({ seat: 0, rank: 1 })]),
+    );
   }, 60_000);
 
   it('rejects actions out of turn, duplicates and invalid moves without changing the game', async () => {
