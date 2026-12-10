@@ -1,40 +1,99 @@
-# Run from the repository root, as the current user. Never install over an existing user copy.
+# Installs the NSIS build into a new test folder as the current user, checks it, and uninstalls it.
+# Run from the repository root. Never installs over an existing user copy of patriki.
+#   -Target <dir>     test folder (default .cache\windows-install-check; may contain spaces or
+#                     non-ASCII characters)
+#   -Shortcuts        let the installer create its Start Menu shortcut and check it (removed again by
+#                     the uninstaller); by default /NS keeps the user's Start Menu untouched
+#   -Upgrade          install -OldInstaller first, then install the new build over it and check
+#                     that stored settings survive (uses a dedicated WebView profile in .cache)
+param(
+  [string]$Target = '',
+  [string]$Installer = '',
+  [switch]$Shortcuts,
+  [switch]$Upgrade,
+  [string]$OldInstaller = '',
+  [string]$OldVersion = '0.2.0'
+)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path .).Path
 if (!(Test-Path "$root\apps\desktop\src-tauri\tauri.conf.json")) { throw 'Run in the patriki workspace.' }
-$target = "$root\.cache\windows-install-check"
-$installer = "$root\apps\desktop\src-tauri\target\release\bundle\nsis\patriki_0.3.0_x64-setup.exe"
+$version = '0.3.0'
+if (!$Target) { $Target = "$root\.cache\windows-install-check" }
+if (!$Installer) { $Installer = "$root\apps\desktop\src-tauri\target\release\bundle\nsis\patriki_${version}_x64-setup.exe" }
+if (!$OldInstaller) { $OldInstaller = "$root\apps\desktop\src-tauri\target\release\bundle\nsis\patriki_${OldVersion}_x64-setup.exe" }
 $keys = @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\patriki',
   'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\patriki',
   'HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\patriki',
   'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\patriki')
+$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'patriki.lnk'
 $existing = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
   'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'patriki'
-if ($existing -or ($keys | Where-Object { Test-Path $_ }) -or (Test-Path $target)) { throw 'Existing patriki installation or test directory: not proceeding.' }
-if (!(Test-Path $installer)) { throw 'Build the default NSIS installer first.' }
-function Install-TestCopy {
-  $process = Start-Process -Wait -PassThru -FilePath $installer -ArgumentList "/S /NS /D=$target"
+if ($existing -or ($keys | Where-Object { Test-Path $_ }) -or (Test-Path -LiteralPath $Target) -or (Test-Path -LiteralPath $shortcut)) { throw 'Existing patriki installation, shortcut or test directory: not proceeding.' }
+if (!(Test-Path -LiteralPath $Installer)) { throw 'Build the default NSIS installer first.' }
+if ($Upgrade -and !(Test-Path -LiteralPath $OldInstaller)) { throw "Old installer not found: $OldInstaller" }
+$env:PATRIKI_INSTALL_DIR = $Target
+
+function Install-Copy([string]$setup, [string]$expected) {
+  $arguments = if ($Shortcuts) { "/S /D=$Target" } else { "/S /NS /D=$Target" }
+  $process = Start-Process -Wait -PassThru -FilePath $setup -ArgumentList $arguments
   if ($process.ExitCode -ne 0) { throw "Installer returned $($process.ExitCode)" }
   $registration = $keys | Where-Object { Test-Path $_ } | ForEach-Object {Get-ItemProperty $_} | Select-Object -First 1
-  if (!$registration -or $registration.InstallLocation.Trim('"') -ne $target -or $registration.DisplayVersion -ne '0.3.0' -or $registration.Publisher -ne 'patriki contributors') { throw 'Unexpected installer identity or location.' }
+  if (!$registration -or $registration.InstallLocation.Trim('"') -ne $Target -or $registration.DisplayVersion -ne $expected -or $registration.Publisher -ne 'patriki contributors') { throw 'Unexpected installer identity or location.' }
   foreach ($file in 'patriki-desktop.exe','uninstall.exe','LICENSE','NOTICE','THIRD_PARTY_NOTICES.txt') {
-    if (!(Test-Path "$target\$file")) { throw "Missing packaged file: $file" }
+    if (!(Test-Path -LiteralPath (Join-Path $Target $file))) { throw "Missing packaged file: $file" }
   }
 }
-try {
-  Install-TestCopy
-  Write-Output 'PASS clean current-user installation, metadata and notices'
-  node apps/desktop/scripts/windows-release.mjs installed
-  if ($LASTEXITCODE -ne 0) { throw 'Installed WebView checks failed.' }
-  Install-TestCopy
-  Write-Output 'PASS same-version install over existing copy'
-} finally {
-  # Only run the uninstaller we just installed into our previously nonexistent workspace directory.
-  if (Test-Path "$target\uninstall.exe") {
-    $process = Start-Process -Wait -PassThru -FilePath "$target\uninstall.exe" -ArgumentList '/S'
-    if ($process.ExitCode -ne 0) { throw "Uninstaller returned $($process.ExitCode)" }
-    for ($i=0; $i -lt 40 -and (Test-Path "$target\patriki-desktop.exe"); $i++) { Start-Sleep -Milliseconds 250 }
-    if ((Test-Path "$target\patriki-desktop.exe") -or ($keys | Where-Object { Test-Path $_ })) { throw 'Uninstall left binaries or registration.' }
-    Write-Output 'PASS uninstall removed the application and uninstall registration'
+
+function Assert-Contents {
+  # Only the application, its uninstaller and the license texts are installed: no source maps,
+  # environment files, test fixtures or debug symbols.
+  $files = Get-ChildItem -LiteralPath $Target -Recurse -File | ForEach-Object { $_.FullName.Substring($Target.Length + 1) } | Sort-Object
+  $expected = @('LICENSE','NOTICE','THIRD_PARTY_NOTICES.txt','patriki-desktop.exe','uninstall.exe') | Sort-Object
+  if (Compare-Object $files $expected) { throw "Unexpected installed files: $($files -join ', ')" }
+  $info = (Get-Item -LiteralPath (Join-Path $Target 'patriki-desktop.exe')).VersionInfo
+  if ($info.ProductVersion -ne $version -or $info.FileVersion -ne $version -or $info.ProductName -ne 'patriki' -or $info.CompanyName -ne 'patriki contributors') { throw 'Unexpected executable version metadata.' }
+  if ($Shortcuts) {
+    if (!(Test-Path -LiteralPath $shortcut)) { throw 'Start Menu shortcut missing.' }
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+    if ($link.TargetPath -ne (Join-Path $Target 'patriki-desktop.exe')) { throw "Shortcut points to $($link.TargetPath)" }
   }
+}
+
+$upgradeProfile = "$root\.cache\windows-profile-upgrade"
+try {
+  if ($Upgrade) {
+    if (Test-Path -LiteralPath $upgradeProfile) { Remove-Item -LiteralPath $upgradeProfile -Recurse -Force }
+    New-Item -ItemType Directory -Path $upgradeProfile | Out-Null
+    $env:PATRIKI_UPGRADE_PROFILE = $upgradeProfile
+    $env:PATRIKI_OLD_VERSION = $OldVersion
+    Install-Copy $OldInstaller $OldVersion
+    Write-Output "PASS clean installation of the old version $OldVersion"
+    node apps/desktop/scripts/windows-release.mjs upgrade-before
+    if ($LASTEXITCODE -ne 0) { throw 'Old-version WebView checks failed.' }
+    Install-Copy $Installer $version
+    Assert-Contents
+    Write-Output "PASS upgrade $OldVersion -> $version in place: registration, version metadata and contents"
+    node apps/desktop/scripts/windows-release.mjs upgrade-after
+    if ($LASTEXITCODE -ne 0) { throw 'Upgraded WebView checks failed.' }
+  } else {
+    Install-Copy $Installer $version
+    Assert-Contents
+    Write-Output 'PASS clean current-user installation, metadata, executable version, contents and notices'
+    node apps/desktop/scripts/windows-release.mjs installed
+    if ($LASTEXITCODE -ne 0) { throw 'Installed WebView checks failed.' }
+    Install-Copy $Installer $version
+    Write-Output 'PASS same-version install over existing copy'
+  }
+} finally {
+  # Only run the uninstaller we just installed into our previously nonexistent test directory.
+  $uninstaller = Join-Path $Target 'uninstall.exe'
+  if (Test-Path -LiteralPath $uninstaller) {
+    $process = Start-Process -Wait -PassThru -FilePath $uninstaller -ArgumentList '/S'
+    if ($process.ExitCode -ne 0) { throw "Uninstaller returned $($process.ExitCode)" }
+    for ($i=0; $i -lt 40 -and (Test-Path -LiteralPath (Join-Path $Target 'patriki-desktop.exe')); $i++) { Start-Sleep -Milliseconds 250 }
+    if ((Test-Path -LiteralPath (Join-Path $Target 'patriki-desktop.exe')) -or ($keys | Where-Object { Test-Path $_ })) { throw 'Uninstall left binaries or registration.' }
+    if (Test-Path -LiteralPath $shortcut) { throw 'Uninstall left the Start Menu shortcut.' }
+    Write-Output 'PASS uninstall removed the application, its registration and shortcut'
+  }
+  if (Test-Path -LiteralPath $upgradeProfile) { Remove-Item -LiteralPath $upgradeProfile -Recurse -Force }
 }

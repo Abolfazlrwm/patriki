@@ -11,22 +11,27 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
 
 const mode = process.argv[2];
-if (process.platform !== 'win32' || !['installed', 'lab'].includes(mode))
-  throw new Error('Expected installed or lab on Windows');
+const MODES = ['installed', 'lab', 'upgrade-before', 'upgrade-after'];
+if (process.platform !== 'win32' || !MODES.includes(mode))
+  throw new Error(`Expected one of ${MODES.join(', ')} on Windows`);
 const root = process.cwd();
-const exe = join(
-  root,
-  '.cache',
-  mode === 'lab' ? 'patriki-account-lab.exe' : 'windows-install-check/patriki-desktop.exe',
-);
+// The installed copy lives in a test folder (overridable, for example to test a non-ASCII path).
+const installDir = process.env.PATRIKI_INSTALL_DIR ?? join(root, '.cache', 'windows-install-check');
+const exe =
+  mode === 'lab' ? join(root, '.cache', 'patriki-account-lab.exe') : join(installDir, 'patriki-desktop.exe');
 if (!existsSync(exe)) throw new Error('Build or install the requested executable first');
-const profile = mkdtempSync(join(root, '.cache', 'windows-profile-'));
+// Upgrade checks reuse one WebView profile across the old and the new version.
+const upgradeProfile = process.env.PATRIKI_UPGRADE_PROFILE;
+if (mode.startsWith('upgrade') && !upgradeProfile) throw new Error('Set PATRIKI_UPGRADE_PROFILE');
+const profile = mode.startsWith('upgrade')
+  ? upgradeProfile
+  : mkdtempSync(join(root, '.cache', 'windows-profile-'));
 let active;
 let browser;
 let service;
 let code;
 const check = (label) => console.log(`PASS ${label}`);
-async function launch(requirePersian = false) {
+async function launch(requirePersian = false, keepLanguage = false) {
   const reserve = createServer();
   reserve.listen(0, '127.0.0.1');
   await once(reserve, 'listening');
@@ -59,7 +64,7 @@ async function launch(requirePersian = false) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   expect(new URL(page.url()).origin).toBe('http://tauri.localhost');
   if (requirePersian) await expect(page.locator('html')).toHaveAttribute('lang', 'fa');
-  if ((await page.locator('html').getAttribute('lang')) !== 'en')
+  if (!keepLanguage && (await page.locator('html').getAttribute('lang')) !== 'en')
     await page.getByRole('button', { name: 'English' }).click();
   return page;
 }
@@ -273,8 +278,46 @@ async function lab() {
   await expect(status()).toContainText('session has expired');
   check('logout, controlled recovery, new password, network failure and local credential clearing');
 }
+/** Old version: choose Persian (a stored setting) and confirm the old version number. */
+async function upgradeBefore() {
+  const page = await launch(false, true);
+  if ((await page.locator('html').getAttribute('lang')) !== 'fa')
+    await page.getByRole('button', { name: 'فارسی' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await goto(page, '/about');
+  const version = process.env.PATRIKI_OLD_VERSION ?? '0.2.0';
+  await expect(page.getByRole('textbox')).toHaveValue(
+    new RegExp(`^patriki ${version.replaceAll('.', '\\.')} \\| tauri \\| fa \\|`),
+  );
+  check(`old version ${version} installed, Persian chosen`);
+}
+/** New version over the old one: the stored language survives, the new build runs, and a favorite is kept. */
+async function upgradeAfter() {
+  const page = await launch(true, true);
+  await goto(page, '/about');
+  await expect(page.getByRole('textbox')).toHaveValue(/^patriki 0\.3\.0 \| tauri \| fa \|/);
+  await goto(page, '/games');
+  await expect(page.locator('[data-testid^="game-card-"]')).toHaveCount(30);
+  await page.getByTestId('favorite-go').click();
+  await expect(page.getByTestId('favorite-go')).toHaveAttribute('aria-pressed', 'true');
+  await stop();
+  const again = await launch(true, true);
+  await goto(again, '/games');
+  await expect(again.getByTestId('favorite-go')).toHaveAttribute('aria-pressed', 'true');
+  await goto(again, '/play/go');
+  await again.getByTestId('start-game').click();
+  await again.getByTestId('go-point-40').click();
+  await expect(again.locator('[data-testid^="go-point-"][data-value="1"]')).toHaveCount(1, {
+    timeout: 15000,
+  });
+  check(
+    'upgrade kept the Persian setting, runs 0.3.0 with 30 games, keeps a new favorite and the Go AI replies',
+  );
+}
 try {
   if (mode === 'lab') await lab();
+  else if (mode === 'upgrade-before') await upgradeBefore();
+  else if (mode === 'upgrade-after') await upgradeAfter();
   else await installed();
 } finally {
   await stop();
