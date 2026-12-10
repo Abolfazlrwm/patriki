@@ -1,16 +1,23 @@
-import { Card, SegmentedControl } from '@patriki/ui';
+import { Button, Card, SegmentedControl } from '@patriki/ui';
 import { directionOf } from '@patriki/i18n';
 import type { Translate } from '../translate';
+import type { ProgressHook } from '../progress';
 import type { SettingsHook, ThemePreference } from '../settings';
 
 export function SettingsScreen({
   t,
   useSettings,
+  useProgress,
 }: {
   readonly t: Translate;
   readonly useSettings: SettingsHook;
+  readonly useProgress: ProgressHook;
 }) {
   const { locale, theme, digits, update } = useSettings();
+  const played = useProgress((store) =>
+    Object.values(store.stats).reduce((sum, stats) => sum + stats.played, 0),
+  );
+  const clearProgress = useProgress((store) => store.clear);
   const direction = directionOf(locale);
   return (
     <div className="space-y-6">
@@ -59,6 +66,18 @@ export function SettingsScreen({
             ]}
           />
         </div>
+      </Card>
+      <Card className="space-y-3" data-testid="settings-progress">
+        <h2 className="font-bold">{t('settings.progress')}</h2>
+        <p className="text-muted-foreground">{t('settings.progress.summary', { count: played })}</p>
+        <Button
+          variant="secondary"
+          disabled={played === 0}
+          onClick={clearProgress}
+          data-testid="settings-clear-progress"
+        >
+          {t('settings.progress.clear')}
+        </Button>
       </Card>
     </div>
   );

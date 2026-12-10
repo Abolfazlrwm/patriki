@@ -19,6 +19,7 @@ import { minutesLabel, playerCountLabel } from '../games/catalog';
 import { useLocalGame, type GameAction } from '../game/useLocalGame';
 import { gameModules } from '../games/registry.generated';
 import { useGameModule } from '../games/useGameModule';
+import type { HistoryEntry, Outcome, ProgressHook } from '../progress';
 import { hrefOf } from '../router';
 
 /**
@@ -45,6 +46,9 @@ export interface GameScreenProps {
   readonly availability: ModeAvailability;
   /** Called when a game starts (recently played list). */
   readonly onStart?: (gameId: string) => void;
+  /** Called once when an offline game finishes (local statistics). */
+  readonly onResult?: (entry: HistoryEntry) => void;
+  readonly useProgress: ProgressHook;
 }
 
 export function GameScreen(props: GameScreenProps) {
@@ -92,6 +96,7 @@ function LoadedGameScreen({ module, ...props }: GameScreenProps & { readonly mod
   const { t, direction, availability } = props;
   const { metadata } = module;
   const { game, retry } = useGameModule(module);
+  const record = props.useProgress((store) => store.stats[metadata.id]);
   const modes = availableModes(metadata);
   const [setup, setSetup] = useState<Setup>({
     mode: modes[0] ?? 'ai',
@@ -207,6 +212,17 @@ function LoadedGameScreen({ module, ...props }: GameScreenProps & { readonly mod
         {setup.mode === 'local' && metadata.hiddenInformation && (
           <p className="rounded-ui bg-surface-raised p-3 text-sm">{t('game.privacy.notice')}</p>
         )}
+        {record && record.played > 0 && (
+          <p className="text-sm text-muted-foreground" data-testid="game-record">
+            {t('progress.record', {
+              played: record.played,
+              won: record.won,
+              lost: record.lost,
+              drawn: record.drawn,
+            })}
+            {record.best !== null && ` · ${t('progress.best', { score: record.best })}`}
+          </p>
+        )}
         <details className="rounded-ui bg-surface-raised p-3">
           <summary className="cursor-pointer font-semibold">{t('game.rules')}</summary>
           <p className="mt-2 text-muted-foreground">{t(metadata.rulesKey)}</p>
@@ -235,6 +251,30 @@ function LoadedGameScreen({ module, ...props }: GameScreenProps & { readonly mod
       </Card>
     </div>
   );
+}
+
+/**
+ * How a finished offline game counts in the local statistics: solo games by their own win flag and
+ * score, games against the computer from seat 0's placement, and local multiplayer only as played.
+ * Aborted games are not counted.
+ */
+export function localOutcome(
+  state: SessionClientState<unknown>,
+  mode: LocalMode,
+): { readonly outcome: Outcome; readonly score: number | null } | null {
+  const { result } = state;
+  if (!result || result.outcome === 'aborted') return null;
+  if (mode === 'local') return { outcome: 'played', score: null };
+  if (mode === 'solo') {
+    const score = result.stats?.['score'];
+    return {
+      outcome: result.stats?.['won'] === true ? 'won' : 'lost',
+      score: typeof score === 'number' ? score : null,
+    };
+  }
+  if (result.outcome === 'draw') return { outcome: 'draw', score: null };
+  const mine = result.placements.find((placement) => placement.seat === 0);
+  return { outcome: mine?.rank === 1 ? 'won' : 'lost', score: null };
 }
 
 /** Seats for an offline game. Display names here are placeholders; the UI shows localized names. */
@@ -352,6 +392,7 @@ function PlayScreen({
   setup,
   config,
   onExit,
+  onResult,
 }: PlayScreenProps) {
   const [gameKey, setGameKey] = useState(0);
   const players = useMemo(() => buildPlayers(setup), [setup]);
@@ -377,6 +418,14 @@ function PlayScreen({
   useEffect(() => {
     if (finished) resultRef.current?.focus();
   }, [finished]);
+  // Count each finished game once in the local statistics.
+  const recordedKey = useRef<number | null>(null);
+  useEffect(() => {
+    if (!finished || !state || recordedKey.current === gameKey) return;
+    recordedKey.current = gameKey;
+    const counted = localOutcome(state, setup.mode);
+    if (counted) onResult?.({ gameId: metadata.id, mode: setup.mode, ...counted, at: Date.now() });
+  }, [finished, state, gameKey, setup.mode, metadata.id, onResult]);
 
   const computers = players.filter((player) => player.kind === 'ai').length;
   const nameOf = (seat: number) => {
@@ -477,7 +526,7 @@ function PlayScreen({
               <Button data-testid="play-again" onClick={() => setGameKey((key) => key + 1)}>
                 {t('game.playAgain')}
               </Button>
-              <Button variant="secondary" onClick={onExit}>
+              <Button variant="secondary" onClick={onExit} data-testid="change-settings">
                 {t('game.changeSettings')}
               </Button>
               <a

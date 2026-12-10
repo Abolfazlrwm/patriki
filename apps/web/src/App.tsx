@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Spinner } from '@patriki/ui';
 import { useTranslation } from 'react-i18next';
 import type { ModeAvailability } from './games/catalog';
+import type { ProgressHook } from './progress';
 import type { RecentHook } from './recent';
 import { hrefOf, useRoute, type Route } from './router';
 import { AboutScreen } from './screens/AboutScreen';
@@ -73,10 +74,12 @@ export function App({
   platform,
   useSettings,
   useRecent,
+  useProgress,
 }: {
   readonly platform: PlatformServices;
   readonly useSettings: SettingsHook;
   readonly useRecent: RecentHook;
+  readonly useProgress: ProgressHook;
 }) {
   const theme = useDocumentSettings(useSettings);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
@@ -86,12 +89,14 @@ export function App({
   const locale: Locale = useSettings((settings) => settings.locale);
   const update = useSettings((settings) => settings.update);
   const addRecent = useRecent((store) => store.add);
+  const recordResult = useProgress((store) => store.record);
   const availability = modeAvailability(platform);
   const accounts = platform.device.shell === 'browser' || !!platform.accounts;
   const section: Route['name'] = route.name === 'play' ? 'games' : route.name;
 
   let content: ReactNode;
-  if (route.name === 'settings') content = <SettingsScreen t={t} useSettings={useSettings} />;
+  if (route.name === 'settings')
+    content = <SettingsScreen t={t} useSettings={useSettings} useProgress={useProgress} />;
   else if (route.name === 'about')
     content = <AboutScreen t={t} platform={platform} locale={locale} online={online} />;
   else if (route.name === 'account')
@@ -101,7 +106,8 @@ export function App({
       ) : (
         <p role="status">{t('account.unavailable')}</p>
       );
-  else if (route.name === 'games') content = <CatalogScreen t={t} availability={availability} />;
+  else if (route.name === 'games')
+    content = <CatalogScreen t={t} availability={availability} useProgress={useProgress} />;
   else if (route.name === 'online')
     content = availability.online ? (
       <OnlineScreen
@@ -128,6 +134,8 @@ export function App({
         reducedMotion={reducedMotion}
         availability={availability}
         onStart={addRecent}
+        onResult={recordResult}
+        useProgress={useProgress}
       />
     );
   } else
@@ -138,6 +146,7 @@ export function App({
         online={online}
         availability={availability}
         useRecent={useRecent}
+        useProgress={useProgress}
       />
     );
 

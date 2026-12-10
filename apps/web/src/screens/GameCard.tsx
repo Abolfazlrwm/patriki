@@ -10,11 +10,16 @@ export function GameCard({
   t,
   availability,
   compact = false,
+  favorite,
+  onToggleFavorite,
 }: {
   readonly module: GameModule;
   readonly t: Translate;
   readonly availability: ModeAvailability;
   readonly compact?: boolean;
+  /** Whether the game is a favourite; the star button shows when `onToggleFavorite` is given. */
+  readonly favorite?: boolean;
+  readonly onToggleFavorite?: (gameId: string) => void;
 }) {
   const { metadata } = module;
   const headingId = `game-${metadata.id}-name`;
@@ -31,7 +36,7 @@ export function GameCard({
         >
           {t(metadata.nameKey).slice(0, 1)}
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h3 id={headingId} className="text-lg font-bold leading-tight">
             {t(metadata.nameKey)}
           </h3>
@@ -39,6 +44,19 @@ export function GameCard({
             {playerCountLabel(metadata, t)} · {minutesLabel(metadata, t)}
           </p>
         </div>
+        {onToggleFavorite && (
+          <button
+            type="button"
+            aria-pressed={favorite === true}
+            aria-label={t(favorite ? 'favorites.remove' : 'favorites.add', { game: t(metadata.nameKey) })}
+            title={t(favorite ? 'favorites.remove' : 'favorites.add', { game: t(metadata.nameKey) })}
+            onClick={() => onToggleFavorite(metadata.id)}
+            data-testid={`favorite-${metadata.id}`}
+            className={`flex size-11 shrink-0 items-center justify-center rounded-full text-2xl hover:bg-surface-raised ${favorite ? 'text-amber-500' : 'text-muted-foreground'}`}
+          >
+            <span aria-hidden="true">{favorite ? '★' : '☆'}</span>
+          </button>
+        )}
       </div>
       {!compact && <p className="text-muted-foreground">{t(metadata.descriptionKey)}</p>}
       <ul className="flex flex-wrap gap-2" aria-label={t('catalog.modes')}>
