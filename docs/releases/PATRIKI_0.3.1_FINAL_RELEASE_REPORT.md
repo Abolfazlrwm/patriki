@@ -17,24 +17,24 @@ local multiplayer, offline mode, localization, favorites, settings and statistic
 - **MSI/NSIS folder conflict (K-1) fixed in the installer template:** the MSI took its folder from
   a registry value that only the NSIS installer writes. A project WiX template now ignores it
   (section 5); a static regression check runs in `pnpm verify` and CI.
-- **MSI (previous build, before the fix):** fresh per-machine install, launch, uninstall, upgrade
-  0.3.0 → 0.3.1 and side-by-side behavior verified with administrator rights.
-- **MSI (final build, with the fix): not installation-tested.** The elevated run was declined at
-  the UAC prompt. A leftover test installation of the previous MSI build is still on the test PC
-  (section 5.3).
+- **MSI (final build, with the fix) — verified** in an elevated run approved by the owner:
+  fresh per-machine install, launch, uninstall, upgrade 0.3.0 → 0.3.1, NSIS and MSI side by side,
+  and both K-1 regression cases; **0 failures**. The leftover test installation from the
+  interrupted earlier run was removed and the saved registry value restored (verified, 5.3).
 - Release engineering: version check, checksum/staging script with signature enforcement,
   migration upgrade check, test-database guard, CI database job, Windows installer smoke test in
   CI, tag-triggered pre-release workflow with optional code signing. **Unsigned.**
 
-**Conclusion: NOT READY — BLOCKERS REMAIN** (one blocker: the elevated MSI run on the final
-build; section 15). No tag or release was created; PR #5 is open and not merged.
+**Conclusion: READY WITH DOCUMENTED LIMITATIONS — APPROVED FOR PRE-RELEASE, PENDING OWNER MERGE
+AND RELEASE AUTHORIZATION** (section 15). No tag or release was created; PR #5 is open and not
+merged.
 
 ## 2. Starting commit and final commit
 
 | Item | Value |
 | --- | --- |
 | Starting commit | `24cd15b` (`main`, after the v0.3.0 release record) |
-| Installer source commit | `236988a` (MSI template fix). Later commits change only test scripts and documentation |
+| Installer source commit | `236988a` (MSI template fix). Later commits change only test scripts, a Prettier ignore entry and documentation |
 | Final commit | head of pull request [#5](https://github.com/Abolfazlrwm/patriki/pull/5); this report is part of the last commit and cannot contain that commit's own hash |
 
 ## 3. Changes implemented
@@ -50,7 +50,8 @@ build; section 15). No tag or release was created; PR #5 is open and not merged.
 | `2e3b426` test(windows) | Upgrade test stores favorite/statistics in 0.3.0 and checks them in 0.3.1; `verify-windows-msi.ps1` |
 | `366e2b8` docs(release) | Plan, report, EN/FA notes, signing and hosting guides, READMEs |
 | `236988a` fix(windows) | **K-1 fix:** project WiX template `apps/desktop/src-tauri/wix/main.wxs`; `pnpm installer:check`; MSI regression cases |
-| later | `-AllowInstalledMsi` for NSIS tests next to an installed MSI; documentation |
+| `c017ec5`, `c01d035`, `bf41b5a` | Prettier ignores the WiX template; `-AllowInstalledMsi` for NSIS tests next to an installed MSI; documentation |
+| final commit | Final MSI results, cleanup and decision in this report and the release notes |
 
 ## 4. Windows NSIS results (final build)
 
@@ -77,6 +78,28 @@ NSIS works next to an installed MSI and leaves it untouched.
 Final installer `patriki_0.3.1_x64_en-US.msi`, 2,183,168 bytes, SHA-256
 `740c9707c7274e0431dde65eeeff9bb0184b66ceba8912eec9774300fee0156f`, unsigned, per-machine
 (`ALLUSERS=1`), UpgradeCode `{10535EC2-D7DB-566F-8558-2F5A266C3AD8}` (unchanged since 0.2.0).
+
+### 5.0 Final MSI build (with the K-1 fix) — verified
+
+Run on 2026-12-11 03:17–03:18 (UTC+03:30), elevated (`CHATIPATI\CMG`, UAC approved by the
+owner), through the local wrapper `.cache/msi-cleanup-and-test.ps1`: uninstall the leftover
+(`/x {560CF4D6-…}`, exit code 0), restore the original registry key, then the committed
+`tools/release/verify-windows-msi.ps1` (unchanged at `bf41b5a`). The tested file
+`target/release/bundle/msi/patriki_0.3.1_x64_en-US.msi` is byte-identical to the staged release
+artifact (SHA-256 `740c9707…0156f`, ProductCode `{3C90CDFD-EAC6-4330-8313-252CE635E622}`).
+Evidence: `.cache/msi-test.log` (74 PASS lines, 0 FAIL lines, `MSI test finished: 0 failure(s)`, wrapper
+exit code 0) and the msiexec verbose logs `.cache/msi-*.log`.
+
+| Test | Result |
+| --- | --- |
+| Fresh install: one HKLM entry, version 0.3.1, publisher `patriki contributors`, `MsiExec.exe /X{3C90CDFD-…}`, `C:\Program Files\patriki\patriki-desktop.exe` version 0.3.1, LICENSE/NOTICE/THIRD_PARTY_NOTICES, Start Menu `Programs\patriki\patriki.lnk`, Public Desktop shortcut, "Uninstall patriki" shortcut in the folder | **Verified** |
+| Installed app starts, keeps running, closes | **Verified** |
+| Uninstall: no entry, executable and shortcuts removed, user app data kept | **Verified** |
+| 0.3.0 MSI install (same checks for 0.3.0) | **Verified** |
+| Upgrade 0.3.0 → 0.3.1: exactly one entry, version 0.3.1, executable 0.3.1, shortcuts; upgraded app starts and closes | **Verified** |
+| Uninstall after the upgrade (exit code 0): entry, executable, shortcuts removed; user data kept | **Verified** |
+| **K-1 regression, NSIS first then MSI:** two separate registrations (HKLM `{3C90CDFD-…}` in `C:\Program Files\patriki\`, HKCU `patriki` in the NSIS folder); MSI files in Program Files, NSIS files in the NSIS folder; both shortcuts; NSIS uninstall removes only its own shortcut and leaves the MSI intact; MSI uninstall clean | **Verified** |
+| **K-1 regression, stale NSIS location** (default value pointing at a user folder): MSI installed into `C:\Program Files\patriki\`, nothing in the stale folder; uninstall clean | **Verified** |
 
 ### 5.1 Installation tests (previous MSI build, before the K-1 fix)
 
@@ -122,33 +145,28 @@ its cleanup never ran (5.3).
   fails when `@tauri-apps/cli` is upgraded without re-deriving the template) and two new cases in
   `verify-windows-msi.ps1` (NSIS installed first, then the MSI; a stale NSIS location pointing at
   a user folder) that require the MSI to install into `C:\Program Files\patriki`.
-- **Not yet run:** those two installation cases and the rest of the MSI suite on the final build
-  (5.3).
+- **Installation-tested:** both cases passed on the final MSI (5.0). Together with the static
+  check, the conflict fix is verified.
 
-### 5.3 Cleanup of the interrupted run and the blocked re-test
+### 5.3 Cleanup and registry restoration (verified)
 
-Checked on the test PC after run 4 (non-elevated, read-only queries):
+The elevated session of run 4 had been closed without running its cleanup; it left the previous
+MSI build installed. The final elevated run removed it (exit code 0) and restored the key before
+testing; `verify-windows-msi.ps1` exported the key, removed it for the tests and restored it in
+its `finally` block (`NSIS location key restored: True`).
+
+Checked afterwards in a normal session (2026-12-11):
 
 | Item | State |
 | --- | --- |
-| Elevated PowerShell of run 4 | Gone (closed); could not be resumed |
-| patriki process | **Not running** (verified) |
-| Test MSI (previous build, `{560CF4D6-…}`) | **Still installed** in `C:\Program Files\patriki` with its Start Menu and Public Desktop shortcuts |
-| Saved registry setting (`HKCU\Software\patriki contributors\patriki`, default value) | Equal to the saved original (`…\.cache\windows-install-check`, itself an earlier NSIS test value). It was rewritten by the NSIS tests, not by the interrupted script. The key also still holds the leftover MSI's own values, which its uninstall removes |
-| NSIS test installations, temporary WebView profiles | None left (verified; profiles deleted) |
-
-A combined elevated run (uninstall the leftover by product code, restore the original key from
-`.cache/nsis-location-key.original.reg`, then the full MSI suite on the final build) was
-started; the UAC prompt was **declined**, so nothing was changed. **Blocked** until the owner
-approves it. Command, from the repository root in a normal PowerShell:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .cache\run-msi-elevated.ps1
-```
-
-(This wrapper is local-only; the committed equivalent is
-`msiexec /x {560CF4D6-E25A-49ED-965A-C90CC982D60B} /qn` followed by
-`tools/release/verify-windows-msi.ps1` in an elevated, minimized PowerShell.)
+| patriki processes | None |
+| Uninstall entries named patriki (HKLM, HKCU, WOW6432Node) | None |
+| `C:\Program Files\patriki`, Start Menu folder, Public Desktop and user Start Menu shortcuts | None |
+| `HKLM\Software\patriki contributors` | Absent |
+| `HKCU\Software\patriki contributors\patriki` | Only the original default value (`…\.cache\windows-install-check`, itself an earlier NSIS test value); a fresh `reg export` is **byte-identical** to the export saved before the MSI tests |
+| User app data `%LOCALAPPDATA%\io.github.abolfazlrwm.patriki` | Present (preserved) |
+| Temporary test folders (`msi-nsis-coexist`, `stale-nsis-location`, `msi-profile`, WebView profiles) | None; an old 0.3.0 MSI extraction in `.cache` was deleted |
+| `msiexec.exe` | One process: the Windows Installer service host (parent `services.exe`, manual-start service that stops when idle), not an installation |
 
 ## 6. Code signing status
 
@@ -215,7 +233,7 @@ migrates or deletes data at start-up.
 | Platform | Status |
 | --- | --- |
 | Windows 11 x64, standard user, NSIS | **Verified** (final build) |
-| Windows 11 x64, administrator, MSI | **Verified** for the previous build; final build **Blocked** (5.3) |
+| Windows 11 x64, administrator (UAC), MSI | **Verified** (final build) |
 | Windows 10 x64 | **Not tested** |
 | High-DPI > 100 % | **Not tested** |
 | Without preinstalled WebView2 | **Not tested** |
@@ -228,14 +246,14 @@ migrates or deletes data at start-up.
 
 | ID | Issue | Severity |
 | --- | --- | --- |
-| K-1 | MSI took the NSIS install folder — **fixed in the template**, static regression check passes; installation re-test of the final MSI pending | Medium until re-tested |
+| K-1 | MSI took the NSIS install folder — **fixed and verified** (static check and both installation regression cases on the final MSI) | Resolved |
 | K-2 | Unsigned installers, SmartScreen warnings | Medium |
 | K-3 | 0.3.0 intermittent silent-uninstall failure not reproduced; cause unknown | Low |
 | K-4 | H-1 trusted-proxy setting needed before hosting | Medium (future) |
 | K-5 | No online play or accounts in the desktop app; no server hosted | Product limitation |
 | K-6 | Go without dead-stone phase; 4-player and real-time games local only; main JS chunk about 510 kB; the NSIS setup's own version resource has an empty CompanyName (the installed executable's is correct) | Low |
 | K-7 | Builder's user name in panic paths of locally built executables | Low |
-| — | Untested: final MSI installation, Windows 10, high DPI, no WebView2, MSI under a standard account, macOS/Linux/Android on devices, `release.yml` on GitHub, signing with a trusted certificate | — |
+| — | Untested: Windows 10, high DPI, no WebView2, MSI by a standard (non-administrator) user, macOS/Linux/Android on devices, `release.yml` on GitHub, signing with a trusted certificate | — |
 
 ## 13. Files added or modified
 
@@ -268,18 +286,24 @@ Local only (git-ignored): `release/0.3.1/` (final installers and `SHA256SUMS.txt
 | --- | --- |
 | 30 games functional | Met |
 | No open critical/high regression | Met |
-| Required CI jobs pass | Met at `366e2b8` (11/11); final head: see PR |
+| Required CI jobs pass | Met: 11/11 at `366e2b8` and at `bf41b5a`; the final documentation commit is checked on the PR |
 | Existing and new tests pass | Met (403 + 35, installer checks) |
 | NSIS generated and verified | Met (final build) |
-| MSI tested if advertised | **Not met for the final build** (previous build verified; final MSI changed by the K-1 fix and not installation-tested) |
-| Upgrade from 0.3.0 keeps data | Met (NSIS with data; MSI upgrade verified on the previous build) |
-| Uninstall verified | Met (NSIS final; MSI previous build) |
+| MSI tested if advertised | Met (final build, 0 failures) |
+| Upgrade from 0.3.0 keeps data | Met (NSIS with settings, favorites, record and recent result; MSI upgrade with user data kept) |
+| Uninstall verified | Met (NSIS and MSI, final builds) |
 | Checksums generated and independently checked | Met (manifest, `Get-FileHash`, `certutil`, build output) |
 | Documentation, version consistency, signing disclosure, limitations | Met |
 
-**NOT READY — BLOCKERS REMAIN.** The single blocker is environmental: one approved elevated run
-of `verify-windows-msi.ps1` on the final MSI (fresh install, launch, uninstall, 0.3.0 upgrade,
-NSIS-first side by side, stale NSIS location), which also removes the leftover test MSI. If it
-passes, the remaining items are documented limitations (unsigned, untested environments, no
-hosted server) and the decision becomes **READY WITH DOCUMENTED LIMITATIONS**; then merge PR #5
-after review and push tag `v0.3.1` on `main` to let the release workflow create the pre-release.
+**READY WITH DOCUMENTED LIMITATIONS — APPROVED FOR PRE-RELEASE, PENDING OWNER MERGE AND
+RELEASE AUTHORIZATION.**
+
+Documented limitations: unsigned installers (K-2, SmartScreen warnings); untested Windows 10,
+display scaling above 100 %, PCs without WebView2 and MSI installs by a standard user; no hosted
+server, so no online play or accounts in the desktop app (K-5); trusted-proxy setting required
+before any hosting (K-4); 0.3.0 uninstall flakiness not reproduced but unexplained (K-3); minor
+items K-6 and K-7.
+
+Next steps, only with the owner's authorization: merge PR #5 after review, then push tag `v0.3.1`
+on `main`; the release workflow re-runs every check, builds and install-tests its own installers,
+publishes their checksums and creates a GitHub **pre-release**.

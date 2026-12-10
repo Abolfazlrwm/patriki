@@ -13,7 +13,9 @@ with other people on the same PC. The installers are **unsigned**, and no game s
   launch, upgrade from 0.3.0, uninstall, and side-by-side behavior with the NSIS installer.
 - **Fixed: the MSI no longer installs into the folder of the NSIS installer.** Previously a
   per-machine MSI could end up in a per-user NSIS folder (for example `%LOCALAPPDATA%\patriki`)
-  or in the folder of an installed NSIS copy. MSI upgrades still keep their folder.
+  or in the folder of an installed NSIS copy. Tested with the final MSI: it installs into
+  `C:\Program Files\patriki` with an NSIS copy installed and with a leftover NSIS location. MSI
+  upgrades still keep their folder.
 - **Uninstalling keeps your data.** Both installers remove the program, its shortcuts and its
   registration, and leave your settings and statistics in
   `%LOCALAPPDATA%\io.github.abolfazlrwm.patriki`.
@@ -80,10 +82,8 @@ data" in the NSIS uninstaller, or delete that folder yourself after uninstalling
 ## Known issues
 
 - **Unsigned installers** (no code-signing certificate yet): SmartScreen warnings.
-- **The final MSI build (with the folder fix) has not yet been installation-tested**; the
-  previous 0.3.1 MSI build was. Prefer the NSIS installer until that test is recorded in the
-  final report. A 0.3.0 MSI installation that ended up in an NSIS folder is upgraded in place; to
-  move it to `C:\Program Files\patriki`, uninstall it first and then install the 0.3.1 MSI.
+- A 0.3.0 MSI installation that ended up in an NSIS folder is upgraded in place; to move it to
+  `C:\Program Files\patriki`, uninstall it first and then install the 0.3.1 MSI.
 - Not tested: Windows 10, display scaling above 100 %, a PC without WebView2, a standard
   (non-administrator) account for the MSI.
 - The intermittent silent-uninstall failure seen while testing 0.3.0 (2 of 7 runs) did not occur
