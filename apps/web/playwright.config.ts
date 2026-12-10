@@ -26,7 +26,8 @@ const accountServer = {
     REDIS_URL: process.env['TEST_REDIS_URL'] ?? 'redis://127.0.0.1:56418/1',
     AUTH_JWT_SECRET: randomBytes(32).toString('hex'),
     AUTH_TEST_PASSWORD_MIN: '15',
-    AUTH_DEV_GUEST_ENABLED: 'false',
+    // Development guest sign-in lets the browser tests drive two online players without email.
+    AUTH_DEV_GUEST_ENABLED: 'true',
   },
 };
 if (liveAccounts && new URL(accountServer.env.DATABASE_URL).pathname !== '/patriki_test') {

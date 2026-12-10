@@ -55,12 +55,14 @@ describe.skipIf(!integration)('HTTP API (PostgreSQL 18 + Redis)', () => {
     expect(denied.headers.get('access-control-allow-origin')).toBeNull();
   });
 
-  it('lists connect-four as an online game', async () => {
+  it('lists only enabled online games (connect-four among them), never offline-only games', async () => {
     const { status, body } = await api<{ games: { id: string; players: unknown }[] }>(server.url, '/games');
     expect(status).toBe(200);
-    expect(body.games).toEqual([
+    expect(body.games).toContainEqual(
       expect.objectContaining({ id: 'connect-four', players: { min: 2, max: 2 }, rankable: true }),
-    ]);
+    );
+    expect(body.games).toHaveLength(8);
+    expect(body.games.map((game) => game.id)).not.toContain('ludo');
   });
 
   it('issues a guest token, audits it and protects /users/me', async () => {

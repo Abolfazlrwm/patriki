@@ -14,7 +14,7 @@ test.describe('language and direction', () => {
   test.use({ locale: 'fa-IR' });
 
   test('starts in Persian, right to left, and switches to English', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#/games');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.locator('html')).toHaveAttribute('lang', 'fa');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('بازی‌ها');
@@ -63,7 +63,7 @@ test.describe('connect-four (English)', () => {
     await page.getByRole('button', { name: 'Start game' }).click();
     const status = page.getByTestId('game-status');
     const discs = page.locator('[data-testid^="disc-"]');
-    const finished = /^(You win!|Computer wins!|It's a draw\.)$/;
+    const finished = /^(You win!|Computer wins\.|It's a draw\.)$/;
     await expect(status).toHaveText('Your turn');
     for (let move = 0; move < 21; move += 1) {
       const before = await discs.count();
@@ -136,7 +136,7 @@ test.describe('connect-four (English)', () => {
   test('shows a clear message for an unknown game', async ({ page }) => {
     await page.goto('/#/play/no-such-game');
     await expect(page.getByRole('alert')).toContainText('This game does not exist.');
-    await page.getByRole('link', { name: 'Back' }).click();
+    await page.locator('main').getByRole('link', { name: 'Games' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Games');
   });
 });
@@ -212,6 +212,6 @@ test('skip link keeps the current screen and diagnostics expose only support fie
   await expect(page).toHaveURL(/#\/settings$/);
   await page.getByRole('link', { name: 'About patriki' }).click();
   await expect(page.getByRole('textbox')).toHaveValue(
-    /^patriki 0\.1\.0 \| browser \| en \| (?:offline|network-present)$/,
+    /^patriki 0\.2\.0 \| browser \| en \| (?:offline|network-present)$/,
   );
 });
