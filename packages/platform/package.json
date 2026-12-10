@@ -1,0 +1,45 @@
+{
+  "name": "@patriki/platform",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Platform service interfaces with browser, Tauri and Capacitor adapters.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./tauri": {
+      "source": "./src/tauri.ts",
+      "types": "./dist/tauri.d.ts",
+      "default": "./dist/tauri.js"
+    },
+    "./capacitor": {
+      "source": "./src/capacitor.ts",
+      "types": "./dist/capacitor.d.ts",
+      "default": "./dist/capacitor.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@patriki/net": "workspace:*",
+    "@tauri-apps/api": "2.13.0",
+    "@capacitor/core": "9.1.0",
+    "@capacitor/app": "9.0.2"
+  },
+  "devDependencies": {
+    "@patriki/config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
