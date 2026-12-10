@@ -49,7 +49,7 @@ try {
   );
   check(
     'granted command works (app version)',
-    shell.version.ok && shell.version.value === '0.2.0',
+    shell.version.ok && shell.version.value === '0.3.0',
     JSON.stringify(shell.version),
   );
   check('command outside the capability is refused', !shell.notGranted.ok, shell.notGranted.value);

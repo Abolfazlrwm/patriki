@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-/** Favourites and local statistics are kept on the device and survive a reload. */
-test.describe('favourites and local statistics', () => {
+/** Favorites and local statistics are kept on the device and survive a reload. */
+test.describe('favorites and local statistics', () => {
   test.use({ locale: 'en-US' });
 
-  test('a favourite stays starred after a reload and appears on the home screen', async ({ page }) => {
+  test('a favorite stays starred after a reload and appears on the home screen', async ({ page }) => {
     await page.goto('/#/games');
     await page.getByTestId('favorite-hex').click();
     await expect(page.getByTestId('favorite-hex')).toHaveAttribute('aria-pressed', 'true');

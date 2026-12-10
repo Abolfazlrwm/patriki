@@ -212,6 +212,6 @@ test('skip link keeps the current screen and diagnostics expose only support fie
   await expect(page).toHaveURL(/#\/settings$/);
   await page.getByRole('link', { name: 'About patriki' }).click();
   await expect(page.getByRole('textbox')).toHaveValue(
-    /^patriki 0\.2\.0 \| browser \| en \| (?:offline|network-present)$/,
+    /^patriki 0\.3\.0 \| browser \| en \| (?:offline|network-present)$/,
   );
 });

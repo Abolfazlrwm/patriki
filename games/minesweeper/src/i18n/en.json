@@ -1,7 +1,7 @@
 {
   "minesweeper.name": "Minesweeper",
   "minesweeper.description": "Clear the minefield using the numbers as clues.",
-  "minesweeper.rules": "Reveal squares without hitting a mine. Each revealed number tells how many of the eight neighbouring squares hide a mine; an empty square opens its whole region. Your first reveal is always safe. Flag squares you think hide mines; a flagged square cannot be revealed by accident. Clicking a number whose flags are all placed opens its remaining neighbours. Reveal every safe square to win.",
+  "minesweeper.rules": "Reveal squares without hitting a mine. Each revealed number tells how many of the eight neighboring squares hide a mine; an empty square opens its whole region. Your first reveal is always safe. Flag squares you think hide mines; a flagged square cannot be revealed by accident. Clicking a number whose flags are all placed opens its remaining neighbors. Reveal every safe square to win.",
   "minesweeper.result.cleared": "Minefield cleared!",
   "minesweeper.result.exploded": "You hit a mine.",
   "minesweeper.finished": "The game is already over.",

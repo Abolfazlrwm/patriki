@@ -17,7 +17,7 @@ export function GameCard({
   readonly t: Translate;
   readonly availability: ModeAvailability;
   readonly compact?: boolean;
-  /** Whether the game is a favourite; the star button shows when `onToggleFavorite` is given. */
+  /** Whether the game is a favorite; the star button shows when `onToggleFavorite` is given. */
   readonly favorite?: boolean;
   readonly onToggleFavorite?: (gameId: string) => void;
 }) {

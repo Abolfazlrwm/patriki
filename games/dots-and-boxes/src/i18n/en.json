@@ -1,7 +1,7 @@
 {
   "dots-and-boxes.name": "Dots and Boxes",
   "dots-and-boxes.description": "Draw lines between dots and close boxes to claim them.",
-  "dots-and-boxes.rules": "Players take turns drawing one horizontal or vertical line between two neighbouring dots. If your line completes the fourth side of a box, the box is yours and you draw again. When every line has been drawn, the player with more boxes wins.",
+  "dots-and-boxes.rules": "Players take turns drawing one horizontal or vertical line between two neighboring dots. If your line completes the fourth side of a box, the box is yours and you draw again. When every line has been drawn, the player with more boxes wins.",
   "dots-and-boxes.result.boxes": "All lines are drawn. The player with more boxes wins.",
   "dots-and-boxes.result.draw": "Equal boxes. It is a draw.",
   "dots-and-boxes.finished": "The game is already over.",

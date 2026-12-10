@@ -1,6 +1,6 @@
 {
   "name": "@patriki/game-sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "Apache-2.0",
   "description": "Game SDK: contracts, session runtime, deterministic RNG, serialization and the conformance kit.",

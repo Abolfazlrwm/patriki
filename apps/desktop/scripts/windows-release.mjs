@@ -101,7 +101,7 @@ async function installed() {
   await page.getByRole('button', { name: 'فارسی' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await page.getByRole('link', { name: 'دربارهٔ پاتریکی' }).click();
-  await expect(page.getByRole('textbox')).toHaveValue(/^patriki 0\.2\.0 \| tauri \| fa \|/);
+  await expect(page.getByRole('textbox')).toHaveValue(/^patriki 0\.3\.0 \| tauri \| fa \|/);
   await stop();
   // Check stored language before normalizing the second launch to English.
   const fresh = await launch(true);

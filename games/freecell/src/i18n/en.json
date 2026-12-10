@@ -1,7 +1,7 @@
 {
   "freecell.name": "FreeCell",
   "freecell.description": "Every card is face up: use four free cells to sort the deck onto the foundations.",
-  "freecell.rules": "All 52 cards are dealt face up into eight columns. Build the four foundations up by suit from ace to king. In the columns, build down in alternating colours (for example a red 9 on a black 10); any card can go into an empty column. Each of the four free cells holds one card. Only single cards really move, but you may move a run at once when the free cells and empty columns could carry it: at most (free cells + 1) × 2 to the power of the empty columns, not counting the destination if it is an empty column. Score: 10 points per card on the foundations. You win when all cards are on the foundations; after 1,000 actions the game ends unfinished.",
+  "freecell.rules": "All 52 cards are dealt face up into eight columns. Build the four foundations up by suit from ace to king. In the columns, build down in alternating colors (for example a red 9 on a black 10); any card can go into an empty column. Each of the four free cells holds one card. Only single cards really move, but you may move a run at once when the free cells and empty columns could carry it: at most (free cells + 1) × 2 to the power of the empty columns, not counting the destination if it is an empty column. Score: 10 points per card on the foundations. You win when all cards are on the foundations; after 1,000 actions the game ends unfinished.",
   "freecell.result.won": "Solved! All cards are on the foundations.",
   "freecell.result.unfinished": "The game ended unfinished.",
   "freecell.finished": "The game is already over.",

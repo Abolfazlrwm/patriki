@@ -1,6 +1,6 @@
 {
   "name": "@patriki/mobile",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "Apache-2.0",
   "description": "Capacitor 9 Android shell around the apps/web build (iOS can be added later).",

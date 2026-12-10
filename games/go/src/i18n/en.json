@@ -1,7 +1,7 @@
 {
   "go.name": "Go",
   "go.description": "Surround territory and capture stones on a 9 × 9 or 13 × 13 board.",
-  "go.rules": "Black and White take turns placing a stone on an empty intersection; Black starts. A group of stones with no empty neighbouring point is captured and removed. You may not play a move that leaves your own group without liberties (suicide), or one that repeats an earlier board position. You may pass instead of playing; two passes in a row end the game. Score: your stones on the board plus the empty areas surrounded only by your stones. White receives 7.5 points (komi), so there are no draws. There is no separate dead-stone agreement: capture dead stones before passing. The game also ends after 3 × the number of points moves.",
+  "go.rules": "Black and White take turns placing a stone on an empty intersection; Black starts. A group of stones with no empty neighboring point is captured and removed. You may not play a move that leaves your own group without liberties (suicide), or one that repeats an earlier board position. You may pass instead of playing; two passes in a row end the game. Score: your stones on the board plus the empty areas surrounded only by your stones. White receives 7.5 points (komi), so there are no draws. There is no separate dead-stone agreement: capture dead stones before passing. The game also ends after 3 × the number of points moves.",
   "go.result.score": "Black {black, number} – White {white, number}",
   "go.finished": "The game is already over.",
   "go.not-your-turn": "It is not your turn.",

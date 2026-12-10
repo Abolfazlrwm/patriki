@@ -2,7 +2,7 @@ import type { KeyValueStore } from '@patriki/platform';
 import { create } from 'zustand';
 
 /**
- * Favourites, per-game statistics and recent results for games played on this device. Kept in local
+ * Favorites, per-game statistics and recent results for games played on this device. Kept in local
  * storage only (nothing leaves the device, and online results are not mixed in). Only results the
  * local authority produced are recorded, so they describe this device's own games.
  */

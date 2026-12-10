@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path .).Path
 $docs = "$root\docs\release"
 $bundle = "$root\apps\desktop\src-tauri\target\release\bundle"
-$destination = "$root\dist\windows\patriki-0.2.0-windows-x64.zip"
+$destination = "$root\dist\windows\patriki-0.3.0-windows-x64.zip"
 $files = @{}
 foreach ($line in Get-Content "$docs\SHA256SUMS.txt") {
   if ($line -notmatch '^([0-9a-f]{64})  (patriki_0\.1\.0_x64(?:-setup\.exe|_en-US\.msi))$') { throw 'Invalid checksum manifest.' }
