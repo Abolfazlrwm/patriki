@@ -245,7 +245,7 @@ Apache-2.0 is in force (`LICENSE`, `NOTICE`). The license policy passes with no 
 ## 14. Git report
 
 - Branch: `main`. Remote: **none configured**; nothing was pushed.
-- Phase 1 commits, oldest first: `a7b0512` license and baseline; `881ac5e` workspace foundation; `2782f3e` Game SDK; `1386591` connect-four; `6eb50f1` protocol; `65bb2f6` net; `6832d68` i18n, ui and platform; `0205242` active seats and AI fallback; `e215b73` web app, renderer and registry; `1706f05` server; `f280b8b` boundaries and license policy; `eacb79e` desktop, Android, CI and security policy; `229c548` SP-07 fixes; followed by the commit that adds this report, the spike reports and the guides.
+- Phase 1 commits, oldest first: `a7b0512` license and baseline; `881ac5e` workspace foundation; `2782f3e` Game SDK; `1386591` connect-four; `6eb50f1` protocol; `65bb2f6` net; `6832d68` i18n, ui and platform; `0205242` active seats and AI fallback; `e215b73` web app, renderer and registry; `1706f05` server; `f280b8b` boundaries and license policy; `eacb79e` desktop, Android, CI and security policy; `229c548` SP-07 fixes; `4151fdd` patched development dependencies and an all-dependency audit in CI; `9503d47` this report, the spike reports and the guides; and a final commit that records these hashes.
 - History was not rewritten. Generated and local files (`node_modules`, `dist`, `src/generated`, `.cache`, `.env`, test results, Rust `target`) are ignored.
 
 ## 15. Handoff commands
