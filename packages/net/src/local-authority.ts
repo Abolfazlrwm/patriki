@@ -54,7 +54,8 @@ export class LocalAuthority<C, S, A, V, E extends GameEvent> {
   readonly #options: LocalAuthorityOptions<C, S, A, V, E>;
   readonly #scheduler: Scheduler;
   readonly #humanSeats: readonly SeatIndex[];
-  readonly #toClient = new Listeners<ServerMessage>();
+  /** Message listeners per connection: the shared UI connection and any per-seat connections. */
+  readonly #outbox = new Map<string, Listeners<ServerMessage>>();
   readonly #closed = new Listeners<string>();
   #aiTask: Promise<void> | null = null;
   #disposed = false;
@@ -85,16 +86,44 @@ export class LocalAuthority<C, S, A, V, E extends GameEvent> {
 
   /** The device UI's connection. Messages travel asynchronously, like a network hop. */
   connect(): ClientTransport {
+    return this.#transport(UI_CONNECTION, null);
+  }
+
+  /**
+   * A connection that sees exactly what `seat` may see (hidden-information pass-and-play: own
+   * ships, own tiles, own secret). It may act only while that seat is active. The UI shows one
+   * seat's connection at a time behind a hand-over screen.
+   */
+  connectSeat(seat: SeatIndex): ClientTransport {
+    if (!this.#humanSeats.includes(seat)) throw new Error(`Seat ${seat} is not a local human seat`);
+    return this.#transport(`local-seat-${seat}`, seat);
+  }
+
+  /**
+   * Closing the shared UI connection ends the local game. Closing a seat connection only detaches
+   * that seat's view (for example when the hand-over screen replaces it); the owner of the
+   * authority calls {@link dispose} when the game is left.
+   */
+  #transport(connectionId: string, seat: SeatIndex | null): ClientTransport {
+    const listeners = new Listeners<ServerMessage>();
+    this.#outbox.set(connectionId, listeners);
     return {
       send: (message) => {
         deliverLater(() => {
-          this.#receive(message);
+          this.#receive(message, connectionId, seat);
         });
       },
-      onMessage: (handler) => this.#toClient.add(handler),
+      onMessage: (handler) => listeners.add(handler),
       onClose: (handler) => this.#closed.add(handler),
       close: () => {
-        this.dispose();
+        if (seat === null) {
+          this.dispose();
+          return;
+        }
+        if (this.#outbox.get(connectionId) !== listeners) return;
+        this.#outbox.delete(connectionId);
+        listeners.clear();
+        this.#deliver(this.host.leave(connectionId));
       },
     };
   }
@@ -108,47 +137,51 @@ export class LocalAuthority<C, S, A, V, E extends GameEvent> {
     if (this.#disposed) return;
     this.#disposed = true;
     this.#closed.emit('disposed');
-    this.#toClient.clear();
+    for (const listeners of this.#outbox.values()) listeners.clear();
+    this.#outbox.clear();
   }
 
-  #receive(raw: ClientMessage): void {
+  #receive(raw: ClientMessage, connectionId: string, ownSeat: SeatIndex | null): void {
     if (this.#disposed) return;
     const checked = validateClientMessage(raw);
     if (!checked.ok) {
-      this.#deliver([
-        { connectionId: UI_CONNECTION, message: { t: 'error', d: { code: checked.code, retryable: false } } },
-      ]);
+      this.#deliver([{ connectionId, message: { t: 'error', d: { code: checked.code, retryable: false } } }]);
       return;
     }
     const message = checked.message;
     const now = this.#scheduler.now();
     switch (message.t) {
       case 'session.join': {
-        const viewer =
-          this.#humanSeats.length === 1 && this.#humanSeats[0] !== undefined
-            ? { kind: 'seat' as const, seat: this.#humanSeats[0] }
-            : { kind: 'spectator' as const };
-        this.#deliver(this.host.join({ connectionId: UI_CONNECTION, viewer }));
+        const onlyHuman = this.#humanSeats.length === 1 ? this.#humanSeats[0] : undefined;
+        const seat = ownSeat ?? onlyHuman;
+        const viewer = seat === undefined ? { kind: 'spectator' as const } : { kind: 'seat' as const, seat };
+        this.#deliver(this.host.join({ connectionId, viewer }));
         this.#maybePlayAI();
         return;
       }
       case 'session.action': {
-        const actor = this.host.session.activeSeats().find((seat) => this.#humanSeats.includes(seat));
+        const active = this.host.session.activeSeats();
+        const actor =
+          ownSeat === null
+            ? active.find((seat) => this.#humanSeats.includes(seat))
+            : active.includes(ownSeat)
+              ? ownSeat
+              : undefined;
         if (actor === undefined) {
           this.#deliver([
             {
-              connectionId: UI_CONNECTION,
+              connectionId,
               message: { t: 'session.reject', d: { actionId: message.d.actionId, code: 'turn.not-yours' } },
             },
           ]);
           return;
         }
-        this.#deliver(this.host.submitForSeat(actor, message.d, now, UI_CONNECTION));
+        this.#deliver(this.host.submitForSeat(actor, message.d, now, connectionId));
         this.#maybePlayAI();
         return;
       }
       case 'session.resync':
-        this.#deliver(this.host.handleResync(UI_CONNECTION, message.d.lastSeq));
+        this.#deliver(this.host.handleResync(connectionId, message.d.lastSeq));
         return;
       case 'hello':
       case 'ping':
@@ -169,12 +202,7 @@ export class LocalAuthority<C, S, A, V, E extends GameEvent> {
         (error: unknown) => {
           // No legal move could be played for the AI: stop instead of retrying forever.
           this.#options.onAIFailure?.(error);
-          this.#deliver([
-            {
-              connectionId: UI_CONNECTION,
-              message: { t: 'error', d: { code: ERROR_CODES.internal, retryable: false } },
-            },
-          ]);
+          this.#broadcast({ t: 'error', d: { code: ERROR_CODES.internal, retryable: false } });
           return false;
         },
       )
@@ -203,12 +231,7 @@ export class LocalAuthority<C, S, A, V, E extends GameEvent> {
     // The AI crashed or proposed a move the rules rejected. Never let the game stall: report the
     // failure to the UI and play a seeded legal move instead (when the game lists legal actions).
     this.#options.onAIFailure?.(failure ?? new Error('The AI proposed an action that the rules rejected'));
-    this.#deliver([
-      {
-        connectionId: UI_CONNECTION,
-        message: { t: 'error', d: { code: ERROR_CODES.aiFailed, retryable: false } },
-      },
-    ]);
+    this.#broadcast({ t: 'error', d: { code: ERROR_CODES.aiFailed, retryable: false } });
     const legal = session.legalActions(seat);
     const fallback = legal[seed % Math.max(1, legal.length)];
     if (fallback === undefined || !this.#submitAI(seat, fallback)) {
@@ -231,10 +254,15 @@ export class LocalAuthority<C, S, A, V, E extends GameEvent> {
 
   #deliver(deliveries: readonly Delivery[]): void {
     for (const delivery of deliveries) {
-      if (delivery.connectionId !== UI_CONNECTION) continue;
+      const listeners = this.#outbox.get(delivery.connectionId);
+      if (!listeners) continue;
       deliverLater(() => {
-        this.#toClient.emit(delivery.message);
+        listeners.emit(delivery.message);
       });
     }
+  }
+
+  #broadcast(message: ServerMessage): void {
+    this.#deliver([...this.#outbox.keys()].map((connectionId) => ({ connectionId, message })));
   }
 }

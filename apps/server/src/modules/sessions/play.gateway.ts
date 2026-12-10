@@ -62,6 +62,7 @@ export class PlayGateway implements OnModuleDestroy, OnGatewayInit<Namespace>, O
 
   afterInit(namespace: Namespace): void {
     this.unsubscribe = this.events.listen((room) => namespace.in(room).disconnectSockets(true));
+    this.authority.setDeliverySink((deliveries) => this.#deliver(deliveries));
     namespace.use((socket, next) => {
       this.#authenticate(socket).then(
         () => next(),

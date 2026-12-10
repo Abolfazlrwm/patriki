@@ -1,6 +1,6 @@
 {
   "name": "@patriki/net",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "Apache-2.0",
   "description": "Session networking: shared authority core, session client, loopback and LAN transports.",
@@ -32,6 +32,7 @@
   "devDependencies": {
     "@patriki/config": "workspace:*",
     "@patriki/game-connect-four": "workspace:*",
+    "@patriki/game-rock-paper-scissors": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

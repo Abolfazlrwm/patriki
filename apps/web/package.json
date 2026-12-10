@@ -1,6 +1,6 @@
 {
   "name": "@patriki/web",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "Apache-2.0",
   "description": "The patriki React application (browser target; wrapped by the Tauri and Capacitor shells).",
@@ -14,8 +14,22 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@patriki/game-backgammon": "workspace:*",
+    "@patriki/game-battleship": "workspace:*",
+    "@patriki/game-checkers": "workspace:*",
+    "@patriki/game-chess": "workspace:*",
     "@patriki/game-connect-four": "workspace:*",
+    "@patriki/game-dominoes": "workspace:*",
+    "@patriki/game-dots-and-boxes": "workspace:*",
+    "@patriki/game-gomoku": "workspace:*",
+    "@patriki/game-hangman": "workspace:*",
+    "@patriki/game-ludo": "workspace:*",
+    "@patriki/game-mancala": "workspace:*",
+    "@patriki/game-nim": "workspace:*",
+    "@patriki/game-reversi": "workspace:*",
+    "@patriki/game-rock-paper-scissors": "workspace:*",
     "@patriki/game-sdk": "workspace:*",
+    "@patriki/game-tic-tac-toe": "workspace:*",
     "@patriki/i18n": "workspace:*",
     "@patriki/net": "workspace:*",
     "@patriki/platform": "workspace:*",
@@ -25,6 +39,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-i18next": "18.0.3",
+    "socket.io-client": "4.8.4",
     "zustand": "5.1.0"
   },
   "devDependencies": {

@@ -121,7 +121,7 @@ export class SessionStore {
           },
         });
       }
-      await tx.gameSession.update({
+      const ended = await tx.gameSession.update({
         where: { id: session.id },
         data: {
           status: outcome === 'aborted' ? 'aborted' : 'finished',
@@ -130,7 +130,12 @@ export class SessionStore {
           checkpoint: asJson(checkpoint),
           checkpointSeq: checkpoint.snapshot.seq,
         },
+        select: { roomId: true },
       });
+      // A room hosts one game: once it is over, the room code stops working.
+      if (ended.roomId) {
+        await tx.room.update({ where: { id: ended.roomId }, data: { status: 'closed', closedAt: endedAt } });
+      }
       await tx.auditLog.create({
         data: {
           action: 'session.finished',

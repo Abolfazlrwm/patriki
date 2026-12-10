@@ -39,6 +39,14 @@ export class RoomsController {
     return this.rooms.join(user, body.code);
   }
 
+  /** Leave a room; leaving a running game forfeits it (the server resigns for the leaver). */
+  @Post('rooms/:roomId/leave')
+  @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
+  leave(@CurrentUser() user: AuthenticatedUser, @Param('roomId', new ZodPipe(z.uuid())) roomId: string) {
+    return this.rooms.leave(user, roomId);
+  }
+
   @Get('rooms/:roomId')
   @UseGuards(AuthGuard)
   view(@CurrentUser() user: AuthenticatedUser, @Param('roomId', new ZodPipe(z.uuid())) roomId: string) {

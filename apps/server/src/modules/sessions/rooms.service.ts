@@ -7,6 +7,7 @@ import { ApiError } from '../../common/errors.js';
 import { AuditService } from '../../database/audit.service.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
+import { AuthorityService } from './authority.service.js';
 import { GamesService } from './games.service.js';
 import { TRANSACTION_OPTIONS, type Checkpoint } from './session-store.js';
 
@@ -30,6 +31,7 @@ export class RoomsService {
     private readonly prisma: PrismaService,
     private readonly games: GamesService,
     private readonly audit: AuditService,
+    private readonly authority: AuthorityService,
   ) {}
 
   async create(user: AuthenticatedUser, gameId: string): Promise<RoomJoinResult> {
@@ -110,6 +112,64 @@ export class RoomsService {
       const started = await this.#startSession(tx, room.id, room.gameId);
       return { roomId: room.id, code: room.code, seat, sessionId: started };
     }, TRANSACTION_OPTIONS);
+  }
+
+  /**
+   * A member leaves. In a waiting room the seat is freed (the room closes when it empties and the
+   * host role passes to the next member). During a game the authority resigns for the leaver, which
+   * ends the game and closes the room. Leaving twice, or a room you are not in, is a 404.
+   */
+  async leave(
+    user: AuthenticatedUser,
+    roomId: string,
+  ): Promise<{ readonly left: true; readonly forfeited: boolean }> {
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${roomId}::uuid FOR UPDATE`;
+      const room = await tx.room.findUnique({
+        where: { id: roomId },
+        include: {
+          members: { where: { leftAt: null }, orderBy: { seat: 'asc' } },
+          sessions: { select: { id: true, status: true }, orderBy: { createdAt: 'desc' }, take: 1 },
+        },
+      });
+      const member = room?.members.find((candidate) => candidate.userId === user.id);
+      if (!room || !member) throw new ApiError(HttpStatus.NOT_FOUND, 'room.not-found');
+      const now = new Date();
+      await tx.roomMember.update({
+        where: { roomId_userId: { roomId, userId: user.id } },
+        data: { leftAt: now },
+      });
+      const remaining = room.members.filter((candidate) => candidate.userId !== user.id);
+      if (room.status === 'open') {
+        if (remaining.length === 0) {
+          await tx.room.update({ where: { id: roomId }, data: { status: 'closed', closedAt: now } });
+        } else if (room.hostUserId === user.id) {
+          await tx.room.update({
+            where: { id: roomId },
+            data: { hostUserId: remaining[0]?.userId ?? user.id },
+          });
+        }
+      }
+      await this.audit.record(
+        {
+          action: 'room.left',
+          actorUserId: user.id,
+          targetType: 'room',
+          targetId: roomId,
+          metadata: { seat: member.seat },
+        },
+        tx,
+      );
+      const session = room.sessions[0];
+      return room.status === 'in_game' && session?.status === 'active'
+        ? { sessionId: session.id, seat: member.seat }
+        : null;
+    }, TRANSACTION_OPTIONS);
+    // Outside the room transaction: the authority serializes work per session and writes its own.
+    const forfeited = outcome
+      ? await this.authority.forfeit(outcome.sessionId, outcome.seat, Date.now())
+      : false;
+    return { left: true, forfeited };
   }
 
   /** Room state for one of its members. */

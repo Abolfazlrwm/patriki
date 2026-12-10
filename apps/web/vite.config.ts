@@ -40,8 +40,12 @@ function contentSecurityPolicy(): Plugin {
 }
 
 // Workspace packages are consumed from their TypeScript sources ("source" export condition).
+// The game server (accounts, rooms, catalog) is reached same-origin: /api/* and the Socket.IO
+// endpoint are proxied to the local server, as a production reverse proxy would do.
+const SERVER = 'http://127.0.0.1:3317';
 const accountProxy = {
-  '/api/auth/': { target: 'http://127.0.0.1:3317', rewrite: (path: string) => path.slice(4) },
+  '/api/': { target: SERVER, rewrite: (path: string) => path.slice(4) },
+  '/socket.io': { target: SERVER, ws: true },
 };
 export default defineConfig({
   plugins: [react(), tailwindcss(), contentSecurityPolicy()],

@@ -4,6 +4,7 @@
  * committed to PostgreSQL before anyone is told about it; if the write fails, the in-memory state
  * is discarded and rebuilt from the database so memory never runs ahead of durable storage.
  */
+import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { restoreSession, type GameSession, type RngSeed } from '@patriki/game-sdk';
 import { SessionHost, type Delivery } from '@patriki/net/authority';
@@ -59,6 +60,16 @@ export class AuthorityService {
     return result ?? [errorTo(connectionId, ERROR_CODES.sessionNotFound, false)];
   }
 
+  /**
+   * Where deliveries produced outside a socket message go (for example a forfeit requested over
+   * HTTP when a player leaves the room). Set by the gateway; deliveries are dropped until then.
+   */
+  #sink: (deliveries: readonly Delivery[]) => void = () => undefined;
+
+  setDeliverySink(sink: (deliveries: readonly Delivery[]) => void): void {
+    this.#sink = sink;
+  }
+
   async action(
     sessionId: string,
     connectionId: string,
@@ -66,31 +77,67 @@ export class AuthorityService {
     now: number,
   ): Promise<Delivery[]> {
     const result = await this.#run(sessionId, async (hosted) => {
-      const { session } = hosted.host;
-      const seqBefore = session.seq;
+      const seqBefore = hosted.host.session.seq;
       const deliveries = hosted.host.handleAction(connectionId, envelope, now);
-      if (session.seq === seqBefore) return deliveries; // rejected or duplicate: nothing new to store
-      const recorded = session.actionLog.at(-1);
-      try {
-        if (!recorded || recorded.seq !== seqBefore + 1)
-          throw new Error('Action log out of step with the session');
-        await this.store.appendAction(session.id, recorded);
-        const checkpoint = this.#checkpoint(hosted);
-        if (session.status !== 'active') await this.store.finish(session, checkpoint, hosted.startedAt);
-        await this.store.cacheSnapshot(checkpoint);
-        return deliveries;
-      } catch (error) {
-        this.#logger.error(
-          `Could not persist seq ${seqBefore + 1} of ${session.id}; rebuilding from the database`,
-          error instanceof Error ? error.stack : String(error),
-        );
-        return [
-          errorTo(connectionId, ERROR_CODES.internal, true),
-          ...(await this.#rebuild(hosted, session.id)),
-        ];
-      }
+      return this.#commit(hosted, seqBefore, deliveries, connectionId);
     });
     return result ?? [errorTo(connectionId, ERROR_CODES.notMember, false)];
+  }
+
+  /**
+   * The player in `seat` left the room during the game: the authority resigns for them (the same
+   * core action a player can send), stores it and tells the connected players. Returns whether the
+   * game ended because of it. Sessions whose rules do not support resigning are left untouched.
+   */
+  async forfeit(sessionId: string, seat: number, now: number): Promise<boolean> {
+    const result = await this.#run(sessionId, async (hosted) => {
+      const { session } = hosted.host;
+      if (session.status !== 'active') return false;
+      const seqBefore = session.seq;
+      const envelope = {
+        sessionId,
+        actionId: randomUUID(),
+        baseSeq: seqBefore,
+        action: { type: 'core.resign' },
+      };
+      const deliveries = await this.#commit(
+        hosted,
+        seqBefore,
+        hosted.host.submitForSeat(seat, envelope, now),
+      );
+      this.#sink(deliveries);
+      if (hosted.host.members.length === 0) this.#sessions.delete(sessionId);
+      return session.seq > seqBefore;
+    });
+    return result ?? false;
+  }
+
+  /** Persists the action just accepted (if any) before its deliveries are released. */
+  async #commit(
+    hosted: HostedSession,
+    seqBefore: number,
+    deliveries: Delivery[],
+    replyTo?: string,
+  ): Promise<Delivery[]> {
+    const { session } = hosted.host;
+    if (session.seq === seqBefore) return deliveries; // rejected or duplicate: nothing new to store
+    const recorded = session.actionLog.at(-1);
+    try {
+      if (!recorded || recorded.seq !== seqBefore + 1)
+        throw new Error('Action log out of step with the session');
+      await this.store.appendAction(session.id, recorded);
+      const checkpoint = this.#checkpoint(hosted);
+      if (session.status !== 'active') await this.store.finish(session, checkpoint, hosted.startedAt);
+      await this.store.cacheSnapshot(checkpoint);
+      return deliveries;
+    } catch (error) {
+      this.#logger.error(
+        `Could not persist seq ${seqBefore + 1} of ${session.id}; rebuilding from the database`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      const rebuilt = await this.#rebuild(hosted, session.id);
+      return replyTo === undefined ? rebuilt : [errorTo(replyTo, ERROR_CODES.internal, true), ...rebuilt];
+    }
   }
 
   async resync(sessionId: string, connectionId: string, lastSeq: number): Promise<Delivery[]> {

@@ -305,12 +305,54 @@ importers:
       '@nestjs/websockets':
         specifier: 12.6.3
         version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3)(@nestjs/platform-socket.io@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@patriki/game-backgammon':
+        specifier: workspace:*
+        version: link:../../games/backgammon
+      '@patriki/game-battleship':
+        specifier: workspace:*
+        version: link:../../games/battleship
+      '@patriki/game-checkers':
+        specifier: workspace:*
+        version: link:../../games/checkers
+      '@patriki/game-chess':
+        specifier: workspace:*
+        version: link:../../games/chess
       '@patriki/game-connect-four':
         specifier: workspace:*
         version: link:../../games/connect-four
+      '@patriki/game-dominoes':
+        specifier: workspace:*
+        version: link:../../games/dominoes
+      '@patriki/game-dots-and-boxes':
+        specifier: workspace:*
+        version: link:../../games/dots-and-boxes
+      '@patriki/game-gomoku':
+        specifier: workspace:*
+        version: link:../../games/gomoku
+      '@patriki/game-hangman':
+        specifier: workspace:*
+        version: link:../../games/hangman
+      '@patriki/game-ludo':
+        specifier: workspace:*
+        version: link:../../games/ludo
+      '@patriki/game-mancala':
+        specifier: workspace:*
+        version: link:../../games/mancala
+      '@patriki/game-nim':
+        specifier: workspace:*
+        version: link:../../games/nim
+      '@patriki/game-reversi':
+        specifier: workspace:*
+        version: link:../../games/reversi
+      '@patriki/game-rock-paper-scissors':
+        specifier: workspace:*
+        version: link:../../games/rock-paper-scissors
       '@patriki/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk
+      '@patriki/game-tic-tac-toe':
+        specifier: workspace:*
+        version: link:../../games/tic-tac-toe
       '@patriki/net':
         specifier: workspace:*
         version: link:../../packages/net
@@ -384,12 +426,54 @@ importers:
 
   apps/web:
     dependencies:
+      '@patriki/game-backgammon':
+        specifier: workspace:*
+        version: link:../../games/backgammon
+      '@patriki/game-battleship':
+        specifier: workspace:*
+        version: link:../../games/battleship
+      '@patriki/game-checkers':
+        specifier: workspace:*
+        version: link:../../games/checkers
+      '@patriki/game-chess':
+        specifier: workspace:*
+        version: link:../../games/chess
       '@patriki/game-connect-four':
         specifier: workspace:*
         version: link:../../games/connect-four
+      '@patriki/game-dominoes':
+        specifier: workspace:*
+        version: link:../../games/dominoes
+      '@patriki/game-dots-and-boxes':
+        specifier: workspace:*
+        version: link:../../games/dots-and-boxes
+      '@patriki/game-gomoku':
+        specifier: workspace:*
+        version: link:../../games/gomoku
+      '@patriki/game-hangman':
+        specifier: workspace:*
+        version: link:../../games/hangman
+      '@patriki/game-ludo':
+        specifier: workspace:*
+        version: link:../../games/ludo
+      '@patriki/game-mancala':
+        specifier: workspace:*
+        version: link:../../games/mancala
+      '@patriki/game-nim':
+        specifier: workspace:*
+        version: link:../../games/nim
+      '@patriki/game-reversi':
+        specifier: workspace:*
+        version: link:../../games/reversi
+      '@patriki/game-rock-paper-scissors':
+        specifier: workspace:*
+        version: link:../../games/rock-paper-scissors
       '@patriki/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk
+      '@patriki/game-tic-tac-toe':
+        specifier: workspace:*
+        version: link:../../games/tic-tac-toe
       '@patriki/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -417,6 +501,9 @@ importers:
       react-i18next:
         specifier: 18.0.3
         version: 18.0.3(@types/react@19.3.3)(i18next@27.2.11(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3)
+      socket.io-client:
+        specifier: 4.8.4
+        version: 4.8.4(supports-color@7.2.0)
       zustand:
         specifier: 5.1.0
         version: 5.1.0(@types/react@19.3.3)(react@19.3.1)
@@ -455,11 +542,445 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
+  games/backgammon:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/battleship:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/checkers:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/chess:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
   games/connect-four:
     dependencies:
       '@patriki/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/dominoes:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/dots-and-boxes:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/gomoku:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/hangman:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/ludo:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/mancala:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/nim:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/reversi:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/rock-paper-scissors:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@patriki/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  games/tic-tac-toe:
+    dependencies:
+      '@patriki/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -560,6 +1081,9 @@ importers:
       '@patriki/game-connect-four':
         specifier: workspace:*
         version: link:../../games/connect-four
+      '@patriki/game-rock-paper-scissors':
+        specifier: workspace:*
+        version: link:../../games/rock-paper-scissors
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
