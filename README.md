@@ -4,21 +4,24 @@
 
 **patriki** is an open-source, cross-platform social gaming platform for Windows, macOS, Linux and Android (with iOS kept architecturally possible). It offers online, LAN and offline play with AI opponents, in Persian (RTL) and English (LTR).
 
-> **Status: Phase 1 foundation — pre-release, not production-ready.**
-> The monorepo, the Game SDK, the first game (connect-four, shown as "Four in a Row"), the web app, the Windows desktop build and the online server foundation work and are tested. Android, macOS and Linux builds, the native LAN host and matchmaking do not exist yet. See [docs/PHASE_1_REPORT.md](docs/PHASE_1_REPORT.md) for exactly what was built, tested and blocked.
+> **Status: MVP 0.2.0, a Windows release candidate for controlled evaluation; not ready for public release.**
+> 15 playable games with AI opponents, local play and online play for eight games through the real server, in Persian and English. The installers are unsigned and no public game server or account service is running yet. See the [MVP overview](docs/mvp/MVP_OVERVIEW.md) and the [MVP final report](docs/mvp/MVP_FINAL_REPORT.md) for exactly what was built, tested and deferred.
 
-## Windows evaluation build
+## Windows MVP build (0.2.0)
 
-The Windows installer includes Four in a Row against the computer or a second player on this device, in Persian or English. No account is required. No public account service, LAN rooms or updater is enabled. [Installation and support](docs/release/WINDOWS_INSTALLATION_GUIDE.md) · [release qualification and hashes](docs/release/WINDOWS_RELEASE_FINAL_REPORT.md).
+The Windows installer includes all 15 games against the computer (four levels) or with other players on the same device, in Persian or English. No account or internet connection is required. Online play, accounts, LAN rooms and updates are not enabled in the desktop build. [Installation and hashes](docs/mvp/WINDOWS_MVP_INSTALLATION.md) · [test evidence](docs/mvp/TEST_EVIDENCE.md) · [known issues](docs/mvp/KNOWN_ISSUES.md).
 
 ## What works today
 
 | Area | State |
 |---|---|
-| Four in a Row (connect-four) | Playable offline against a 4-level AI (in a Web Worker) or two players on one device; Persian and English, light and dark, keyboard and touch |
-| Online play | NestJS server with Socket.IO, PostgreSQL 18 (Prisma 7.10.1) and Redis 8: private rooms with codes, server-authoritative games, durable action log, verified results, restart recovery. Email/password accounts and rotating sessions run in the opt-in web sandbox; guests are development-only. [Setup and production gates](docs/phase-1/EMAIL_ACCOUNTS.md) |
-| LAN play | Host authority and join protocol implemented and tested in memory; the native host in the desktop and Android shells is not built yet |
-| Desktop | Tauri 2 build verified on Windows (unsigned MSI and NSIS installers); macOS and Linux only configured in CI |
+| Games | 15 playable games: Four in a Row, Tic-Tac-Toe, Gomoku, Reversi, Checkers, Chess, Backgammon, Ludo, Mancala, Dots and Boxes, Battleship, Dominoes, Rock Paper Scissors, Nim and Hangman ([catalog](docs/mvp/GAME_CATALOG.md)) |
+| AI opponents | 14 games with four difficulty levels each, run in a Web Worker; Hangman needs a word list first (Q-07) |
+| Local play | All games on one device; Ludo for 2–4 players; hand-over privacy screens for games with secrets |
+| Online play | Eight games (Four in a Row, Tic-Tac-Toe, Gomoku, Reversi, Checkers, Chess, Battleship, Rock Paper Scissors) through the NestJS + Socket.IO server with room codes, lobby, presence, reconnect, resign and leave; tested with two independent clients. Browser build with a self-run server only ([status](docs/mvp/MULTIPLAYER_STATUS.md)) |
+| Accounts | Email and password with rotating sessions in the opt-in web sandbox; public registration stays gated ([details](docs/phase-1/EMAIL_ACCOUNTS.md)) |
+| LAN play | Host authority tested in memory only; hidden in the app |
+| Desktop | Tauri 2 build verified on Windows as an installed application (unsigned MSI and NSIS); macOS and Linux only configured in CI |
 | Android | Capacitor 9 project configured; **not built** (no JDK or Android SDK was available) |
 
 ## Quick start
@@ -28,6 +31,7 @@ corepack enable                 # pnpm 12.28.0 from package.json (see docs/SETUP
 pnpm install
 pnpm --filter @patriki/web dev  # http://127.0.0.1:5317
 pnpm verify                     # all quality gates
+pnpm build:desktop              # Windows installers (NSIS and MSI)
 ```
 
 Server, database, desktop and Android instructions: [docs/SETUP.md](docs/SETUP.md). Tests: [docs/TESTING.md](docs/TESTING.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -44,7 +48,7 @@ Server, database, desktop and Android instructions: [docs/SETUP.md](docs/SETUP.m
 | `packages/protocol` | Validated message schemas, limits and error codes |
 | `packages/net` | Shared authority core, session client, offline and LAN authorities |
 | `packages/i18n`, `packages/ui`, `packages/platform`, `packages/config` | Localization, design system, platform adapters, shared configuration |
-| `games/connect-four` | Rules engine, AI, SVG renderer and strings of the first game |
+| `games/<id>` | One package per game (15): rules engine, AI, renderer and Persian/English strings |
 | `infrastructure/docker` | PostgreSQL and Redis for development and tests |
 | `tools/` | Registry generator, license policy, translation parity, documentation QA |
 
@@ -52,7 +56,7 @@ Server, database, desktop and Android instructions: [docs/SETUP.md](docs/SETUP.m
 
 | If you have… | Read |
 |---|---|
-| 5 minutes | This page and [docs/PHASE_1_REPORT.md](docs/PHASE_1_REPORT.md) (section 1) |
+| 5 minutes | This page and the [MVP overview](docs/mvp/MVP_OVERVIEW.md) |
 | To set up the code | [docs/SETUP.md](docs/SETUP.md) |
 | To understand the design | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/GAME_SDK.md](docs/GAME_SDK.md), [docs/HYBRID_NETWORKING.md](docs/HYBRID_NETWORKING.md) |
 | Decisions and their reasons | [docs/phase-1/DECISION_LOG.md](docs/phase-1/DECISION_LOG.md) and [decision records](docs/adr/README.md) |

@@ -79,6 +79,7 @@ const results = [
     'docs/adr/*.md',
     'docs/phase-1/*.md',
     'docs/release/*.md',
+    'docs/mvp/*.md',
     'docs/spikes/*.md',
     'docs/presentation/README.md',
     'docs/presentation/assets/fonts/README.md',
