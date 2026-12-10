@@ -2086,8 +2086,11 @@ dependencies = [
 name = "patriki-desktop"
 version = "0.1.0"
 dependencies = [
+ "reqwest",
+ "serde_json",
  "tauri",
  "tauri-build",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

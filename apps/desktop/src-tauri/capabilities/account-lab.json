@@ -1,0 +1,7 @@
+{
+  "identifier": "windows-accounts",
+  "description": "Local main WebView only; allow the narrow native account boundary when compiled in the controlled test build.",
+  "platforms": ["windows"],
+  "windows": ["main"],
+  "permissions": ["allow-account-ready", "allow-account-request"]
+}

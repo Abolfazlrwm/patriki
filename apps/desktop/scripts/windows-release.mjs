@@ -1,0 +1,253 @@
+/* global location, document -- inside page.evaluate only */
+// Windows-only test driver. Starts only the named patriki build and an isolated WebView profile.
+// No debug switch or port is included in a shipped shortcut. No credentials are written to output.
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, existsSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { chromium, expect } from '@playwright/test';
+
+const mode = process.argv[2];
+if (process.platform !== 'win32' || !['installed', 'lab'].includes(mode))
+  throw new Error('Expected installed or lab on Windows');
+const root = process.cwd();
+const exe = join(
+  root,
+  '.cache',
+  mode === 'lab' ? 'patriki-account-lab.exe' : 'windows-install-check/patriki-desktop.exe',
+);
+if (!existsSync(exe)) throw new Error('Build or install the requested executable first');
+const profile = mkdtempSync(join(root, '.cache', 'windows-profile-'));
+let active;
+let browser;
+let service;
+let code;
+const check = (label) => console.log(`PASS ${label}`);
+async function launch(requirePersian = false) {
+  const reserve = createServer();
+  reserve.listen(0, '127.0.0.1');
+  await once(reserve, 'listening');
+  const port = reserve.address().port;
+  await new Promise((resolveClose) => reserve.close(resolveClose));
+  const base = `http://127.0.0.1:${port}`;
+  active = spawn(exe, [], {
+    cwd: profile,
+    stdio: 'ignore',
+    env: {
+      ...process.env,
+      PATRIKI_ACCOUNT_QA_SLOT: '1',
+      WEBVIEW2_USER_DATA_FOLDER: profile,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+    },
+  });
+  for (let i = 0; i < 120; i++) {
+    if (active.exitCode !== null) throw new Error('App exited before WebView startup');
+    if (
+      await fetch(`${base}/json/version`).then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      break;
+    await sleep(250);
+  }
+  browser = await chromium.connectOverCDP(base);
+  const page = browser.contexts()[0].pages()[0];
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(new URL(page.url()).origin).toBe('http://tauri.localhost');
+  if (requirePersian) await expect(page.locator('html')).toHaveAttribute('lang', 'fa');
+  if ((await page.locator('html').getAttribute('lang')) !== 'en')
+    await page.getByRole('button', { name: 'English' }).click();
+  return page;
+}
+async function stop() {
+  if (browser) {
+    await browser.close();
+    browser = undefined;
+  }
+  if (active && active.exitCode === null && !active.signalCode) {
+    const done = once(active, 'exit');
+    const closed = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${active.pid}).CloseMainWindow()`],
+      { encoding: 'utf8' },
+    ).trim();
+    if (closed !== 'True') {
+      active.kill();
+      await done;
+      throw new Error('Normal window close was refused');
+    }
+    const deadline = setTimeout(() => active?.kill(), 8000);
+    try {
+      await done;
+    } finally {
+      clearTimeout(deadline);
+    }
+    if (active.signalCode) throw new Error('Desktop process did not close normally');
+  }
+  active = undefined;
+  await sleep(650);
+}
+const goto = (page, route) =>
+  page.evaluate((path) => {
+    location.hash = path;
+  }, route);
+async function installed() {
+  const page = await launch();
+  await expect(page.getByRole('link', { name: 'Online account' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'فارسی' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.getByRole('link', { name: 'دربارهٔ پاتریکی' }).click();
+  await expect(page.getByRole('textbox')).toHaveValue(/^patriki 0\.1\.0 \| tauri \| fa \|/);
+  await stop();
+  // Check stored language before normalizing the second launch to English.
+  const fresh = await launch(true);
+  await goto(fresh, '/account');
+  await expect(fresh.locator('main input')).toHaveCount(0);
+  await expect(fresh.locator('main [role=status]')).toBeVisible();
+  check('installed startup, Persian, restart persistence, diagnostics and closed account gate');
+  // Resize only this launched top-level window, without enabling a Tauri window-management capability.
+  execFileSync('powershell.exe', [
+    '-NoProfile',
+    '-NonInteractive',
+    '-Command',
+    `Add-Type -Name Bounds -Namespace PatrikiTest -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr w, IntPtr after,int x,int y,int cx,int cy,uint flags);'; if (-not [PatrikiTest.Bounds]::SetWindowPos((Get-Process -Id ${active.pid}).MainWindowHandle,[IntPtr]::Zero,0,0,800,600,22)) {exit 1}`,
+  ]);
+  await expect
+    .poll(() =>
+      fresh.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+    )
+    .toBe(true);
+  check('actual 800 by 600 Windows window has no horizontal clipping');
+  await goto(fresh, '/play/connect-four');
+  await fresh.getByRole('radio', { name: 'Two players on this device' }).click();
+  await fresh.getByRole('button', { name: 'Start game' }).click();
+  const discs = fresh.locator('[data-testid^="disc-"]');
+  const status = fresh.getByTestId('game-status');
+  async function play(columns) {
+    for (let i = 0; i < columns.length; i++) {
+      await fresh.locator(`button[data-column="${columns[i]}"]`).click();
+      await expect(discs).toHaveCount(i + 1);
+    }
+  }
+  await play([0, 1, 0, 1, 0, 1, 0]);
+  await expect(status).toHaveText('Player 1 wins!');
+  await fresh.emulateMedia({ reducedMotion: 'reduce' });
+  await fresh.screenshot({ path: join(root, 'docs', 'release', 'installed-windows-board.png') });
+  await fresh.getByRole('button', { name: 'New game' }).click();
+  await play([
+    0, 1, 0, 1, 0, 1, 2, 3, 2, 3, 2, 3, 4, 5, 4, 5, 4, 5, 6, 6, 6, 6, 6, 6, 1, 0, 1, 0, 1, 0, 3, 2, 3, 2, 3,
+    2, 5, 4, 5, 4, 5, 4,
+  ]);
+  await expect(status).toHaveText("It's a draw.");
+  await fresh.getByRole('button', { name: 'Back', exact: true }).click();
+  await fresh.getByRole('radio', { name: 'Against the computer' }).click();
+  await fresh.getByRole('button', { name: 'Start game' }).click();
+  const start = performance.now();
+  const column = fresh.locator('button[data-column="3"]');
+  await column.focus();
+  await fresh.keyboard.press('Enter');
+  await expect(discs).toHaveCount(2, { timeout: 15000 });
+  check(
+    `keyboard play and worker AI reply (${Math.round(performance.now() - start)} ms including automation)`,
+  );
+  await fresh.getByRole('button', { name: 'Resign' }).click();
+  await expect(status).toHaveText('You resigned.');
+  await fresh.getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(fresh.getByRole('heading', { name: 'Games', exact: true })).toBeVisible();
+  await fresh.context().setOffline(true);
+  await expect(fresh.getByRole('status')).toContainText('You are offline');
+  await goto(fresh, '/play/connect-four');
+  await fresh.getByRole('button', { name: 'Start game' }).click();
+  await fresh.locator('button[data-column="2"]').click();
+  await expect(discs).toHaveCount(2, { timeout: 15000 });
+  await fresh.context().setOffline(false);
+  check(
+    'two seats, win, terminal restart, full-board draw, resignation, navigation and WebView network-offline play',
+  );
+}
+async function lab() {
+  const { createApp } = await import('../../server/dist/app.js');
+  const { loadConfig } = await import('../../server/dist/config/config.js');
+  const { ResetMailer } = await import('../../server/dist/auth/reset-mailer.js');
+  const db =
+    process.env.TEST_DATABASE_URL ?? 'postgresql://patriki:patriki-dev-only@127.0.0.1:55418/patriki_test';
+  if (new URL(db).pathname !== '/patriki_test') throw new Error('Isolated test database required');
+  service = await createApp(
+    loadConfig({
+      NODE_ENV: 'test',
+      DATABASE_URL: db,
+      REDIS_URL: process.env.TEST_REDIS_URL ?? 'redis://127.0.0.1:56418/1',
+      AUTH_JWT_SECRET: randomUUID(),
+      AUTH_TEST_PASSWORD_MIN: '15',
+    }),
+    { logger: false },
+  );
+  const email = `${randomUUID()}@example.invalid`;
+  const mail = service.get(ResetMailer);
+  Object.defineProperty(mail, 'configured', { value: true });
+  mail.send = (recipient, value) => {
+    if (recipient !== email) throw new Error('Not a test recipient');
+    code = value;
+    return Promise.resolve();
+  };
+  await service.listen(3317, '127.0.0.1');
+  let page = await launch();
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const submit = () => button('Continue').click();
+  const status = () => page.locator('main [role=status]');
+  const password = randomUUID();
+  const newPassword = randomUUID();
+  async function login(pass) {
+    await button('Sign in').click();
+    await page.getByLabel('Email address').fill(email);
+    await page.getByLabel('Password', { exact: true }).fill(pass);
+    await submit();
+    await expect(status()).toHaveText('You are signed in.');
+  }
+  await page.getByRole('link', { name: 'Online account' }).click();
+  await button('Create account').click();
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Display name').fill('آوا');
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await submit();
+  await expect(status()).toContainText('Registration request processed');
+  await login(password);
+  await stop();
+  page = await launch();
+  await goto(page, '/account');
+  await button('Renew session').click();
+  await expect(status()).toHaveText('You are signed in.');
+  check('controlled desktop registration, sign-in and native renewal after process restart');
+  await button('Sign out').click();
+  await expect(status()).toContainText('Signed out on this device');
+  await button('Renew session').click();
+  await expect(status()).toContainText('session has expired');
+  await button('Request reset code').click();
+  await page.getByLabel('Email address').fill(email);
+  await submit();
+  await expect(status()).toContainText('check its inbox');
+  await expect.poll(() => typeof code).toBe('string');
+  await page.getByLabel('Recovery code from your email').fill(code);
+  await page.getByLabel('Password', { exact: true }).fill(newPassword);
+  await submit();
+  await expect(status()).toContainText('Password changed');
+  await login(newPassword);
+  await service.close();
+  service = undefined;
+  await button('Sign out').click();
+  await expect(status()).toContainText('could not be confirmed');
+  await button('Renew session').click();
+  await expect(status()).toContainText('session has expired');
+  check('logout, controlled recovery, new password, network failure and local credential clearing');
+}
+try {
+  if (mode === 'lab') await lab();
+  else await installed();
+} finally {
+  await stop();
+  if (service) await service.close();
+}
