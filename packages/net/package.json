@@ -1,0 +1,39 @@
+{
+  "name": "@patriki/net",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Session networking: shared authority core, session client, loopback and LAN transports.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./authority": {
+      "source": "./src/authority/index.ts",
+      "types": "./dist/authority/index.d.ts",
+      "default": "./dist/authority/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@patriki/game-sdk": "workspace:*",
+    "@patriki/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@patriki/config": "workspace:*",
+    "@patriki/game-connect-four": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
