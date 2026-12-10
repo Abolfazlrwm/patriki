@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import {
   ConnectedSocket,
   MessageBody,
@@ -18,11 +18,13 @@ import {
 } from '@patriki/protocol';
 import type { Namespace, Socket } from 'socket.io';
 import { InvalidTokenError, TokenService } from '../../auth/token.service.js';
+import { SessionEvents } from '../../auth/session-events.js';
 import { UsersService } from '../../users/users.service.js';
 import { AuthorityService } from './authority.service.js';
 
 /** Per-connection state, created only after the handshake token was verified. */
 interface ConnectionState {
+  readonly token: string;
   readonly userId: string;
   readonly sessions: Set<string>;
   readonly actions: TokenBucket;
@@ -42,21 +44,35 @@ const handshakeError = (code: string) => Object.assign(new Error(code), { data: 
  * validated before use. The acting seat always comes from the database membership.
  */
 @WebSocketGateway({ namespace: '/play' })
-export class PlayGateway implements OnGatewayInit<Namespace>, OnGatewayDisconnect<Socket> {
+export class PlayGateway implements OnModuleDestroy, OnGatewayInit<Namespace>, OnGatewayDisconnect<Socket> {
   @WebSocketServer() private readonly namespace!: Namespace;
   readonly #logger = new Logger('PlayGateway');
 
+  private unsubscribe?: () => void;
+  onModuleDestroy() {
+    this.unsubscribe?.();
+  }
+
   constructor(
+    private readonly events: SessionEvents,
     private readonly tokens: TokenService,
     private readonly users: UsersService,
     private readonly authority: AuthorityService,
   ) {}
 
   afterInit(namespace: Namespace): void {
+    this.unsubscribe = this.events.listen((room) => namespace.in(room).disconnectSockets(true));
     namespace.use((socket, next) => {
       this.#authenticate(socket).then(
         () => next(),
-        (error: unknown) => next(error instanceof Error ? error : handshakeError(ERROR_CODES.authInvalid)),
+        (error: unknown) =>
+          next(
+            handshakeError(
+              error instanceof Error && error.message === ERROR_CODES.authRequired
+                ? ERROR_CODES.authRequired
+                : ERROR_CODES.authInvalid,
+            ),
+          ),
       );
     });
   }
@@ -103,6 +119,12 @@ export class PlayGateway implements OnGatewayInit<Namespace>, OnGatewayDisconnec
     if (!bucket.take(Date.now())) {
       this.#violation(socket, state);
       this.#send(socket.id, { t: 'error', d: { code: ERROR_CODES.rateLimited, retryable: true } });
+      return;
+    }
+    try {
+      await this.tokens.verify(state.token);
+    } catch {
+      socket.disconnect(true);
       return;
     }
     switch (message.t) {
@@ -158,7 +180,14 @@ export class PlayGateway implements OnGatewayInit<Namespace>, OnGatewayDisconnec
     if (typeof token !== 'string') throw handshakeError(ERROR_CODES.authRequired);
     let userId: string;
     try {
-      userId = await this.tokens.verify(token);
+      const claims = await this.tokens.inspect(token);
+      userId = claims.userId;
+      if (claims.sessionId) {
+        await socket.join([`auth:session:${claims.sessionId}`, `auth:user:${userId}`]);
+        await this.tokens.verify(token);
+      }
+      const timer = setTimeout(() => socket.disconnect(true), Math.max(0, claims.expiresAt - Date.now()));
+      socket.conn.once('close', () => clearTimeout(timer));
     } catch (error) {
       if (error instanceof InvalidTokenError) throw handshakeError(ERROR_CODES.authInvalid);
       throw error;
@@ -167,13 +196,14 @@ export class PlayGateway implements OnGatewayInit<Namespace>, OnGatewayDisconnec
     if (!user) throw handshakeError(ERROR_CODES.authInvalid);
     const now = Date.now();
     const state: ConnectionState = {
+      token,
       userId,
       sessions: new Set(),
       actions: new TokenBucket(RATE_LIMITS.actions.capacity, RATE_LIMITS.actions.refillPerSecond, now),
       messages: new TokenBucket(RATE_LIMITS.messages.capacity, RATE_LIMITS.messages.refillPerSecond, now),
       violations: 0,
     };
-    (socket.data as { state?: ConnectionState }).state = state;
+    connections.set(socket, state);
   }
 
   #violation(socket: Socket, state: ConnectionState): void {
@@ -195,6 +225,7 @@ export class PlayGateway implements OnGatewayInit<Namespace>, OnGatewayDisconnec
   }
 }
 
+const connections = new WeakMap<Socket, ConnectionState>();
 function stateOf(socket: Socket): ConnectionState | undefined {
-  return (socket.data as { state?: ConnectionState } | undefined)?.state;
+  return connections.get(socket);
 }

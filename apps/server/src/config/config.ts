@@ -38,11 +38,32 @@ export const envSchema = z
     AUTH_JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
     AUTH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3_600),
     AUTH_DEV_GUEST_ENABLED: flag.default(false),
+    // Q-11 is not a product default: only enabled explicitly in a non-production environment.
+    AUTH_TEST_PASSWORD_MIN: z.coerce.number().int().min(1).max(128).optional(),
+    AUTH_SENDMAIL_PATH: z
+      .string()
+      .regex(/^\/[A-Za-z0-9/_.-]+$/)
+      .optional(),
+    AUTH_MAIL_FROM: z.email().max(254).optional(),
     /** Guest sign-ins per client address: burst size, refilled at one per minute. */
     AUTH_GUEST_BURST: z.coerce.number().int().min(1).max(10_000).default(5),
     HTTP_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(120),
   })
   .superRefine((env, context) => {
+    if ((env.AUTH_SENDMAIL_PATH === undefined) !== (env.AUTH_MAIL_FROM === undefined)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AUTH_SENDMAIL_PATH'],
+        message: 'set both mail transport settings or neither',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.AUTH_TEST_PASSWORD_MIN !== undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AUTH_TEST_PASSWORD_MIN'],
+        message: 'account sandbox must not be enabled in production',
+      });
+    }
     if (env.NODE_ENV === 'production' && env.AUTH_DEV_GUEST_ENABLED) {
       context.addIssue({
         code: 'custom',
@@ -66,6 +87,9 @@ export interface AppConfig {
     readonly tokenTtlSeconds: number;
     readonly devGuestEnabled: boolean;
     readonly guestBurst: number;
+    readonly sandboxMin: number | undefined;
+    readonly sendmail: string | undefined;
+    readonly mailFrom: string | undefined;
   };
 }
 
@@ -96,6 +120,9 @@ export function loadConfig(source: Readonly<Record<string, string | undefined>>)
       tokenTtlSeconds: env.AUTH_TOKEN_TTL_SECONDS,
       devGuestEnabled: env.AUTH_DEV_GUEST_ENABLED,
       guestBurst: env.AUTH_GUEST_BURST,
+      sandboxMin: env.AUTH_TEST_PASSWORD_MIN,
+      sendmail: env.AUTH_SENDMAIL_PATH,
+      mailFrom: env.AUTH_MAIL_FROM,
     },
   };
 }

@@ -1,5 +1,5 @@
 import { Catch, HttpException, Logger, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
-import type { ErrorBody } from './errors.js';
+import { ApiError, type ErrorBody } from './errors.js';
 
 interface HttpResponse {
   status(code: number): HttpResponse;
@@ -21,7 +21,7 @@ const CODES: Readonly<Record<number, string>> = {
 
 /**
  * Turns every HTTP error into `{ error, message? }`. Unexpected errors become a bare 500 with
- * code `internal`: stack traces, SQL and library messages are logged, never returned.
+ * code `internal`: neither logs nor responses include SQL, request bodies or driver diagnostics.
  */
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
@@ -38,9 +38,7 @@ export class ErrorFilter implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<HttpResponse>();
     if (response.headersSent) return;
     const status = statusOf(exception);
-    if (status >= 500) {
-      this.#logger.error('Request failed', exception instanceof Error ? exception.stack : String(exception));
-    }
+    if (status >= 500) this.#logger.error(`Request failed (${status})`); // Driver diagnostics can contain credential inputs.
     response.status(status).json(bodyOf(exception, status));
   }
 }
@@ -53,6 +51,8 @@ function statusOf(exception: unknown): number {
 }
 
 function bodyOf(exception: unknown, status: number): ErrorBody {
+  if (exception instanceof ApiError && status === 503)
+    return { error: (exception.getResponse() as ErrorBody).error };
   if (status >= 500) return { error: 'internal' };
   if (exception instanceof HttpException) {
     const payload = exception.getResponse();
