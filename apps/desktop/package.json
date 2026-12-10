@@ -1,6 +1,6 @@
 {
   "name": "@patriki/desktop",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "license": "Apache-2.0",
   "description": "Tauri 2 desktop shell (Windows, macOS, Linux) around the apps/web build.",

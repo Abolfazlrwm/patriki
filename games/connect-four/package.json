@@ -1,6 +1,6 @@
 {
   "name": "@patriki/game-connect-four",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "license": "Apache-2.0",
   "description": "connect-four (public name: Four in a Row): engine, AI, strings and renderer.",

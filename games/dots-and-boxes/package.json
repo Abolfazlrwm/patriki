@@ -1,6 +1,6 @@
 {
   "name": "@patriki/game-dots-and-boxes",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "license": "Apache-2.0",
   "description": "Dots and Boxes: engine, AI, strings and renderer.",

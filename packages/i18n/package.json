@@ -1,6 +1,6 @@
 {
   "name": "@patriki/i18n",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "license": "Apache-2.0",
   "description": "Persian and English resources, i18next with ICU, Persian normalization, digits and Solar Hijri dates.",
