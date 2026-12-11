@@ -146,7 +146,7 @@ async function installed() {
   await play([0, 1, 0, 1, 0, 1, 0]);
   await expect(status).toHaveText('Player 1 wins!');
   await fresh.emulateMedia({ reducedMotion: 'reduce' });
-  await fresh.screenshot({ path: join(root, 'docs', 'release', 'installed-windows-board.png') });
+  await fresh.screenshot({ path: join(root, '.cache', 'installed-windows-board.png') });
   await fresh.getByRole('button', { name: 'Play again' }).click();
   await play([
     0, 1, 0, 1, 0, 1, 2, 3, 2, 3, 2, 3, 4, 5, 4, 5, 4, 5, 6, 6, 6, 6, 6, 6, 1, 0, 1, 0, 1, 0, 3, 2, 3, 2, 3,

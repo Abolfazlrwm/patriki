@@ -12,12 +12,18 @@ on:
       - tools/release/**
       - .github/workflows/desktop.yml
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      unix_only:
+        description: Release workflow builds and signs Windows separately
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.ref }}
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-22.04]
+        os: ${{ fromJSON(inputs.unix_only && '["macos-latest","ubuntu-22.04"]' || '["windows-latest","macos-latest","ubuntu-22.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -55,10 +61,16 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Build the web app and the unsigned desktop bundles
         run: pnpm run build:desktop
-      - name: Install, reinstall and uninstall the NSIS build (silent; the app is not launched)
+      - name: Verify the fresh NSIS install, launch, offline library, reinstall and uninstall
         if: runner.os == 'Windows'
         shell: powershell
-        run: ./tools/release/verify-windows-installer.ps1 -NoLaunch -Reinstall -Shortcuts -Target "$env:RUNNER_TEMP\patriki install check"
+        run: ./tools/release/verify-windows-installer.ps1 -Reinstall -Shortcuts -Target "$env:RUNNER_TEMP\patriki install check"
+      - name: Verify upgrade from the published NSIS and MSI, registry and path isolation
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/release/qualify-windows-040.ps1 -Root (Resolve-Path .).Path
       - name: Stage the Windows installers with verified SHA-256 checksums
         if: runner.os == 'Windows'
         shell: powershell
