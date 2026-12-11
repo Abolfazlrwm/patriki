@@ -1,6 +1,6 @@
 {
   "name": "patriki",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -25,10 +25,12 @@
     "i18n:check": "node tools/i18n/check-parity.mjs",
     "registry:generate": "node tools/gen-registry/gen-registry.mjs",
     "registry:check": "node tools/gen-registry/gen-registry.mjs --check",
+    "version:check": "node tools/release/check-version.mjs",
+    "installer:check": "node tools/release/check-wix-template.mjs",
     "docs:qa": "node tools/docs-qa/run-all.mjs",
     "services:up": "docker compose -f infrastructure/docker/compose.dev.yml up -d --wait",
     "services:down": "docker compose -f infrastructure/docker/compose.dev.yml down",
-    "verify": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run deps:check && pnpm run licenses:check && pnpm run i18n:check && pnpm run registry:check"
+    "verify": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run deps:check && pnpm run licenses:check && pnpm run i18n:check && pnpm run registry:check && pnpm run version:check && pnpm run installer:check"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

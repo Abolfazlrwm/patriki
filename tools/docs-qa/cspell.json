@@ -140,6 +140,11 @@
     "windeployqt",
     "wordbox",
     "zafaran",
-    "ZWNJ"
+    "ZWNJ",
+    "msiexec",
+    "HKLM",
+    "HKCU",
+    "bootstrapper",
+    "INSTALLDIR"
   ]
 }

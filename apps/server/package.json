@@ -1,6 +1,6 @@
 {
   "name": "@patriki/server",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "license": "Apache-2.0",
   "description": "patriki online authority: NestJS HTTP API and Socket.IO gateway over PostgreSQL and Redis.",
@@ -14,7 +14,8 @@
     "test": "vitest run",
     "prisma:validate": "prisma validate",
     "db:migrate": "prisma migrate deploy",
-    "db:migrate:dev": "prisma migrate dev"
+    "db:migrate:dev": "prisma migrate dev",
+    "db:check-migrations": "node scripts/check-migration-upgrade.mjs"
   },
   "dependencies": {
     "@nestjs/common": "12.6.3",

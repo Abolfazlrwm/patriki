@@ -5,14 +5,17 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # The release workflow runs the same checks before it builds and publishes anything.
+  workflow_call:
 
 # Least privilege: jobs only read the repository. Nothing here uses secrets.
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A distinct group when called from the release workflow, so it never cancels a branch run.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   quality:
@@ -30,6 +33,10 @@ jobs:
       - run: pnpm run deps:check
       - run: pnpm run i18n:check
       - run: pnpm run registry:check
+      - name: Version declarations agree
+        run: pnpm run version:check
+      - name: MSI template ignores the NSIS install location (K-1 regression)
+        run: pnpm run installer:check
 
   test:
     name: Unit and integration tests
@@ -63,6 +70,37 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm run test
+
+  database:
+    name: Prisma schema and migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+        env:
+          POSTGRES_USER: patriki
+          POSTGRES_PASSWORD: patriki-ci-only
+          POSTGRES_DB: patriki_test
+        ports: ['55418:5432']
+        options: >-
+          --health-cmd "pg_isready -U patriki -d patriki_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Validate the Prisma schema
+        working-directory: apps/server
+        run: pnpm exec prisma validate
+      - name: Previous release tag (the upgrade starts from its migrations)
+        run: git fetch --no-tags --depth=1 origin refs/tags/v0.3.0:refs/tags/v0.3.0
+      - name: Fresh install and upgrade from v0.3.0 keep records and match the schema
+        working-directory: apps/server
+        env:
+          ADMIN_DATABASE_URL: postgresql://patriki:patriki-ci-only@127.0.0.1:55418/postgres
+        run: pnpm run db:check-migrations --from v0.3.0
 
   build:
     name: Build packages, web and server
@@ -133,7 +171,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - working-directory: apps/web
         run: pnpm exec playwright test
-      - if: failure()
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report

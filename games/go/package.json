@@ -1,6 +1,6 @@
 {
   "name": "@patriki/game-go",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "license": "Apache-2.0",
   "description": "Go (9x9 and 13x13, area scoring): engine, AI, strings and renderer.",

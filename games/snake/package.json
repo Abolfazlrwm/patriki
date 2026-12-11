@@ -1,6 +1,6 @@
 {
   "name": "@patriki/game-snake",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "license": "Apache-2.0",
   "description": "Snake arcade game (solo, versus the computer or two players on one keyboard): engine, strings and renderer.",
