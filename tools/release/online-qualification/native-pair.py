@@ -14,6 +14,8 @@ import time
 import urllib.request
 import uuid
 
+from native_controls import NAVIGATION, activation_index
+
 ORIGIN = os.environ["PATRIKI_ORIGIN"]
 SECRETS = Path(os.environ["PATRIKI_SECRETS_DIR"])
 SYNC = SECRETS / "native-state"
@@ -114,7 +116,14 @@ def worker(who):
                 if other: return other
         return None
 
-    control_roles = {'push button', 'button', 'link', 'radio button'}
+    def advertised_action(node, label):
+        try:
+            interface = node.queryAction()
+            names = [interface.getName(i) or '' for i in range(interface.nActions)]
+            index = activation_index(label, node.getRoleName(), names)
+            return (interface, index) if index is not None else None
+        except (NotImplementedError, GLib.Error):
+            return None
 
     def visible_caption(node):
         # WebKit can expose a link's caption through Text rather than Accessible.Name.
@@ -132,25 +141,22 @@ def worker(who):
         return captions
 
     def matches_link(node, label):
-        routes = {'Online play': '#/online', 'Online account': '#/account'}
-        if label not in routes or node.getRoleName() != 'link':
+        if label not in NAVIGATION:
             return False
         try:
             uri = node.queryHyperlink().getURI(0) or ''
-            return uri.split('#', 1)[-1] == routes[label][1:] and '#' in uri
+            return uri.split('#', 1)[-1] == NAVIGATION[label][1:] and '#' in uri
         except (AttributeError, NotImplementedError, GLib.Error):
             return False
 
     def find(parent, text, action=False):
         for node in tree(parent):
             try:
-                role = node.getRoleName()
-                if action and role not in control_roles:
-                    continue
                 if node.getState().contains(a11y.STATE_DEFUNCT):
                     continue
                 if text in visible_caption(node) or (action and matches_link(node, text)):
-                    return node
+                    if not action or advertised_action(node, text) is not None:
+                        return node
             except (GLib.Error, RuntimeError, LookupError):
                 # A single detached React node is not the end of the accessible tree.
                 continue
@@ -164,15 +170,12 @@ def worker(who):
         # Use the real UI once. Do not repeatedly trigger a navigation while waiting
         # for an implementation-specific AT-SPI action return value. The caller checks
         # the actual next view, turn or persisted result.
-        try:
-            action = node.queryAction()
-            if action.nActions > 0 and action.doAction(0):
-                return
-        except (NotImplementedError, GLib.Error):
-            pass
-        if not node.queryComponent().grabFocus():
-            raise RuntimeError(f'Cannot focus native control: {label}')
-        subprocess.run(['xdotool', 'key', '--clearmodifiers', 'Return'], check=True)
+        selected = advertised_action(node, label)
+        if selected is None:
+            raise RuntimeError(f'Native control lost its action: {label}')
+        interface, index = selected
+        if not interface.doAction(index):
+            raise RuntimeError(f'Native control refused its advertised action: {label}')
 
     def inputs(parent, count):
         result = []

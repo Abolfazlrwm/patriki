@@ -150,6 +150,7 @@ jobs:
           export XDG_DATA_HOME="$RUNNER_TEMP/patriki-linux-user/data" XDG_CONFIG_HOME="$RUNNER_TEMP/patriki-linux-user/config" XDG_CACHE_HOME="$RUNNER_TEMP/patriki-linux-user/cache"
           mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
           xvfb-run -a dbus-run-session -- /usr/bin/python3 tools/release/verify-installed-linux.py "$exe"
+          /usr/bin/python3 -m unittest discover -s tools/release/online-qualification -p 'test_native_controls.py'
           QA_NATIVE_EXE="$exe" bash tools/release/online-qualification/qualify-stack.sh native
       - name: Mount the disk image, install a private copy and verify native startup and quit
         if: runner.os == 'macOS'
