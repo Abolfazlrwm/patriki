@@ -1,7 +1,7 @@
 /* global location, document -- inside page.evaluate only */
 // Windows-only test driver. Starts only the named patriki build and an isolated WebView profile.
 // No debug switch or port is included in a shipped shortcut. No credentials are written to output.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, existsSync, readFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
 
 const mode = process.argv[2];
-const MODES = ['installed', 'lab', 'upgrade-before', 'upgrade-after'];
+const MODES = ['installed', 'lab', 'upgrade-before', 'upgrade-after', 'integrity-probe'];
 if (process.platform !== 'win32' || !MODES.includes(mode))
   throw new Error(`Expected one of ${MODES.join(', ')} on Windows`);
 const root = process.cwd();
@@ -32,6 +32,41 @@ if (mode.startsWith('upgrade') && !upgradeProfile) throw new Error('Set PATRIKI_
 const profile = mode.startsWith('upgrade')
   ? upgradeProfile
   : mkdtempSync(join(root, '.cache', 'windows-profile-'));
+if (
+  mode === 'integrity-probe' &&
+  (process.env.GITHUB_ACTIONS !== 'true' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted')
+) {
+  throw new Error('The diagnostic control launch belongs only on a disposable hosted runner');
+}
+let observed = false;
+function observeWebview(port, reached, started) {
+  if (!active?.pid || active.exitCode !== null) return;
+  const state = execFileSync(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-File',
+      join(root, 'apps/desktop/scripts/webview2-observation.ps1'),
+      '-AppPid',
+      String(active.pid),
+      '-Port',
+      String(port),
+    ],
+    { encoding: 'utf8', timeout: 20_000, env: { ...process.env, PATRIKI_OBSERVE_PROFILE: profile } },
+  );
+  console.log(
+    'WV2_READINESS',
+    JSON.stringify({
+      mode,
+      reached,
+      elapsedMs: Date.now() - started,
+      executableSha256: createHash('sha256').update(readFileSync(exe)).digest('hex'),
+      ...JSON.parse(state.trim()),
+    }),
+  );
+  observed = true;
+}
 let active;
 let browser;
 let service;
@@ -44,6 +79,7 @@ async function launch(requirePersian = false, keepLanguage = false) {
   const port = reserve.address().port;
   await new Promise((resolveClose) => reserve.close(resolveClose));
   const base = `http://127.0.0.1:${port}`;
+  const started = Date.now();
   active = spawn(exe, [], {
     cwd: profile,
     stdio: 'ignore',
@@ -55,8 +91,11 @@ async function launch(requirePersian = false, keepLanguage = false) {
     },
   });
   let reached = false;
-  for (let i = 0; i < 300; i++) {
-    if (active.exitCode !== null) throw new Error('App exited before WebView startup');
+  // A control observation is not a passing UI test. Installed qualification retains its original deadline.
+  const attempts = mode === 'integrity-probe' ? 24 : 300;
+  for (let i = 0; i < attempts; i++) {
+    if (active.exitCode !== null)
+      throw new Error(`App exited before WebView startup (code ${active.exitCode})`);
     if (
       await fetch(`${base}/json/version`, { signal: AbortSignal.timeout(1200) }).then(
         (r) => r.ok,
@@ -68,6 +107,8 @@ async function launch(requirePersian = false, keepLanguage = false) {
     }
     await sleep(250);
   }
+  if (!observed || !reached) observeWebview(port, reached, started);
+  if (mode === 'integrity-probe') return null;
   if (!reached)
     throw new Error(
       'Installed process remained running but its isolated WebView2 test endpoint never became ready.',
@@ -364,7 +405,8 @@ async function upgradeAfter() {
   );
 }
 try {
-  if (mode === 'lab') await lab();
+  if (mode === 'integrity-probe') await launch();
+  else if (mode === 'lab') await lab();
   else if (mode === 'upgrade-before') await upgradeBefore();
   else if (mode === 'upgrade-after') await upgradeAfter();
   else await installed();

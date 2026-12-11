@@ -24,7 +24,5 @@ foreach ($name in $digests.Keys) {
 # No self-elevation: the MSI script fails closed if this runner is not already an administrator.
 & ./tools/release/verify-windows-msi.ps1 -Root $Root -OldVersion '0.3.1'
 if ($LASTEXITCODE -ne 0) { throw 'MSI lifecycle or coexistence test failed.' }
-$persian = -join ([char[]](0x0622, 0x0632, 0x0645, 0x0648, 0x0646))
-$target = Join-Path $env:RUNNER_TEMP "Patriki upgrade $persian"
-& ./tools/release/verify-windows-installer.ps1 -Target $target -Shortcuts -Upgrade -Reinstall -OldVersion '0.3.1'
-if ($LASTEXITCODE -ne 0) { throw 'NSIS upgrade test failed.' }
+& ./tools/release/qualify-nsis-standard-user.ps1 -Upgrade
+if ($LASTEXITCODE -ne 0) { throw 'Per-user NSIS upgrade test failed.' }
