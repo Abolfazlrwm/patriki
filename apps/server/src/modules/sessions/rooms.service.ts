@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { HttpStatus, Injectable, Logger, type OnModuleInit, type OnModuleDestroy } from '@nestjs/common';
 import { createSession, randomSeed, seedCommitment, type GamePlayer } from '@patriki/game-sdk';
 import { generateRoomCode, normalizeRoomCode } from '@patriki/protocol';
+import { AccountLimits } from '../../auth/account-limits.js';
 import type { AuthenticatedUser } from '../../auth/auth.guard.js';
 import { ApiError } from '../../common/errors.js';
 import { AuditService } from '../../database/audit.service.js';
@@ -57,6 +58,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
     private readonly games: GamesService,
     private readonly audit: AuditService,
     private readonly authority: AuthorityService,
+    private readonly limits: AccountLimits,
   ) {}
 
   async create(
@@ -367,6 +369,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
     });
   }
   async watch(user: AuthenticatedUser, roomId: string) {
+    await this.limits.take('watch:refresh', user.id, 75, 60);
     // Polling rechecks membership blocks, consent and room visibility on every view. A watcher
     // gets no socket membership, seat, legal actions, secret seed or write capability.
     const room = await this.prisma.room.findFirst({
@@ -426,6 +429,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
     };
   }
   async control(user: AuthenticatedUser, roomId: string, cmd: RoomControl) {
+    if (cmd.type === 'invite') await this.limits.take('room:invite', user.id, 20, 600);
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${roomId}::uuid FOR UPDATE`;
       const room = await tx.room.findUnique({
@@ -451,6 +455,11 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
       if (cmd.type === 'start') {
         if (room.members.length !== room.maxPlayers || !room.members.every((m) => m.ready))
           throw new ApiError(409, 'room.not-ready');
+        const ids = room.members.map((member) => member.userId);
+        await tx.$queryRaw`SELECT id FROM users WHERE id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))}) ORDER BY id FOR UPDATE`;
+        if (await tx.userBlock.count({ where: { blockerId: { in: ids }, blockedId: { in: ids } } })) {
+          throw new ApiError(409, 'room.state');
+        }
         await this.#startSession(tx, roomId, room.gameId);
       } else if (cmd.type === 'visibility') {
         if (cmd.visibility !== room.visibility)

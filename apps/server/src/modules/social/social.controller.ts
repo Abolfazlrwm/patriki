@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from '
 import { displayNameSchema, gameIdSchema } from '@patriki/protocol';
 import { z } from 'zod';
 import { AuthGuard, CurrentUser, type AuthenticatedUser } from '../../auth/auth.guard.js';
+import { AccountLimits } from '../../auth/account-limits.js';
 import { ApiError } from '../../common/errors.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
 import { SocialService } from './social.service.js';
@@ -44,7 +45,10 @@ const idOf = (user: AuthenticatedUser) => {
 @Controller('social')
 @UseGuards(AuthGuard)
 export class SocialController {
-  constructor(private readonly social: SocialService) {}
+  constructor(
+    private readonly social: SocialService,
+    private readonly limits: AccountLimits,
+  ) {}
   @Get('me')
   me(@CurrentUser() user: AuthenticatedUser) {
     return this.social.dashboard(idOf(user));
@@ -64,8 +68,13 @@ export class SocialController {
   }
   @Post('friends')
   @HttpCode(204)
-  change(@CurrentUser() user: AuthenticatedUser, @Body(new ZodPipe(command)) body: z.output<typeof command>) {
-    return this.social.change(idOf(user), body.peer, body.action);
+  async change(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodPipe(command)) body: z.output<typeof command>,
+  ) {
+    const actor = idOf(user);
+    await this.limits.take('social:change', actor, 45, 600);
+    return this.social.change(actor, body.peer, body.action);
   }
   @Post('heartbeat')
   @HttpCode(204)

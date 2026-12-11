@@ -22,6 +22,6 @@ import { SessionEvents } from './session-events.js';
     SessionEvents,
     AccountRequestGuard,
   ],
-  exports: [TokenService, AuthGuard, UsersModule, SessionEvents],
+  exports: [TokenService, AuthGuard, AccountLimits, UsersModule, SessionEvents],
 })
 export class AuthModule {}
