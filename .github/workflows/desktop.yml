@@ -43,7 +43,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb xauth dbus-x11 python3-xlib
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb xauth dbus-x11 python3-xlib openbox wmctrl
       - name: Rust stable
         shell: bash
         run: |
@@ -155,7 +155,11 @@ jobs:
           dest="$RUNNER_TEMP/patriki-installed/patriki.app"
           mkdir -p "$mount" "${dest%/*}"
           hdiutil verify "${images[0]}"
-          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "${images[0]}"
+          # The project DMG embeds the project's own reviewed Apache license. Supply one
+          # answer to that license only; never suppress Gatekeeper or accept arbitrary external installers.
+          test "$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').bundle.license")" = 'Apache-2.0'
+          test "$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').bundle.licenseFile")" = '../../../LICENSE'
+          printf 'Y\n' | hdiutil attach -nobrowse -readonly -mountpoint "$mount" "${images[0]}"
           trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true' EXIT
           apps=("$mount"/*.app)
           test "${#apps[@]}" = 1 && test -d "${apps[0]}"

@@ -12,7 +12,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from Xlib import X, display, protocol
+from Xlib import X, display
 
 
 def until(work, label, seconds=20):
@@ -32,6 +32,10 @@ def run(executable: Path):
     with socket.socket() as port_probe:
         port_probe.bind(("127.0.0.1", 0))
         port = port_probe.getsockname()[1]
+    manager = subprocess.Popen(["openbox", "--sm-disable"])
+    screen = display.Display()
+    root_window = screen.screen().root
+    until(lambda: root_window.get_full_property(screen.intern_atom('_NET_SUPPORTING_WM_CHECK'), X.AnyPropertyType), 'private Xvfb window manager')
     driver = subprocess.Popen([driver_path, f"--port={port}", "--host=127.0.0.1"], env={**os.environ, "TAURI_WEBVIEW_AUTOMATION": "true"})
     origin = f"http://127.0.0.1:{port}"
     def request(method, route, data=None):
@@ -75,25 +79,32 @@ def run(executable: Path):
         until(lambda: js("return document.querySelector('[data-testid=game-status]')?.textContent") == 'Player 1 wins!', 'terminal result')
         print('PASS installed Linux WebView: offline two-player Four in a Row, seven moves and correct win', flush=True)
         # Send the window manager's normal close request, only to this exact installed executable.
-        screen = display.Display()
         def owned_window():
-            for win in screen.screen().root.query_tree().children:
+            # GTK also creates an unmapped leader window with the application PID. Only a
+            # mapped, managed top-level advertising WM_DELETE_WINDOW is a real close target.
+            listed = root_window.get_full_property(screen.intern_atom('_NET_CLIENT_LIST'), X.AnyPropertyType)
+            for window_id in listed.value if listed is not None else []:
+                win = screen.create_resource_object('window', int(window_id))
                 prop = win.get_full_property(screen.intern_atom('_NET_WM_PID'), X.AnyPropertyType)
-                if prop and len(prop.value) == 1:
-                    pid = int(prop.value[0])
-                    binary = Path(f'/proc/{pid}/exe')
-                    if binary.exists() and binary.resolve() == executable.resolve():
-                        return win, pid
+                if not prop or len(prop.value) != 1 or win.get_attributes().map_state != X.IsViewable:
+                    continue
+                pid = int(prop.value[0])
+                binary = Path(f'/proc/{pid}/exe')
+                if (binary.exists() and binary.resolve() == executable.resolve()
+                        and screen.intern_atom('WM_DELETE_WINDOW') in (win.get_wm_protocols() or [])):
+                    return int(window_id), pid
             return None
-        win, pid = until(owned_window, 'installed top-level window')
-        win.send_event(protocol.event.ClientMessage(window=win, client_type=screen.intern_atom('WM_PROTOCOLS'), data=(32,[screen.intern_atom('WM_DELETE_WINDOW'),X.CurrentTime,0,0,0])))
-        screen.flush()
+        window_id, pid = until(owned_window, 'mapped managed Patriki window')
+        # wmctrl -c requests an ordinary close through the X window manager, not XDestroyWindow or kill.
+        subprocess.run(['wmctrl', '-i', '-c', hex(window_id)], check=True, timeout=10)
         until(lambda: not Path(f'/proc/{pid}/exe').exists(), 'normal desktop shutdown')
-        screen.close()
         print('PASS Linux native window closed and installed process exited normally', flush=True)
     finally:
         driver.terminate()
         driver.wait(timeout=10)
+        screen.close()
+        manager.terminate()
+        manager.wait(timeout=10)
 
 
 if __name__ == '__main__':

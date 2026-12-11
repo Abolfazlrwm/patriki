@@ -56,7 +56,7 @@ func run() throws {
     if AXIsProcessTrusted() {
         let root = AXUIElementCreateApplication(app.processIdentifier)
         try wait("loaded frontend") { descendants(root).contains { (attribute($0, kAXRoleAttribute) as? String) == "AXLink" } }
-        if descendants(root).contains(where: { label($0).trimmingCharacters(in: .whitespaces) == "English" }) { try press(root, "English") }
+        if descendants(root).contains(where: { (attribute($0, kAXRoleAttribute) as? String) == "AXButton" && label($0).contains("English") }) { try press(root, "English") }
         try press(root, "Quick play: Four in a Row")
         try press(root, "Two players on this device")
         try press(root, "Start game")
