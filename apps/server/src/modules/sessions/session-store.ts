@@ -14,6 +14,7 @@ import type {
 } from '@patriki/game-sdk';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { GLICKO2_DEFAULT, updateGlicko2 } from '../leaderboards/glicko2.js';
 import { RedisService } from '../../redis/redis.service.js';
 
 /** Server-only checkpoint: the session snapshot plus the secret seed, revealed after the end (ADR-0009). */
@@ -82,25 +83,53 @@ export class SessionStore {
 
   /**
    * Records the verified result and closes the session in one transaction. The match_results
-   * primary key makes this idempotent. Ratings are not touched: Phase 1 has no rated queue.
+   * primary key makes this idempotent. Ratings change only for eligible, server-created queue matches in this transaction.
    */
   async finish(session: AnySession, checkpoint: Checkpoint, startedAt: Date): Promise<void> {
     const result: GameResult | null = session.result;
     const outcome = result?.outcome ?? 'aborted';
     const endedAt = new Date();
     await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM game_sessions WHERE id = ${session.id}::uuid FOR UPDATE`;
       const existing = await tx.matchResult.findUnique({
         where: { sessionId: session.id },
         select: { sessionId: true },
       });
       if (existing) return;
+      const match = await tx.gameSession.findUniqueOrThrow({
+        where: { id: session.id },
+        select: {
+          gameId: true,
+          rated: true,
+          source: true,
+          players: { select: { seat: true, userId: true }, orderBy: { seat: 'asc' } },
+        },
+      });
+      const rated =
+        match.rated &&
+        match.gameId === 'connect-four' &&
+        match.source === 'matchmaking' &&
+        outcome !== 'aborted' &&
+        match.players.length === 2 &&
+        match.players.every(
+          (p) =>
+            p.userId &&
+            session.actionLog.some(
+              (a) =>
+                a.seat === p.seat &&
+                a.action !== null &&
+                typeof a.action === 'object' &&
+                'type' in a.action &&
+                a.action.type === 'drop',
+            ),
+        );
       await tx.matchResult.create({
         data: {
           sessionId: session.id,
           outcome,
           placements: asJson(result?.placements ?? []),
           reasonKey: result?.reasonKey ?? 'core.aborted',
-          rated: false,
+          rated,
           durationMs: Math.max(0, endedAt.getTime() - startedAt.getTime()),
           moveCount: session.actionLog.length,
         },
@@ -121,6 +150,51 @@ export class SessionStore {
           },
         });
       }
+      if (rated && result) {
+        const [one, two] = match.players;
+        if (!one?.userId || !two?.userId) throw new Error('Rated match without two players');
+        await tx.$queryRaw`SELECT id FROM users WHERE id IN (${one.userId}::uuid,${two.userId}::uuid) ORDER BY id FOR UPDATE`;
+        const prior = await tx.rating.findMany({
+          where: { pool: match.gameId, userId: { in: [one.userId, two.userId] } },
+        });
+        const before = (id: string) => prior.find((r) => r.userId === id) ?? GLICKO2_DEFAULT;
+        for (const player of [one, two]) {
+          const id = player.userId;
+          if (!id) throw new Error('Missing rated participant');
+          const rank = result.placements.find((p) => p.seat === player.seat)?.rank;
+          if (!rank) throw new Error('Missing server placement');
+          const b = before(id);
+          const after = updateGlicko2(b, [
+            {
+              opponent: before(id === one.userId ? two.userId : one.userId),
+              score: outcome === 'draw' ? 0.5 : rank === 1 ? 1 : 0,
+            },
+          ]);
+          const key = { userId: id, pool: match.gameId };
+          await tx.rating.upsert({
+            where: { userId_pool: key },
+            create: { ...key, ...after, gamesPlayed: 1, lastRatedAt: endedAt },
+            update: { ...after, gamesPlayed: { increment: 1 }, lastRatedAt: endedAt },
+          });
+          await tx.ratingHistory.create({
+            data: {
+              ...key,
+              sessionId: session.id,
+              ratingBefore: b.rating,
+              ratingAfter: after.rating,
+              rdBefore: b.rd,
+              rdAfter: after.rd,
+              volBefore: b.volatility,
+              volAfter: after.volatility,
+            },
+          });
+        }
+      }
+      await tx.notification.createMany({
+        data: match.players.flatMap((p) =>
+          p.userId ? [{ ownerId: p.userId, kind: 'match.result', subjectId: session.id }] : [],
+        ),
+      });
       const ended = await tx.gameSession.update({
         where: { id: session.id },
         data: {

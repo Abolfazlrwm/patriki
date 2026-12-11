@@ -37,6 +37,8 @@ export async function apiRequest<T>(
 export interface OnlineIdentity {
   readonly token: string;
   readonly displayName: string;
+  readonly expiresAt?: number;
+  readonly userId?: string;
   readonly kind: 'account' | 'guest';
 }
 

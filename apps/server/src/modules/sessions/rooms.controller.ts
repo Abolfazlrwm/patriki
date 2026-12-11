@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AuthGuard, CurrentUser, type AuthenticatedUser } from '../../auth/auth.guard.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
 import { GamesService } from './games.service.js';
+import { MatchmakingService } from './matchmaking.service.js';
 import { RoomsService } from './rooms.service.js';
 
 const visibility = z.enum(['private', 'public', 'invite']);
@@ -33,7 +34,31 @@ export class RoomsController {
   constructor(
     private readonly rooms: RoomsService,
     private readonly games: GamesService,
+    private readonly queue: MatchmakingService,
   ) {}
+
+  @Post('matchmaking')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  enqueue(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodPipe(z.object({ gameId: gameIdSchema, rated: z.boolean() }).strict()))
+    body: { gameId: string; rated: boolean },
+  ) {
+    return this.queue.enter(user, body.gameId, body.rated);
+  }
+  @Post('matchmaking/poll')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  queued(@CurrentUser() user: AuthenticatedUser) {
+    return this.queue.status(user);
+  }
+  @Post('matchmaking/cancel')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  cancel(@CurrentUser() user: AuthenticatedUser) {
+    return this.queue.cancel(user);
+  }
 
   /** Games that can be played online right now. Public: it contains no personal data. */
   @Get('games')

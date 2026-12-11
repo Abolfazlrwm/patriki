@@ -36,6 +36,43 @@ export function OnlineScreen(props: OnlineScreenProps) {
   const { t } = props;
   const [identity, setIdentity] = useState<OnlineIdentity | null>(null);
   const [room, setRoom] = useState<RoomJoin | null>(null);
+  useEffect(() => {
+    if (identity?.kind !== 'account' || !identity.expiresAt) return;
+    let live = true;
+    const beat = () => {
+      if (document.visibilityState === 'visible')
+        void apiRequest('/social/heartbeat', { token: identity.token, body: {} }).catch(() => undefined);
+    };
+    beat();
+    const heart = window.setInterval(beat, 30_000);
+    const timer = window.setTimeout(
+      () => {
+        void resumeAccount().then(
+          (s) => {
+            if (!live) return;
+            if (s.body?.token && s.body.userId === identity.userId)
+              setIdentity({ ...identity, token: s.body.token, expiresAt: s.body.expiresAt });
+            else {
+              setRoom(null);
+              setIdentity(null);
+            }
+          },
+          () => {
+            if (live) {
+              setRoom(null);
+              setIdentity(null);
+            }
+          },
+        );
+      },
+      Math.max(1000, identity.expiresAt - Date.now() - 45_000),
+    );
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+      window.clearInterval(heart);
+    };
+  }, [identity]);
   if (!identity) return <SignIn t={t} onReady={setIdentity} />;
   if (!room)
     return <Lobby {...props} identity={identity} onRoom={setRoom} onSignOut={() => setIdentity(null)} />;
@@ -57,6 +94,14 @@ function Header({ t, identity }: { readonly t: Translate; readonly identity?: On
   );
 }
 
+async function resumeAccount() {
+  const refresh = () =>
+    apiRequest<{ token: string; userId: string; expiresAt: number }>('/auth/session/refresh', {
+      method: 'POST',
+    });
+  return navigator.locks ? navigator.locks.request('patriki-auth-session', refresh) : refresh();
+}
+
 function SignIn({
   t,
   onReady,
@@ -72,11 +117,7 @@ function SignIn({
     setBusy(true);
     setMessage(null);
     try {
-      const refresh = () => apiRequest<{ token: string }>('/auth/session/refresh', { method: 'POST' });
-      // Cooperating tabs must not rotate the same single-use cookie concurrently (see AccountScreen).
-      const session = navigator.locks
-        ? await navigator.locks.request('patriki-auth-session', refresh)
-        : await refresh();
+      const session = await resumeAccount();
       if (!session.body?.token) {
         setMessage(
           session.status === 401 || session.status === 400
@@ -86,7 +127,17 @@ function SignIn({
         return;
       }
       const me = await apiRequest<{ displayName: string }>('/users/me', { token: session.body.token });
-      onReady({ token: session.body.token, displayName: me.body?.displayName ?? '', kind: 'account' });
+      if (!me.body) {
+        setMessage('online.error.signIn');
+        return;
+      }
+      onReady({
+        token: session.body.token,
+        expiresAt: session.body.expiresAt,
+        userId: session.body.userId,
+        displayName: me.body.displayName,
+        kind: 'account',
+      });
     } catch {
       setMessage('online.error.server');
     } finally {
@@ -334,11 +385,97 @@ function Lobby({
           {t(message)}
         </p>
       )}
-      <RoomBrowser t={t} token={identity.token} gameId={selected} onRoom={onRoom} />
+      {identity.kind === 'account' && (
+        <QueuePanel t={t} token={identity.token} gameId={selected} onRoom={onRoom} />
+      )}
+      <RoomBrowser key={selected} t={t} token={identity.token} gameId={selected} onRoom={onRoom} />
       <Button variant="ghost" onClick={onSignOut}>
         {t('online.signOut')}
       </Button>
     </div>
+  );
+}
+
+function QueuePanel({
+  t,
+  token,
+  gameId,
+  onRoom,
+}: {
+  t: Translate;
+  token: string;
+  gameId: string | null;
+  onRoom: (room: RoomJoin) => void;
+}) {
+  const [waiting, setWaiting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  type Receipt = { state: 'idle' | 'waiting' | 'matched'; room?: RoomJoin };
+  useEffect(() => {
+    if (!waiting) return;
+    let live = true;
+    const tick = async () => {
+      try {
+        const r = await apiRequest<Receipt>('/matchmaking/poll', { method: 'POST', token });
+        if (!live) return;
+        if (r.body?.room) onRoom(r.body.room);
+        else if (r.body?.state === 'idle') {
+          setWaiting(false);
+          setProblem('queue.expired');
+        } else if (!r.body) setProblem('online.error.unreachable');
+      } catch {
+        if (live) setProblem('online.error.unreachable');
+      }
+    };
+    const timer = window.setInterval(() => void tick(), 2500);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [waiting, onRoom, token]);
+  async function command(rated: boolean, cancel = false) {
+    if (!gameId || busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const r = await apiRequest<Receipt>(cancel ? '/matchmaking/cancel' : '/matchmaking', {
+        token,
+        method: 'POST',
+        ...(cancel ? {} : { body: { gameId, rated } }),
+      });
+      if (r.body?.room) onRoom(r.body.room);
+      else if (r.body) setWaiting(r.body.state === 'waiting');
+      else setProblem(r.status === 403 ? 'queue.verify' : 'queue.busy');
+    } catch {
+      setProblem('online.error.unreachable');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card className="space-y-2">
+      <h2 className="text-xl font-bold">{t('queue.title')}</h2>
+      {waiting ? (
+        <>
+          <p>{t('queue.waiting')}</p>
+          <Button disabled={busy} onClick={() => void command(false, true)}>
+            {t('queue.cancel')}
+          </Button>
+        </>
+      ) : (
+        <>
+          <Button disabled={!gameId || busy} onClick={() => void command(false)}>
+            {t('queue.casual')}
+          </Button>{' '}
+          {gameId === 'connect-four' && (
+            <Button disabled={busy} onClick={() => void command(true)}>
+              {t('queue.rated')}
+            </Button>
+          )}
+        </>
+      )}
+      {problem && <p role="alert">{t(problem)}</p>}
+    </Card>
   );
 }
 

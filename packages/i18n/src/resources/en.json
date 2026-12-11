@@ -314,5 +314,14 @@
   "server.connect": "Open server window",
   "server.opened": "Server window opened.",
   "server.invalid": "Could not open this address. Use an HTTPS origin with no path or credentials.",
-  "server.already": "Close the existing server window before opening another one."
+  "server.already": "Close the existing server window before opening another one.",
+  "queue.title": "Find an opponent",
+  "queue.casual": "Join casual queue",
+  "queue.rated": "Join ranked queue",
+  "queue.waiting": "Waiting for an eligible opponent…",
+  "queue.cancel": "Leave queue",
+  "queue.expired": "Queue request expired. Join again to keep looking.",
+  "queue.verify": "Verify your email before joining a ranked queue.",
+  "queue.busy": "Leave your current room or queue before joining another.",
+  "social.notice.match.result": "Online match completed"
 }

@@ -47,6 +47,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
       where: { status: 'open', expiresAt: { lte: now } },
       data: { status: 'closed', closedAt: now },
     });
+    await this.prisma.queueTicket.deleteMany({ where: { expiresAt: { lte: now } } });
     await this.prisma.roomPermission.deleteMany({ where: { expiresAt: { lte: now } } });
   }
   constructor(
@@ -68,6 +69,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
       try {
         const room = await this.prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id}::uuid FOR UPDATE`;
+          await this.clearWaitingTicket(tx, user.id);
           if (
             (await tx.room.count({
               where: { hostUserId: user.id, status: 'open', expiresAt: { gt: new Date() } },
@@ -157,6 +159,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
       if (room.status !== 'open' || room.members.length >= room.maxPlayers)
         throw new ApiError(HttpStatus.CONFLICT, 'room.full');
 
+      await this.clearWaitingTicket(tx, user.id);
       const taken = new Set(room.members.map((member) => member.seat));
       let seat = 0;
       while (taken.has(seat)) seat += 1;
@@ -446,7 +449,49 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
     }, TRANSACTION_OPTIONS);
   }
 
-  async #startSession(tx: Prisma.TransactionClient, roomId: string, gameId: string): Promise<string> {
+  private async clearWaitingTicket(tx: Prisma.TransactionClient, userId: string) {
+    if (
+      await tx.gamePlayer.findFirst({
+        where: { userId, session: { source: 'matchmaking', status: 'active' } },
+        select: { seat: true },
+      })
+    )
+      throw new ApiError(409, 'queue.in-game');
+    await tx.queueTicket.deleteMany({ where: { userId, roomId: null } });
+  }
+
+  async matchPair(
+    tx: Prisma.TransactionClient,
+    gameId: string,
+    first: string,
+    second: string,
+    rated: boolean,
+  ) {
+    const room = await tx.room.create({
+      data: {
+        code: generateRoomCode(),
+        gameId,
+        hostUserId: first,
+        maxPlayers: 2,
+        members: {
+          create: [
+            { userId: first, seat: 0 },
+            { userId: second, seat: 1 },
+          ],
+        },
+      },
+    });
+    await this.#startSession(tx, room.id, gameId, 'matchmaking', rated);
+    return room.id;
+  }
+
+  async #startSession(
+    tx: Prisma.TransactionClient,
+    roomId: string,
+    gameId: string,
+    source: 'room' | 'matchmaking' = 'room',
+    rated = false,
+  ): Promise<string> {
     // Registry lookup only: a database query through the non-transactional client here would wait
     // for a second pooled connection while this transaction holds one. Under load every connection
     // ended up waiting that way (found by SP-07). The game was validated when the room was created.
@@ -481,8 +526,8 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
         engineVersion: definition.metadata.engineVersion,
         stateVersion: definition.serializer.stateVersion,
         roomId,
-        source: 'room',
-        rated: false,
+        source,
+        rated,
         status: 'active',
         config: session.config as Prisma.InputJsonValue,
         seedCommitment: seedCommitment(sessionId, seed),

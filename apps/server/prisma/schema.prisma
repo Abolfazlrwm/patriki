@@ -62,6 +62,7 @@ model User {
   sessions          AuthSession[]
   profile           UserProfile?
   hostedRooms       Room[]
+  queueTicket       QueueTicket?
   roomPermissions   RoomPermission[]
   roomMembers       RoomMember[]
   gamePlayers       GamePlayer[]
@@ -95,13 +96,14 @@ model EmailCredential {
 }
 
 model AuthSession {
-  id        String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId    String         @map("user_id") @db.Uuid
-  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  expiresAt DateTime       @map("expires_at") @db.Timestamptz(3)
-  revokedAt DateTime?      @map("revoked_at") @db.Timestamptz(3)
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  tokens    RefreshGrant[]
+  id           String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId       String         @map("user_id") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt    DateTime       @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime?      @map("revoked_at") @db.Timestamptz(3)
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tokens       RefreshGrant[]
+  queueTickets QueueTicket[]
 
   @@index([userId, revokedAt])
   @@map("auth_sessions")
@@ -150,8 +152,9 @@ model Game {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  rooms    Room[]
-  sessions GameSession[]
+  queueTickets QueueTicket[]
+  rooms        Room[]
+  sessions     GameSession[]
 
   @@map("games")
 }
@@ -187,13 +190,14 @@ model Room {
   updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
   closedAt   DateTime?      @map("closed_at") @db.Timestamptz(3)
 
-  manualStart Boolean          @default(false) @map("manual_start")
-  expiresAt   DateTime         @default(dbgenerated("(now() + '01:00:00'::interval)")) @map("expires_at") @db.Timestamptz(3)
-  permissions RoomPermission[]
-  game        Game             @relation(fields: [gameId], references: [id])
-  host        User             @relation(fields: [hostUserId], references: [id])
-  members     RoomMember[]
-  sessions    GameSession[]
+  manualStart  Boolean          @default(false) @map("manual_start")
+  expiresAt    DateTime         @default(dbgenerated("(now() + '01:00:00'::interval)")) @map("expires_at") @db.Timestamptz(3)
+  queueTickets QueueTicket[]
+  permissions  RoomPermission[]
+  game         Game             @relation(fields: [gameId], references: [id])
+  host         User             @relation(fields: [hostUserId], references: [id])
+  members      RoomMember[]
+  sessions     GameSession[]
 
   @@index([visibility, status, gameId])
   @@index([status, expiresAt])
@@ -480,4 +484,23 @@ model RoomPermission {
   @@id([roomId, userId])
   @@index([userId, expiresAt])
   @@map("room_permissions")
+}
+
+/// A temporary queue receipt. Redis orders live tickets; PostgreSQL serializes admission and handoff.
+model QueueTicket {
+  userId    String      @id @map("user_id") @db.Uuid
+  id        String      @unique @default(dbgenerated("uuidv7()")) @db.Uuid
+  sessionId String      @map("session_id") @db.Uuid
+  gameId    String      @map("game_id") @db.VarChar(64)
+  rated     Boolean
+  roomId    String?     @map("room_id") @db.Uuid
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime    @map("expires_at") @db.Timestamptz(3)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session   AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  game      Game        @relation(fields: [gameId], references: [id])
+  room      Room?       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("queue_tickets")
 }
