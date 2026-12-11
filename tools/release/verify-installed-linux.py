@@ -70,6 +70,18 @@ def run(executable: Path):
             raise RuntimeError("Not the installed native application")
         if js("return document.documentElement.lang !== 'en'"):
             click("nav button[lang=en]")
+        until(lambda: js("return document.documentElement.lang === 'en'"), 'English applied')
+        # Independent of AT-SPI: inspect rendered controls and click the real native WebView link.
+        # This session contains no private operator page, accounts or credentials.
+        navigation = js("""return Array.from(document.querySelectorAll('nav a, nav button'), e => ({
+          text: e.innerText.trim(), role: e.getAttribute('role') || e.tagName.toLowerCase(),
+          route: e.tagName === 'A' ? new URL(e.href).hash : null,
+          visible: e.getClientRects().length > 0, focused: e === document.activeElement
+        }))""")
+        print('BUNDLED_NAVIGATION', json.dumps(navigation, ensure_ascii=False), flush=True)
+        click('[data-testid="nav-online"]')
+        until(lambda: js("return !!document.querySelector('input[name=origin]')"), 'rendered HTTPS operator picker')
+        print('PASS independent installed WebKit pointer activation opened the server picker', flush=True)
         js("location.hash='/play/connect-four';return true")
         click("[role=radio]", "Two players on this device")
         click("[data-testid=start-game]")

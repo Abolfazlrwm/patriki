@@ -125,6 +125,13 @@ jobs:
           cd "$out"
           shasum -a 256 "${names[@]}" > SHA256SUMS.txt
           shasum -a 256 -c SHA256SUMS.txt
+      - if: runner.os != 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ matrix.os }}
+          path: ${{ runner.temp }}/patriki-native-release
+          if-no-files-found: error
+          retention-days: 7
       - name: Install the Debian package and play a complete match in its native WebView
         if: runner.os == 'Linux'
         shell: bash
@@ -170,10 +177,3 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$dest/Contents/Info.plist")" = 'io.github.abolfazlrwm.patriki'
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$dest/Contents/Info.plist")" = "$version"
           swift tools/release/verify-installed-macos.swift "$dest"
-      - if: runner.os != 'Windows'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: desktop-${{ matrix.os }}
-          path: ${{ runner.temp }}/patriki-native-release
-          if-no-files-found: error
-          retention-days: 7

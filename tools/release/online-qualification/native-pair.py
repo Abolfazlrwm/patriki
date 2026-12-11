@@ -203,6 +203,28 @@ def worker(who):
         main_frame = wait(f'{who} installed main frame', lambda: frame(False))
         stage('installed main window identified by process')
         normalize(main_frame)
+        # Snapshot only the bundled, pre-credential main frame on this worker's own
+        # display. Do not inspect remote pages, values, browser storage or user mail.
+        scene = []
+        for node in tree(main_frame):
+            try:
+                role = node.getRoleName()
+                state = node.getState()
+                if state.contains(a11y.STATE_EDITABLE) or role == 'password text':
+                    continue
+                captions = visible_caption(node)
+                safe_name = ' '.join((node.name or '').split())[:80]
+                safe_text = [s for s in captions if s and s != safe_name]
+                try:
+                    acts = [node.queryAction().getName(i) for i in range(node.queryAction().nActions)]
+                except NotImplementedError:
+                    acts = []
+                scene.append({'role':role, 'name':safe_name, 'text':[s[:80] for s in safe_text[:1]],
+                              'actions':acts, 'focused':state.contains(a11y.STATE_FOCUSED),
+                              'showing':state.contains(a11y.STATE_SHOWING)})
+            except (GLib.Error, RuntimeError, LookupError):
+                continue
+        stage('main frame before first navigation: ' + json.dumps(scene[:120], ensure_ascii=False))
         press(main_frame,'Online play')
         entry = wait(f'{who} server picker', lambda: inputs(main_frame,1))[0]
         type_field(entry,ORIGIN)
