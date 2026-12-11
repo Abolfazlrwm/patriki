@@ -43,7 +43,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb xauth dbus-x11 python3-xlib
       - name: Rust stable
         shell: bash
         run: |
@@ -125,6 +125,46 @@ jobs:
           cd "$out"
           shasum -a 256 "${names[@]}" > SHA256SUMS.txt
           shasum -a 256 -c SHA256SUMS.txt
+      - name: Install the Debian package and play a complete match in its native WebView
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          package="$RUNNER_TEMP/patriki-native-release/patriki_${version}_amd64.deb"
+          name=$(dpkg-deb --field "$package" Package)
+          test "$(dpkg-deb --field "$package" Version)" = "$version"
+          test "$(dpkg-deb --field "$package" Architecture)" = amd64
+          if dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null | grep -qx installed; then exit 1; fi
+          sudo apt-get install -y --no-install-recommends "$package"
+          trap 'sudo apt-get remove -y "$name"' EXIT
+          exe=$(dpkg-query -L "$name" | grep -E '^/usr/bin/[^/]+$')
+          test -x "$exe"
+          export XDG_DATA_HOME="$RUNNER_TEMP/patriki-linux-user/data" XDG_CONFIG_HOME="$RUNNER_TEMP/patriki-linux-user/config" XDG_CACHE_HOME="$RUNNER_TEMP/patriki-linux-user/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          xvfb-run -a dbus-run-session -- /usr/bin/python3 tools/release/verify-installed-linux.py "$exe"
+      - name: Mount the disk image, install a private copy and verify native startup and quit
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          images=("$RUNNER_TEMP"/patriki-native-release/*.dmg)
+          test "${#images[@]}" = 1
+          mount="$RUNNER_TEMP/patriki-mounted"
+          dest="$RUNNER_TEMP/patriki-installed/patriki.app"
+          mkdir -p "$mount" "${dest%/*}"
+          hdiutil verify "${images[0]}"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "${images[0]}"
+          trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true' EXIT
+          apps=("$mount"/*.app)
+          test "${#apps[@]}" = 1 && test -d "${apps[0]}"
+          ditto "${apps[0]}" "$dest"
+          hdiutil detach "$mount"
+          trap - EXIT
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$dest/Contents/Info.plist")" = 'io.github.abolfazlrwm.patriki'
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$dest/Contents/Info.plist")" = "$version"
+          swift tools/release/verify-installed-macos.swift "$dest"
       - if: runner.os != 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
