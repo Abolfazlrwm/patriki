@@ -3,6 +3,7 @@ import {
   Controller,
   Headers,
   HttpCode,
+  Param,
   Post,
   Req,
   Res,
@@ -121,6 +122,32 @@ export class AccountsController {
   @HttpCode(204)
   async revokeAll(@CurrentUser() user: AuthenticatedUser, @Res({ passthrough: true }) res: Response) {
     await this.accounts.revokeAll(user.id);
+    cookie(res, '');
+  }
+  @Post('session/:id/revoke')
+  @UseGuards(AuthGuard)
+  @HttpCode(204)
+  async revokeDevice(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodPipe(z.uuid())) id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!user.sessionId) throw new ApiError(403, 'forbidden');
+    await this.accounts.revokeDevice(user.id, id);
+    if (id === user.sessionId) cookie(res, '');
+  }
+  @Post('account/delete')
+  @UseGuards(AuthGuard)
+  @HttpCode(204)
+  async erase(
+    @Req() req: { ip?: string },
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodPipe(z.object({ password, confirm: z.literal(true) }).strict()))
+    body: { password: string; confirm: true },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!user.sessionId) throw new ApiError(403, 'forbidden');
+    await this.accounts.erase(clientAddress(req), user.id, body.password);
     cookie(res, '');
   }
   @Post('email/request')

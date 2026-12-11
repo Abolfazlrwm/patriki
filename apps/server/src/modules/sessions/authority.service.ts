@@ -184,7 +184,7 @@ export class AuthorityService {
     if (!stored) return null;
     const definition = this.games.definition(stored.gameId);
     if (!definition) throw new SessionUnavailableError(`No engine registered for ${stored.gameId}`);
-    const cached = await this.store.cachedSnapshot(sessionId);
+    const cached = stored.status === 'active' ? await this.store.cachedSnapshot(sessionId) : null;
     const base: Checkpoint = cached && cached.snapshot.seq === stored.lastSeq ? cached : stored.checkpoint;
     const session: AnySession = restoreSession(definition, base.snapshot);
     for (const action of stored.actionsAfterCheckpoint) {

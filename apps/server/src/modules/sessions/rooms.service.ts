@@ -68,7 +68,10 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
       const code = generateRoomCode();
       try {
         const room = await this.prisma.$transaction(async (tx) => {
-          await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id}::uuid FOR UPDATE`;
+          const actors = await tx.$queryRaw<
+            { id: string }[]
+          >`SELECT id FROM users WHERE id = ${user.id}::uuid AND status='active' FOR UPDATE`;
+          if (!actors.length) throw new ApiError(401, 'auth.invalid');
           await this.clearWaitingTicket(tx, user.id);
           if (
             (await tx.room.count({
@@ -143,6 +146,8 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
         })
       )
         throw new ApiError(404, 'room.not-found');
+      if (!(await tx.user.count({ where: { id: user.id, status: 'active', deletedAt: null } })))
+        throw new ApiError(401, 'auth.invalid');
       const permission = await tx.roomPermission.findUnique({
         where: { roomId_userId: { roomId: room.id, userId: user.id } },
       });

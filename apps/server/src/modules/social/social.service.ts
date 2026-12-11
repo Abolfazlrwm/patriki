@@ -109,6 +109,7 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
     await this.db.$transaction(async (tx) => {
       // Serialize transitions and blocks, even when no relationship exists yet.
       await tx.$queryRaw`SELECT id FROM users WHERE id IN (${id}::uuid, ${peer}::uuid) ORDER BY id FOR UPDATE`;
+      if (!(await tx.user.count({ where: { id, ...active } }))) throw new ApiError(401, 'auth.invalid');
       const target = await tx.user.findFirst({
         where: { id: peer, ...active },
         select: { profile: { select: { discoverable: true } } },
@@ -150,6 +151,9 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
         if (!target.profile?.discoverable) throw notFound();
         if (edge?.requesterId === id && !edge.acceptedAt) return;
         if (edge) throw conflict();
+        const full = async (member: string) =>
+          (await tx.friendship.count({ where: { OR: [{ lowId: member }, { highId: member }] } })) >= 250;
+        if ((await full(id)) || (await full(peer))) throw new ApiError(429, 'rate-limited');
         await tx.friendship.create({ data: { ...pair, requesterId: id } });
         await tx.notification.create({ data: { ownerId: peer, actorId: id, kind: 'friend.request' } });
         return;

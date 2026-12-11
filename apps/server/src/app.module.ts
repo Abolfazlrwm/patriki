@@ -11,6 +11,7 @@ import { SessionsModule } from './modules/sessions/sessions.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { SocialController } from './modules/social/social.controller.js';
 import { SocialService } from './modules/social/social.service.js';
+import { ExportService } from './users/export.service.js';
 import { UsersController } from './users/users.controller.js';
 
 @Module({})
@@ -29,7 +30,7 @@ export class AppModule {
         LeaderboardsModule,
       ],
       controllers: [HealthController, UsersController, SocialController],
-      providers: [SocialService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+      providers: [ExportService, SocialService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
     };
   }
 }

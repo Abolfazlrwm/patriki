@@ -18,6 +18,7 @@ const active = { status: 'active', deletedAt: null } as const;
 export const FAMILY_MS = 30 * 24 * 3600 * 1000;
 // All credential/session mutations for a user serialize here. Never hold a DB connection during a KDF or mail handoff.
 async function lock(tx: Prisma.TransactionClient, userId: string) {
+  await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
   await tx.$queryRaw`SELECT user_id FROM email_credentials WHERE user_id = ${userId}::uuid FOR UPDATE`;
 }
 @Injectable()
@@ -159,6 +160,78 @@ export class AccountsService implements OnModuleDestroy {
       });
       await this.audit.record({ action: 'auth.logout.all', actorUserId: userId }, tx);
     });
+    this.events.revoked(`auth:user:${userId}`);
+  }
+  async revokeDevice(userId: string, sessionId: string) {
+    await this.db.$transaction(async (tx) => {
+      await lock(tx, userId);
+      const changed = await tx.authSession.updateMany({
+        where: { userId, id: sessionId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (!changed.count) throw new ApiError(404, 'auth.session-not-found');
+      await this.audit.record({ action: 'auth.device.revoked', actorUserId: userId }, tx);
+    });
+    this.events.revoked(`auth:session:${sessionId}`);
+  }
+  async erase(ip: string, userId: string, password: string) {
+    await this.limits.take('erase:ip', ip, 12, 600);
+    await this.limits.take('erase:user', userId, 4, 600);
+    const cred = await this.db.emailCredential.findFirst({
+      where: { userId, user: active },
+      select: { passwordHash: true },
+    });
+    if (!cred || !(await matchesPassword(password, cred.passwordHash))) throw invalid();
+    await this.db.$transaction(
+      async (tx) => {
+        await lock(tx, userId);
+        if (
+          !(await tx.emailCredential.count({
+            where: { userId, passwordHash: cred.passwordHash, user: active },
+          }))
+        ) {
+          throw invalid();
+        }
+        const busy = await tx.roomMember.count({
+          where: {
+            userId,
+            leftAt: null,
+            room: { OR: [{ status: 'in_game' }, { status: 'open', expiresAt: { gt: new Date() } }] },
+          },
+        });
+        if (busy || (await tx.gamePlayer.count({ where: { userId, session: { status: 'active' } } }))) {
+          throw new ApiError(409, 'account.leave-first');
+        }
+        const now = new Date();
+        await tx.user.update({
+          where: { id: userId },
+          data: { status: 'deleted', deletedAt: now, lastSeenAt: null },
+        });
+        await tx.emailCredential.delete({ where: { userId } });
+        await tx.authSession.deleteMany({ where: { userId } });
+        await tx.userProfile.deleteMany({ where: { userId } });
+        await tx.friendship.deleteMany({ where: { OR: [{ lowId: userId }, { highId: userId }] } });
+        await tx.userBlock.deleteMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] } });
+        await tx.roomPermission.deleteMany({ where: { userId } });
+        await tx.notification.deleteMany({ where: { OR: [{ ownerId: userId }, { actorId: userId }] } });
+        await tx.roomMember.deleteMany({ where: { userId } });
+        await tx.rating.deleteMany({ where: { userId } });
+        // Seat, outcome, action order and game-state hash are unchanged. Match participants do not
+        // carry account identity inside engine state. Rewrite only the server snapshot player list.
+        await tx.$executeRaw`
+        UPDATE game_sessions AS s
+           SET checkpoint = jsonb_set(s.checkpoint, '{snapshot,players}', (
+             SELECT jsonb_agg(CASE WHEN p.player->>'ref' = ${userId}
+                          THEN p.player || jsonb_build_object('displayName', '—', 'ref', 'deleted:' || (p.player->>'seat'))
+                          ELSE p.player END ORDER BY p.n)
+               FROM jsonb_array_elements(s.checkpoint #> '{snapshot,players}') WITH ORDINALITY AS p(player,n)
+           ))
+         WHERE s.id IN (SELECT session_id FROM game_players WHERE user_id = ${userId}::uuid)`;
+        await tx.gamePlayer.updateMany({ where: { userId }, data: { userId: null, displayName: '—' } });
+        await this.audit.record({ action: 'auth.account.deleted', actorUserId: userId }, tx);
+      },
+      { maxWait: 5000, timeout: 30000 },
+    );
     this.events.revoked(`auth:user:${userId}`);
   }
   async requestReset(ip: string, email: string) {

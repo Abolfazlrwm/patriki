@@ -2,6 +2,7 @@ import type { AccountBridge } from '@patriki/platform';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Translate } from '../translate';
 
+import { AccountDataPanel } from './AccountDataPanel';
 import { SocialPanel } from './SocialPanel';
 import { apiRequest } from '../online/api';
 
@@ -43,6 +44,7 @@ export function AccountScreen({
   const [busy, setBusy] = useState(false);
   // Access is volatile; refresh is an opaque, HttpOnly cookie. Nothing goes in settings/storage.
   const [access, setAccess] = useState<string | null>(null);
+  const [showData, setShowData] = useState(false);
   const [social, setSocial] = useState(false);
   useEffect(() => {
     if (!access || bridge) return;
@@ -153,6 +155,22 @@ export function AccountScreen({
             <button className={button} aria-expanded={social} onClick={() => setSocial(!social)}>
               {t('social.title')}
             </button>
+          )}
+          {!bridge && (
+            <button className={button} aria-expanded={showData} onClick={() => setShowData(!showData)}>
+              {t('data.title')}
+            </button>
+          )}
+          {!bridge && showData && (
+            <AccountDataPanel
+              token={access}
+              t={t}
+              onDeleted={() => {
+                setShowData(false);
+                setAccess(null);
+                setMessage('data.deleted');
+              }}
+            />
           )}
           {!bridge && social && <SocialPanel key={access} token={access} t={t} />}
         </div>
