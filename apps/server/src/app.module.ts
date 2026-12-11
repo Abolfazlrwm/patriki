@@ -9,6 +9,8 @@ import { HealthController } from './health/health.controller.js';
 import { LeaderboardsModule } from './modules/leaderboards/leaderboards.module.js';
 import { SessionsModule } from './modules/sessions/sessions.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { SocialController } from './modules/social/social.controller.js';
+import { SocialService } from './modules/social/social.service.js';
 import { UsersController } from './users/users.controller.js';
 
 @Module({})
@@ -26,8 +28,8 @@ export class AppModule {
         SessionsModule,
         LeaderboardsModule,
       ],
-      controllers: [HealthController, UsersController],
-      providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+      controllers: [HealthController, UsersController, SocialController],
+      providers: [SocialService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
     };
   }
 }

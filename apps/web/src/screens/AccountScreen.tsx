@@ -1,6 +1,9 @@
 import type { AccountBridge } from '@patriki/platform';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { Translate } from '../translate';
+
+import { SocialPanel } from './SocialPanel';
+import { apiRequest } from '../online/api';
 
 type FormMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify' | 'resend';
 const routes = {
@@ -40,6 +43,17 @@ export function AccountScreen({
   const [busy, setBusy] = useState(false);
   // Access is volatile; refresh is an opaque, HttpOnly cookie. Nothing goes in settings/storage.
   const [access, setAccess] = useState<string | null>(null);
+  const [social, setSocial] = useState(false);
+  useEffect(() => {
+    if (!access || bridge) return;
+    const beat = () => {
+      if (document.visibilityState === 'visible')
+        void apiRequest('/social/heartbeat', { token: access, body: {} }).catch(() => undefined);
+    };
+    beat();
+    const timer = window.setInterval(beat, 30_000);
+    return () => window.clearInterval(timer);
+  }, [access, bridge]);
   async function request(op: Operation, body?: Record<string, string>) {
     setBusy(true);
     setMessage('');
@@ -135,6 +149,12 @@ export function AccountScreen({
               {t(`account.${op}`)}
             </button>
           ))}
+          {!bridge && (
+            <button className={button} aria-expanded={social} onClick={() => setSocial(!social)}>
+              {t('social.title')}
+            </button>
+          )}
+          {!bridge && social && <SocialPanel key={access} token={access} t={t} />}
         </div>
       ) : (
         <>
@@ -190,7 +210,7 @@ export function AccountScreen({
             )}
             {(mode === 'reset' || mode === 'verify') && (
               <label className="block">
-                {t('account.code')}
+                {t(mode === 'verify' ? 'account.verificationCode' : 'account.code')}
                 <input
                   dir="ltr"
                   required

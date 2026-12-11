@@ -58,15 +58,21 @@ model User {
   lastSeenAt DateTime?  @map("last_seen_at") @db.Timestamptz(3)
   deletedAt  DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  credential   EmailCredential?
-  sessions     AuthSession[]
-  profile      UserProfile?
-  hostedRooms  Room[]
-  roomMembers  RoomMember[]
-  gamePlayers  GamePlayer[]
-  ratings      Rating[]
-  ratingEvents RatingHistory[]
-  auditEvents  AuditLog[]
+  credential        EmailCredential?
+  sessions          AuthSession[]
+  profile           UserProfile?
+  hostedRooms       Room[]
+  roomMembers       RoomMember[]
+  gamePlayers       GamePlayer[]
+  ratings           Rating[]
+  ratingEvents      RatingHistory[]
+  auditEvents       AuditLog[]
+  lowFriendships    Friendship[]     @relation("LowFriend")
+  highFriendships   Friendship[]     @relation("HighFriend")
+  blockedUsers      UserBlock[]      @relation("Blocker")
+  blockedBy         UserBlock[]      @relation("Blocked")
+  notifications     Notification[]   @relation("Recipient")
+  sentNotifications Notification[]   @relation("Actor")
 
   @@index([status])
   @@map("users")
@@ -118,7 +124,13 @@ model UserProfile {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  username      String?  @unique @db.VarChar(24)
+  avatar        String   @default("sun") @db.VarChar(16)
+  bio           String   @default("") @db.VarChar(160)
+  favorites     String[] @default([])
+  discoverable  Boolean  @default(false)
+  sharePresence Boolean  @default(false) @map("share_presence")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_profiles")
 }
@@ -405,4 +417,46 @@ model AuditLog {
   @@index([actorUserId, createdAt(sort: Desc)])
   @@index([action, createdAt(sort: Desc)])
   @@map("audit_log")
+}
+
+/// One ordered pair for both request and accepted relationship; requester must be a party.
+model Friendship {
+  lowId       String    @map("low_id") @db.Uuid
+  highId      String    @map("high_id") @db.Uuid
+  requesterId String    @map("requester_id") @db.Uuid
+  acceptedAt  DateTime? @map("accepted_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  low         User      @relation("LowFriend", fields: [lowId], references: [id], onDelete: Cascade)
+  high        User      @relation("HighFriend", fields: [highId], references: [id], onDelete: Cascade)
+
+  @@id([lowId, highId])
+  @@index([highId])
+  @@map("friendships")
+}
+
+model UserBlock {
+  blockerId String @map("blocker_id") @db.Uuid
+  blockedId String @map("blocked_id") @db.Uuid
+  blocker   User   @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User   @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
+}
+
+model Notification {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  ownerId   String    @map("owner_id") @db.Uuid
+  actorId   String?   @map("actor_id") @db.Uuid
+  kind      String    @db.VarChar(32)
+  subjectId String?   @map("subject_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  owner     User      @relation("Recipient", fields: [ownerId], references: [id], onDelete: Cascade)
+  actor     User?     @relation("Actor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, id(sort: Desc)])
+  @@index([createdAt])
+  @@map("notifications")
 }

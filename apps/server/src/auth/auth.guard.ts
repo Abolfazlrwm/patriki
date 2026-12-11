@@ -12,6 +12,7 @@ import { InvalidTokenError, TokenService } from './token.service.js';
 export interface AuthenticatedUser {
   readonly id: string;
   readonly displayName: string;
+  readonly sessionId?: string;
 }
 
 interface AuthenticatedRequest {
@@ -32,16 +33,16 @@ export class AuthGuard implements CanActivate {
     const header = request.headers['authorization'];
     const match = typeof header === 'string' ? /^Bearer ([A-Za-z0-9._-]+)$/.exec(header) : null;
     if (!match?.[1]) throw new ApiError(HttpStatus.UNAUTHORIZED, 'auth.required');
-    let userId: string;
+    let claims: Awaited<ReturnType<TokenService['inspect']>>;
     try {
-      userId = await this.tokens.verify(match[1]);
+      claims = await this.tokens.inspect(match[1]);
     } catch (error) {
       if (error instanceof InvalidTokenError) throw new ApiError(HttpStatus.UNAUTHORIZED, 'auth.invalid');
       throw error;
     }
-    const user = await this.users.findActive(userId);
+    const user = await this.users.findActive(claims.userId);
     if (!user) throw new ApiError(HttpStatus.UNAUTHORIZED, 'auth.invalid');
-    request.user = user;
+    request.user = claims.sessionId ? { ...user, sessionId: claims.sessionId } : user;
     return true;
   }
 }
