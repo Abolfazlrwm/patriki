@@ -35,7 +35,7 @@ export class AccountsService implements OnModuleDestroy {
   ) {}
 
   private minimum(): number {
-    const min = this.config.auth.sandboxMin;
+    const min = this.config.auth.verifiedAccounts ? 15 : this.config.auth.sandboxMin;
     if (min === undefined) throw new ApiError(503, 'auth.unavailable');
     return min;
   }
@@ -45,6 +45,7 @@ export class AccountsService implements OnModuleDestroy {
   async register(ip: string, email: string, password: string, displayName: string) {
     this.checkNew(password);
     await this.limits.take('register:ip', ip, 12, 600);
+    if (this.config.auth.verifiedAccounts) await this.limits.take('verification:email', email, 3, 600);
     const passwordHash = await hashPassword(password);
     try {
       await this.db.$transaction(async (tx) => {
@@ -62,12 +63,18 @@ export class AccountsService implements OnModuleDestroy {
       // Unique email is the only caller-controlled unique key. Never replace an existing credential.
       if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
     }
+    if (this.config.auth.verifiedAccounts) this.enqueue(() => this.deliverVerification(email));
+  }
+  private eligibleCredential() {
+    return this.config.auth.verifiedAccounts ? { emailVerifiedAt: { not: null } } : {};
   }
   async login(ip: string, email: string, password: string) {
     this.minimum();
     await this.limits.take('login:ip', ip, 60, 60);
     await this.limits.take('login:email', email, 8, 60);
-    const cred = await this.db.emailCredential.findFirst({ where: { email, user: active } });
+    const cred = await this.db.emailCredential.findFirst({
+      where: { email, user: active, ...this.eligibleCredential() },
+    });
     const match = await matchesPassword(password, cred?.passwordHash);
     if (!cred || !match) throw invalid();
     const refresh = opaque();
@@ -76,7 +83,12 @@ export class AccountsService implements OnModuleDestroy {
       // A reset or suspension may have committed while we were hashing.
       if (
         !(await tx.emailCredential.findFirst({
-          where: { userId: cred.userId, passwordHash: cred.passwordHash, user: active },
+          where: {
+            userId: cred.userId,
+            passwordHash: cred.passwordHash,
+            user: active,
+            ...this.eligibleCredential(),
+          },
           select: { userId: true },
         }))
       )
@@ -107,7 +119,14 @@ export class AccountsService implements OnModuleDestroy {
     const result = await this.db.$transaction(async (tx) => {
       await lock(tx, userId);
       const current = await tx.refreshGrant.findFirst({
-        where: { digest: key, session: { revokedAt: null, expiresAt: { gt: new Date() }, user: active } },
+        where: {
+          digest: key,
+          session: {
+            revokedAt: null,
+            expiresAt: { gt: new Date() },
+            user: { ...active, credential: this.eligibleCredential() },
+          },
+        },
       });
       if (!current) return 'invalid';
       if (logout || current.consumedAt) {
@@ -147,15 +166,79 @@ export class AccountsService implements OnModuleDestroy {
     await this.limits.take('forgot:ip', ip, 20, 600);
     await this.limits.take('forgot:email', email, 3, 600);
     if (!this.mail.configured) throw new ApiError(503, 'auth.mail-unavailable');
+    this.enqueue(() => this.deliverReset(email));
+  }
+  private enqueue(work: () => Promise<void>) {
     if (this.pending.size >= 8) throw new ApiError(503, 'auth.busy');
     // Queue both known and unknown addresses. Do not expose delivery timing or mailbox existence.
-    const task = this.deliverReset(email)
+    const task = work()
       .catch(() => this.logger.error('Recovery handoff failed'))
       .finally(() => this.pending.delete(task));
     this.pending.add(task);
   }
   async onModuleDestroy() {
     await Promise.allSettled(this.pending);
+  }
+  async requestVerification(ip: string, email: string) {
+    if (!this.config.auth.verifiedAccounts) throw new ApiError(503, 'auth.unavailable');
+    await this.limits.take('verification:ip', ip, 20, 600);
+    await this.limits.take('verification:email', email, 3, 600);
+    this.enqueue(() => this.deliverVerification(email));
+  }
+  private async deliverVerification(email: string) {
+    const code = opaque();
+    const key = digest(code);
+    const changed = await this.db.emailCredential.updateMany({
+      where: { email, emailVerifiedAt: null, user: active },
+      data: { verificationHash: key, verificationExpiresAt: new Date(Date.now() + 900_000) },
+    });
+    if (!changed.count) return;
+    try {
+      await this.mail.send(email, code, 'verify');
+    } catch (error) {
+      await this.db.emailCredential.updateMany({
+        where: { email, verificationHash: key },
+        data: { verificationHash: null, verificationExpiresAt: null },
+      });
+      throw error;
+    }
+  }
+  /** Mailbox possession binds a password chosen by the recipient, never a pre-claimed password. */
+  async verifyEmail(ip: string, code: string, password: string) {
+    if (!this.config.auth.verifiedAccounts) throw new ApiError(503, 'auth.unavailable');
+    this.checkNew(password);
+    await this.limits.take('verify:ip', ip, 30, 600);
+    const key = digest(code);
+    const where = () => ({
+      verificationHash: key,
+      verificationExpiresAt: { gt: new Date() },
+      emailVerifiedAt: null,
+      user: active,
+    });
+    const cred = await this.db.emailCredential.findFirst({ where: where(), select: { userId: true } });
+    if (!cred) throw invalid();
+    const passwordHash = await hashPassword(password);
+    await this.db.$transaction(async (tx) => {
+      await lock(tx, cred.userId);
+      const changed = await tx.emailCredential.updateMany({
+        where: { userId: cred.userId, ...where() },
+        data: {
+          emailVerifiedAt: new Date(),
+          passwordHash,
+          verificationHash: null,
+          verificationExpiresAt: null,
+          resetHash: null,
+          resetExpiresAt: null,
+        },
+      });
+      if (!changed.count) throw invalid();
+      await tx.authSession.updateMany({
+        where: { userId: cred.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await this.audit.record({ action: 'auth.email.verified', actorUserId: cred.userId }, tx);
+    });
+    this.events.revoked(`auth:user:${cred.userId}`);
   }
   private async deliverReset(email: string) {
     const code = opaque();

@@ -64,7 +64,7 @@
   "account.revokeAll": "Sign out on all devices",
   "account.email": "Email address",
   "account.displayName": "Display name",
-  "account.code": "Recovery code from your email",
+  "account.code": "Code from your email",
   "account.password": "Password",
   "account.submit": "Continue",
   "account.wait": "Please wait…",
@@ -76,7 +76,7 @@
   "account.busy": "The server is busy. Try again shortly.",
   "account.unavailable": "The account service is unavailable. Offline games still work.",
   "account.signedIn": "You are signed in.",
-  "account.done.register": "Registration request processed. Sign in with your email and password.",
+  "account.done.register": "Registration request received. If email verification is required, check your inbox and choose Verify email.",
   "account.done.forgot": "If the address belongs to an active account, check its inbox for a reset code.",
   "account.done.reset": "Password changed. Sign in again on each device.",
   "account.done.logout": "Signed out on this device.",
@@ -239,5 +239,9 @@
   "progress.best": "best score {score, number}",
   "settings.progress": "Statistics on this device",
   "settings.progress.summary": "{count, plural, one {# finished game recorded.} other {# finished games recorded.}} Statistics stay on this device; online games are not included.",
-  "settings.progress.clear": "Clear statistics and history"
+  "settings.progress.clear": "Clear statistics and history",
+  "account.verify": "Verify email and choose password",
+  "account.resend": "Request verification code",
+  "account.done.verify": "Email verified. Sign in with the password you just chose.",
+  "account.done.resend": "If an account is awaiting verification, check its inbox for a new code."
 }

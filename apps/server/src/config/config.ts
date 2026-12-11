@@ -40,6 +40,8 @@ export const envSchema = z
     AUTH_DEV_GUEST_ENABLED: flag.default(false),
     // Q-11 is not a product default: only enabled explicitly in a non-production environment.
     AUTH_TEST_PASSWORD_MIN: z.coerce.number().int().min(1).max(128).optional(),
+    AUTH_VERIFIED_ACCOUNTS_ENABLED: flag.default(false),
+    AUTH_LOCAL_TEST_MAILBOX: flag.default(false),
     AUTH_SENDMAIL_PATH: z
       .string()
       .regex(/^\/[A-Za-z0-9/_.-]+$/)
@@ -55,6 +57,27 @@ export const envSchema = z
         code: 'custom',
         path: ['AUTH_SENDMAIL_PATH'],
         message: 'set both mail transport settings or neither',
+      });
+    }
+    if (env.AUTH_VERIFIED_ACCOUNTS_ENABLED && env.AUTH_TEST_PASSWORD_MIN !== undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AUTH_TEST_PASSWORD_MIN'],
+        message: 'choose verified accounts or the legacy sandbox, not both',
+      });
+    }
+    if (env.AUTH_VERIFIED_ACCOUNTS_ENABLED && !env.AUTH_SENDMAIL_PATH && !env.AUTH_LOCAL_TEST_MAILBOX) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AUTH_SENDMAIL_PATH'],
+        message: 'verified accounts require a configured mail provider',
+      });
+    }
+    if (env.AUTH_LOCAL_TEST_MAILBOX && (env.NODE_ENV === 'production' || env.AUTH_SENDMAIL_PATH)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AUTH_LOCAL_TEST_MAILBOX'],
+        message: 'test mailbox is non-production only and cannot replace a configured MTA',
       });
     }
     if (env.NODE_ENV === 'production' && env.AUTH_TEST_PASSWORD_MIN !== undefined) {
@@ -88,6 +111,8 @@ export interface AppConfig {
     readonly devGuestEnabled: boolean;
     readonly guestBurst: number;
     readonly sandboxMin: number | undefined;
+    readonly verifiedAccounts: boolean;
+    readonly localMailbox: boolean;
     readonly sendmail: string | undefined;
     readonly mailFrom: string | undefined;
   };
@@ -121,6 +146,8 @@ export function loadConfig(source: Readonly<Record<string, string | undefined>>)
       devGuestEnabled: env.AUTH_DEV_GUEST_ENABLED,
       guestBurst: env.AUTH_GUEST_BURST,
       sandboxMin: env.AUTH_TEST_PASSWORD_MIN,
+      verifiedAccounts: env.AUTH_VERIFIED_ACCOUNTS_ENABLED,
+      localMailbox: env.AUTH_LOCAL_TEST_MAILBOX,
       sendmail: env.AUTH_SENDMAIL_PATH,
       mailFrom: env.AUTH_MAIL_FROM,
     },

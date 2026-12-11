@@ -74,13 +74,15 @@ model User {
 
 /// One current recovery secret per credential. Only the digest is persisted.
 model EmailCredential {
-  userId          String    @id @map("user_id") @db.Uuid
-  email           String    @unique @db.VarChar(254)
-  passwordHash    String    @map("password_hash") @db.VarChar(160)
-  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(3)
-  resetHash       String?   @unique @map("reset_hash") @db.Char(64)
-  resetExpiresAt  DateTime? @map("reset_expires_at") @db.Timestamptz(3)
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  userId                String    @id @map("user_id") @db.Uuid
+  email                 String    @unique @db.VarChar(254)
+  passwordHash          String    @map("password_hash") @db.VarChar(160)
+  emailVerifiedAt       DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  verificationHash      String?   @unique @map("verification_hash") @db.Char(64)
+  verificationExpiresAt DateTime? @map("verification_expires_at") @db.Timestamptz(3)
+  resetHash             String?   @unique @map("reset_hash") @db.Char(64)
+  resetExpiresAt        DateTime? @map("reset_expires_at") @db.Timestamptz(3)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@map("email_credentials")
 }

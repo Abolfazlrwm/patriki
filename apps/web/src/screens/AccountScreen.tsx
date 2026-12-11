@@ -2,12 +2,14 @@ import type { AccountBridge } from '@patriki/platform';
 import { useState, type FormEvent } from 'react';
 import type { Translate } from '../translate';
 
-type FormMode = 'login' | 'register' | 'forgot' | 'reset';
+type FormMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify' | 'resend';
 const routes = {
   login: 'login',
   register: 'register',
   forgot: 'password/forgot',
   reset: 'password/reset',
+  verify: 'email/verify',
+  resend: 'email/request',
 } as const;
 type Operation = FormMode | 'resume' | 'logout' | 'revokeAll';
 const sessionRoutes = {
@@ -87,11 +89,12 @@ export function AccountScreen({
         setMessage('account.signedIn');
       } else {
         // Do not mistake a static host's HTML fallback for a successful API response.
-        const expected = op === 'register' || op === 'forgot' ? 202 : 204;
+        const expected = op === 'register' || op === 'forgot' || op === 'resend' ? 202 : 204;
         if (response.status !== expected) throw new Error();
         setMessage(`account.done.${op}`);
         if (op === 'logout' || op === 'revokeAll' || op === 'reset') setAccess(null);
-        if (op === 'register' || op === 'reset') setMode('login');
+        if (op === 'register' || op === 'reset' || op === 'verify') setMode('login');
+        if (op === 'resend') setMode('verify');
         if (op === 'forgot') setMode('reset');
       }
     } catch {
@@ -158,7 +161,7 @@ export function AccountScreen({
             className="space-y-3 rounded-ui border border-border bg-surface p-4"
           >
             <h2 className="text-xl font-bold">{t(`account.${mode}`)}</h2>
-            {mode !== 'reset' && (
+            {mode !== 'reset' && mode !== 'verify' && (
               <label className="block">
                 {t('account.email')}
                 <input
@@ -185,7 +188,7 @@ export function AccountScreen({
                 />
               </label>
             )}
-            {mode === 'reset' && (
+            {(mode === 'reset' || mode === 'verify') && (
               <label className="block">
                 {t('account.code')}
                 <input
@@ -198,7 +201,7 @@ export function AccountScreen({
                 />
               </label>
             )}
-            {mode !== 'forgot' && (
+            {mode !== 'forgot' && mode !== 'resend' && (
               <label className="block">
                 {t('account.password')}
                 <input

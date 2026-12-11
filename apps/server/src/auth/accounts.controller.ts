@@ -123,6 +123,19 @@ export class AccountsController {
     await this.accounts.revokeAll(user.id);
     cookie(res, '');
   }
+  @Post('email/request')
+  @HttpCode(202)
+  async requestVerification(
+    @Req() req: { ip?: string },
+    @Body(new ZodPipe(forgot)) body: z.output<typeof forgot>,
+  ) {
+    await this.accounts.requestVerification(clientAddress(req), body.email);
+  }
+  @Post('email/verify')
+  @HttpCode(204)
+  async verifyEmail(@Req() req: { ip?: string }, @Body(new ZodPipe(reset)) body: z.output<typeof reset>) {
+    await this.accounts.verifyEmail(clientAddress(req), body.code, body.password);
+  }
   @Post('password/forgot')
   @HttpCode(202)
   async forgot(@Req() req: { ip?: string }, @Body(new ZodPipe(forgot)) body: z.output<typeof forgot>) {
