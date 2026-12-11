@@ -126,6 +126,7 @@ jobs:
           curl -fsS "$PATRIKI_ORIGIN/api/games" | jq -e '.games | length == 17'
           curl -fsS "$PATRIKI_ORIGIN/" | grep -q 'id="root"'
           "${compose[@]}" exec -T postgres psql -U patriki_owner -d patriki -Atc "SELECT NOT (rolsuper OR rolcreatedb OR rolcreaterole) FROM pg_roles WHERE rolname='patriki_api'" | grep -qx t
+          "${compose[@]}" exec -T postgres psql -U patriki_owner -d patriki -Atc "SELECT NOT has_table_privilege('patriki_api','_prisma_migrations','UPDATE') AND NOT has_table_privilege('patriki_api','match_results','DELETE') AND has_table_privilege('patriki_api','match_results','INSERT')" | grep -qx t
           "${compose[@]}" exec -T postgres psql -U patriki_owner -d patriki -v ON_ERROR_STOP=1 <<'SQL'
           WITH player AS (
             INSERT INTO users(kind,updated_at) VALUES ('guest',now()) RETURNING id

@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 
 // Docker secrets are never command-line arguments or build inputs. Do not print configuration.
@@ -17,13 +19,31 @@ if (migration) {
   const cli = spawn(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], {
     stdio: 'inherit',
   });
-  cli.once('error', () => {
-    process.exitCode = 1;
-  });
-  cli.once('exit', (code) => {
-    process.exitCode = code ?? 1;
-  });
   process.once('SIGTERM', () => cli.kill('SIGTERM'));
+  const status = await new Promise((resolveCode, reject) => {
+    cli.once('error', reject);
+    cli.once('exit', resolveCode);
+  });
+  if (status !== 0) {
+    process.exitCode = status ?? 1;
+  } else {
+    // Default table grants apply to newly created tables, including Prisma's own history.
+    // Run as the migration owner, every deployment, before the API may start.
+    const requireServer = createRequire(join(process.cwd(), 'package.json'));
+    const { Client } = requireServer('pg');
+    const connection = new Client({ connectionString: db.href });
+    try {
+      await connection.connect();
+      await connection.query(`
+        REVOKE ALL PRIVILEGES ON TABLE public._prisma_migrations FROM patriki_api;
+        REVOKE UPDATE, DELETE, TRUNCATE ON TABLE
+          public.game_actions, public.match_results, public.rating_history, public.audit_log
+          FROM patriki_api;
+      `);
+    } finally {
+      await connection.end();
+    }
+  }
 } else {
   const redis = new URL('redis://redis:6379/0');
   redis.username = 'default';
