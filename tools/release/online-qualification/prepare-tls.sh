@@ -11,7 +11,8 @@ done
     cd "$PATRIKI_SECRETS_DIR"
     openssl req -x509 -newkey rsa:2048 -noenc -days 2 -keyout ca.key -out ca.crt \
         -subj '/CN=Disposable Patriki TLS qualification CA' \
-        -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' -addext 'keyUsage=critical,keyCertSign,cRLSign' 2>/dev/null
+        -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+        -addext 'nameConstraints=critical,permitted;IP:127.0.0.1/255.255.255.255,permitted;DNS:mail,permitted;DNS:site' 2>/dev/null
     for service in site mail; do
         openssl req -new -newkey rsa:2048 -noenc -keyout "$service.key" -out "$service.csr" -subj "/CN=$service" 2>/dev/null
         printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1,DNS:%s\n' "$service" > "$service.ext"

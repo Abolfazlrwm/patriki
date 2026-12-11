@@ -43,7 +43,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb xauth dbus-x11 python3-xlib openbox wmctrl
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb xauth dbus-x11 python3-xlib openbox wmctrl python3-pyatspi gir1.2-atspi-2.0 at-spi2-core libatk-adaptor xdotool libnss3-tools
       - name: Rust stable
         shell: bash
         run: |
@@ -143,6 +143,7 @@ jobs:
           export XDG_DATA_HOME="$RUNNER_TEMP/patriki-linux-user/data" XDG_CONFIG_HOME="$RUNNER_TEMP/patriki-linux-user/config" XDG_CACHE_HOME="$RUNNER_TEMP/patriki-linux-user/cache"
           mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
           xvfb-run -a dbus-run-session -- /usr/bin/python3 tools/release/verify-installed-linux.py "$exe"
+          QA_NATIVE_EXE="$exe" bash tools/release/online-qualification/qualify-stack.sh native
       - name: Mount the disk image, install a private copy and verify native startup and quit
         if: runner.os == 'macOS'
         shell: bash
