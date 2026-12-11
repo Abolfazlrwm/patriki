@@ -2,7 +2,37 @@
 
 RELEASE_DECISION: HOLD
 
-No 0.4.0 tag, merge or public release is asserted by this report. Review branch: `release/0.4.0-online-platform`, [PR 6](https://github.com/Abolfazlrwm/patriki/pull/6). Starting main: `0fedfacf373b5e0785b4dcff03a5a2ba49ceb353`. The verified 0.3.1 pre-release tag points to `af8e95777cc6ad1e261317f2a22e536322170cdb`. Historical releases remain untouched.
+No 0.4.0 tag, merge or public release exists at this qualification decision. Review branch: `release/0.4.0-online-platform`, [PR 6](https://github.com/Abolfazlrwm/patriki/pull/6). Starting main: `0fedfacf373b5e0785b4dcff03a5a2ba49ceb353`. The verified 0.3.1 pre-release tag points to `af8e95777cc6ad1e261317f2a22e536322170cdb`. Historical releases remain untouched.
+
+## Final blocker-resolution decision (2026-12-11)
+
+**HOLD — not approved for pre-release.** This section supersedes the earlier Windows-blocker decision retained below for provenance. PR #6 is open. The checked implementation head is `883dca6535843cb137ed84cd1662eb700ba57987`. Remote `main` remains `0fedfacf373b5e0785b4dcff03a5a2ba49ceb353`. There is no `v0.4.0` release tag, public release URL or public asset download to verify. Exact merged-source qualification has therefore not been performed.
+
+### Current results
+
+- **11 of 12 CI jobs passed.** The failing job is the [installed Linux native pair](https://github.com/Abolfazlrwm/patriki/actions/runs/48780700847/job/149968033376). The package installed, the offline seven-move game and normal shutdown passed, both verification mails were consumed through independent authenticated IMAP over TLS clients, and the server created the public room. Both native processes were identified. Both stopped at `control Online play` before the operator window, sign-in or match. Changing caption/route matching did not resolve that observation. This does not prove whether the underlying issue is the navigation surface or its accessibility driver. No browser result has been substituted for this gate.
+- **Windows WebView2 blocker resolved.** [Windows CI](https://github.com/Abolfazlrwm/patriki/actions/runs/48780700847/job/149968033189) measured a high-integrity control with a real window/renderer but no requested debug port or listener. The standard-user installed application received the runtime argument, bound the loopback endpoint, and became ready in 944 ms in this run. The harness uses a fresh runtime-assigned port and browser identity, not a longer timeout. NSIS fresh install/reinstall, launch, UI, settings and 0.3.1 upgrade passed. The elevated MSI suite finished with zero failures, including uninstall, upgrade, shortcuts, stale location and coexistence. The Windows 11 workstation separately passed installed NSIS gameplay, restart and cleanup at normal integrity. No global debug policy, TLS exception or UAC bypass was added.
+- **Real isolated email and multiplayer passed in browsers.** [Production stack qualification](https://github.com/Abolfazlrwm/patriki/actions/runs/48780700895/job/149968034201) ran the production frontend/API, PostgreSQL, Redis and Socket.IO behind certificate-validated HTTPS. Postfix delivered two backend-generated verification emails; each separate read-only Dovecot IMAP over TLS client authenticated to its own mailbox. Unverified login was refused. Both users verified and signed in, created/joined a public room, started Four in a Row, saw identical boards and the verified result, and recovered the same seat/state after a client disconnect in a ranked game. An invalid column was rejected; retrying the same valid action produced the same acknowledgement but only one stored move. Database proof: two verified owners, two single server-confirmed results, fourteen distinct actions, zero public-room rating writes and two ranked rating writes. This was actual SMTP/IMAP over TLS delivery within a private operator, not an in-memory adapter, mail catcher or lookup of codes in the database. No public service was deployed. External operator credentials were not supplied: real Internet inbox delivery remains a manual operator check.
+- **Other validation.** [422 unit/integration tests in 37 workspace packages](https://github.com/Abolfazlrwm/patriki/actions/runs/48780700895/job/149968034198) and [37 standard Playwright tests](https://github.com/Abolfazlrwm/patriki/actions/runs/48780700895/job/149968034081) passed, in addition to the isolated HTTPS scenario. Refresh rotation/reuse revocation, verification expiry, recovery/reset, export/erasure, bilateral blocking, server-side room permissions, ordered results, restart recovery and multi-instance synchronization are covered by the real-services suites. Formatting, lint, strict types, boundaries, i18n, version consistency, licenses, audit and documentation checks passed. Fresh migration and upgrades from 0.3.1 and 0.3.0 passed. The production role/readiness and fixture backup/restore checks passed. No production recovery or scale guarantee is inferred.
+- **Platform distinctions.** Windows 11 and the hosted Windows environment exercised installed binaries; the latter exercised both installer families. macOS installed the app from the validated DMG, presented a native window, played an offline match and quit normally. Linux installed the Debian package, played offline and exited normally; installed-native *online* play remains unqualified. Android produced a debug APK, not a physical-device qualification. Windows 10, Windows without WebView2, physical Android, installed AppImage/RPM behavior and iOS were not demonstrated.
+
+### Available artifacts for the checked implementation
+
+Three candidate files from [Actions run 48780700847](https://github.com/Abolfazlrwm/patriki/actions/runs/48780700847) were downloaded, matched to the GitHub archive digests and checked with both Python and Windows `certutil`. These are review artifacts, not published releases. The failed Linux job did not upload its bundles; older Linux files have not been substituted.
+
+| Review file | Bytes | SHA-256 |
+|---|---:|---|
+| `patriki_0.4.0_aarch64.dmg` | 2,083,322 | `554b2f8a6358db0116ea82cf927ad8c877fd9d89f234a6ab2bb1703e02b20024` |
+| `patriki_0.4.0_x64-setup.exe` | 1,662,291 | `4059cd1eca00a263d8380a86b67a005023a606f7ff594e30117ff62239d577b1` |
+| `patriki_0.4.0_x64_en-US.msi` | 2,199,552 | `1ea1655f14f8b5cd7a90a69c536f588c35d022fcf2a3446ef36de7a319160df7` |
+
+Local review manifest SHA-256: `21f8b9fbf8e6d0c4fb7f9d7dd529ba506347c22cbc68c8fec90a4fb2e9336184`. No public `v0.4.0` download verification applies.
+
+### What must happen before merging or tagging
+
+Inspect the accessible link/route and real post-navigation state of each installed Linux main window on the same isolated display. Preserve the native origin picker, real operator window, authentication, verified-seat recovery, game result and database assertions. Obtain a passing required job on the reviewed source (or equivalent expressly approved isolated interactive CI infrastructure); do not skip the check. If operator-hosted Internet delivery is in scope, supply an approved SMTP sender and two independently accessible test inboxes privately, not in source or PR comments. Only after mandatory gates pass may PR #6 be merged, the exact merged source built/verified and its annotated tag pushed to the single pre-release publisher. No stable release or historical release change is authorized here.
+
+**Artifact scope:** the older independently downloaded review hashes below are historical and are not hashes of `883dca6535843cb137ed84cd1662eb700ba57987`. A complete verified release set for the current commit is not claimed: the Linux job stopped before completing its native qualification and artifact stage. Do not mix that earlier bundle set with current successful platform outputs or reuse earlier hashes in a release manifest.
 
 ## Scope
 
@@ -43,7 +73,7 @@ See [English notes](RELEASE_NOTES_0.4.0.md), [Persian notes](RELEASE_NOTES_0.4.0
 
 30 games, 23 AI, 24 local multiplayer, 17 online. Ranked matchmaking and consensual spectators are limited independently to Four in a Row. No changes to engine rules or AI packages other than package version metadata.
 
-## Decision and source identity
+## Historical qualification: decision and source identity
 
 **NOT READY — BLOCKERS REMAIN.** The implementation is on the review branch, not on `main`. The required Windows desktop job failed. Local installation success is not a waiver for a failed required job. Do not merge, tag or publish this candidate. The public release API returned 404 for `v0.4.0`; the remote has no such tag. There is no public 0.4.0 release URL or published-asset verification.
 
