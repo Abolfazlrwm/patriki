@@ -60,17 +60,21 @@ if [[ "$mode" == native ]]; then
   trusted_fixture=$ca_path
   sudo update-ca-certificates >/dev/null
   /usr/bin/python3 tools/release/online-qualification/native-pair.py
-  native_room=$(cat "$PATRIKI_SECRETS_DIR/qualified-native-room")
-  "${compose[@]}" exec -T postgres psql -XqAt -v ON_ERROR_STOP=1 -v room="$native_room" -U patriki_owner -d patriki <<'SQL' | grep -qx t
+  mapfile -t rooms < "$PATRIKI_SECRETS_DIR/qualified-native-rooms"
+  test "${#rooms[@]}" = 2 && test "${rooms[0]}" != "${rooms[1]}"
+  for room in "${rooms[@]}"; do
+    "${compose[@]}" exec -T postgres psql -XqAt -v ON_ERROR_STOP=1 -v room="$room" -U patriki_owner -d patriki <<'SQL' | grep -qx t
 WITH matches AS (SELECT id FROM game_sessions WHERE room_id=:'room'::uuid)
-SELECT (SELECT count(*) FROM matches)=1
+SELECT (SELECT count(*) FROM rooms WHERE id=:'room'::uuid AND game_id='connect-four' AND visibility='public')=1
+  AND (SELECT count(*) FROM matches)=1
   AND (SELECT count(*) FROM match_results WHERE session_id IN (SELECT id FROM matches) AND verified_by='server' AND NOT rated AND move_count=7)=1
   AND (SELECT count(*) FROM game_actions WHERE session_id IN (SELECT id FROM matches))=7
   AND (SELECT count(DISTINCT action_id) FROM game_actions WHERE session_id IN (SELECT id FROM matches))=7
   AND (SELECT count(*) FROM rating_history)=0
   AND (SELECT count(*) FROM email_credentials WHERE email_verified_at IS NOT NULL)=2;
 SQL
-  echo 'PASS two installed native clients: verified accounts, recovery, seven unique moves, one authoritative public result, no rating writes.'
+  done
+  echo 'PASS installed Linux pair: two different public games, both rendered boards at every move, same-seat recovery in game two, fourteen unique moves, two server results and no rating writes.'
 else
 pnpm --filter @patriki/web exec playwright test --config playwright.qualification.config.ts
 mapfile -t ids < "$PATRIKI_SECRETS_DIR/qualified-sessions"

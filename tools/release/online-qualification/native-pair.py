@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 import secrets
-import shutil
 import ssl
 import subprocess
 import sys
@@ -14,7 +13,7 @@ import time
 import urllib.request
 import uuid
 
-from native_controls import NAVIGATION, activation_index, is_keyboard_input
+from native_controls import NAVIGATION, activation_index, displayed_board, expected_board, is_keyboard_input
 
 ORIGIN = os.environ["PATRIKI_ORIGIN"]
 SECRETS = Path(os.environ["PATRIKI_SECRETS_DIR"])
@@ -38,7 +37,7 @@ def post(path, body, token=None):
     headers = {"Content-Type": "application/json", "x-patriki-client": "web"}
     if token:
         headers["Authorization"] = "Bearer " + token
-    request = urllib.request.Request(ORIGIN + "/api" + path, data=json.dumps(body).encode(), headers=headers)
+    request = urllib.request.Request(ORIGIN + "/api" + path, data=None if body is None else json.dumps(body).encode(), headers=headers)
     with urllib.request.urlopen(request, context=ssl.create_default_context(cafile=str(SECRETS / "ca.crt")), timeout=10) as response:
         raw = response.read()
         return json.loads(raw) if raw else None
@@ -58,20 +57,26 @@ def initialize():
         if len(proof) != 43: raise RuntimeError('Expected a delivered verification message')
         post('/auth/email/verify', {"code": proof, "password": password})
         users[who] = {"address": address, "password": password}
-    host = users['alice']
-    token = post('/auth/login', {"email": host['address'], "password": host['password']})['token']
-    room = post('/rooms', {"gameId": "connect-four", "visibility": "public"}, token)
-    # Public room setup is server-authorized; both installed clients still log in and join themselves.
     for who, user in users.items():
-        with (SYNC / who).open('x',encoding='utf-8') as data:
-            json.dump({**user, "code":room['code']}, data)
-    print('PASS native setup: two independent IMAPS proofs consumed; server-authorized public room', flush=True)
-    return str(uuid.UUID(room['roomId']))
+        with (SYNC / who).open('x', encoding='utf-8') as data:
+            json.dump(user, data)
+    print('PASS native setup: two independent IMAPS proofs consumed', flush=True)
+
+
+def signal(name, value):
+    # Publish a complete checkpoint before the other desktop may read it.
+    destination = SYNC / name
+    temporary = destination.with_suffix('.partial')
+    with temporary.open('x', encoding='ascii') as handle:
+        handle.write(value)
+    temporary.rename(destination)
 
 
 def worker(who):
     import pyatspi as a11y
     from gi.repository import Gio, GLib
+    from PIL import Image
+    from Xlib import X, display
 
     user = json.loads((SYNC / who).read_text(encoding='utf-8'))
     (SYNC / who).unlink()
@@ -82,6 +87,9 @@ def worker(who):
     wm = subprocess.Popen(['openbox','--sm-disable'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     proc = None
     remote = None
+    x_server = display.Display()
+    root = x_server.screen().root
+    remote_xid = None
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     bus.call_sync('org.a11y.Bus','/org/a11y/bus','org.freedesktop.DBus.Properties','Set',
                   GLib.Variant('(ssv)', ('org.a11y.Status','IsEnabled',GLib.Variant('b', True))), None, Gio.DBusCallFlags.NONE, 5000, None)
@@ -232,8 +240,8 @@ def worker(who):
         wait(f'{who} English UI applied', lambda: find(parent, 'فارسی', True))
 
     main_frame = None
-    def launch_and_join():
-        nonlocal proc, main_frame, remote
+    def launch_lobby():
+        nonlocal proc, main_frame, remote, remote_xid
         proc = subprocess.Popen([str(EXE)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         main_frame = wait(f'{who} installed main frame', lambda: frame(False))
         stage('installed main window identified by process')
@@ -268,6 +276,11 @@ def worker(who):
         type_field(entry,ORIGIN)
         press(main_frame,'Open server window')
         remote = wait(f'{who} origin-pinned native server window', lambda: frame(True))
+        active = subprocess.check_output(['xdotool', 'getactivewindow'], text=True).strip()
+        if int(subprocess.check_output(['xdotool', 'getwindowpid', active], text=True)) != proc.pid:
+            raise RuntimeError('The foreground operator window is not owned by this installed process')
+        remote_xid = int(active)
+        subprocess.run(['wmctrl', '-ir', hex(remote_xid), '-b', 'add,maximized_vert,maximized_horz'], check=True)
         stage('separate operator window identified')
         normalize(remote)
         press(remote,'Online account')
@@ -280,8 +293,11 @@ def worker(who):
         stage('signed in through the operator UI')
         press(remote,'Online play')
         press(remote,'Continue with my account')
+        wait(f'{who} online lobby', lambda: input_named(remote, 'Room code'))
+
+    def join_code(code):
         entry = wait(f'{who} join-code field', lambda: input_named(remote, 'Room code'))
-        type_field(entry,user['code'])
+        type_field(entry, code)
         subprocess.run(['xdotool','key','Return'], check=True)
         stage('submitted room join through the UI')
 
@@ -295,46 +311,151 @@ def worker(who):
         proc.wait(timeout=12)
         if proc.returncode != 0: raise RuntimeError('Installed native client did not quit normally')
 
+    def choose(label, key):
+        # Native keyboard selection. The subsequent public discovery query AND the
+        # installed host's rendered room code prove which game/control was selected.
+        def focused_control():
+            for node in tree(remote):
+                try:
+                    name = (node.name or '').strip()
+                    state = node.getState()
+                    if not (name == label or name.startswith(label + ' ')):
+                        continue
+                    if not state.contains(a11y.STATE_FOCUSABLE) or state.contains(a11y.STATE_DEFUNCT):
+                        continue
+                    node.queryComponent().grabFocus()
+                    if state.contains(a11y.STATE_FOCUSED) or node.getState().contains(a11y.STATE_FOCUSED):
+                        return node
+                except (GLib.Error, NotImplementedError, LookupError):
+                    continue
+            return None
+        wait(f'{who} keyboard selection for {label}', focused_control)
+        subprocess.run(['xdotool', 'key', '--clearmodifiers', 'alt+Down', 'Home', key, 'Return'], check=True)
+
+    def rendered_board():
+        # Only sample the visible, public game surface of this worker's already
+        # authenticated foreground window. Never persist images, account or inbox pages.
+        current = root.get_full_property(x_server.intern_atom('_NET_ACTIVE_WINDOW'), X.AnyPropertyType)
+        if current is None or int(current.value[0]) != remote_xid:
+            return None
+        window = x_server.create_resource_object('window', remote_xid)
+        geom = window.get_geometry()
+        pos = root.translate_coords(window, 0, 0)
+        shot = root.get_image(pos.x, pos.y, geom.width, geom.height, X.ZPixmap, 0xffffffff)
+        if not shot or shot.depth != 24:
+            raise RuntimeError('Expected the isolated 24-bit game display')
+        return displayed_board(Image.frombytes('RGB', (geom.width, geom.height), shot.data, 'raw', 'BGRX'))
+
+    def observe(moves):
+        expected = expected_board(moves)
+        wait('installed game board is present', lambda: find(remote, 'Drop a disc in column 1'))
+        last = None
+        def matches_screen():
+            nonlocal last
+            last = rendered_board()
+            return last == expected
+        try:
+            wait(f'{who} rendered 42-cell board at turn {len(moves)}', matches_screen)
+        except RuntimeError:
+            stage(f'board read: turn={len(moves)} expected={expected} observed={last or "no complete board"}')
+            raise
+        return last
+
+    counterpart = 'bob' if who == 'alice' else 'alice'
+
+    def compare_boards(game, moves):
+        prefix = f'board-{game}-{len(moves)}-'
+        observed = observe(moves)
+        signal(prefix + who, observed)
+        peer = SYNC / (prefix + counterpart)
+        wait('other installed client observed the same turn', peer.exists, 50)
+        if peer.read_text(encoding='ascii') != observed:
+            raise RuntimeError('The two installed clients displayed different boards')
+
     try:
-        launch_and_join()
-        for turn, column in enumerate([3,4,3,4,3,4,3]):
-            if turn % 2 != (0 if who == 'alice' else 1): continue
-            if turn: wait('opponent committed previous move', (SYNC / f'move-{turn}').exists, 45)
-            wait(f'{who} authoritative turn', lambda: find(remote, 'Your turn'))
-            if who == 'bob' and turn == 1:
-                close()
-                launch_and_join()
-                wait('same native account recovered its turn', lambda: find(remote, 'Your turn'))
-                print('PASS installed native peer closed, restarted, authenticated and recovered its seat', flush=True)
-            press(remote, f'Drop a disc in column {column + 1}')
-            wait('server advanced native turn', lambda: not find(remote,'Your turn'))
-            (SYNC / f'move-{turn+1}').touch(exist_ok=False)
-        wait(f'{who} received verified native result', lambda: find(remote,'Result confirmed by the server.'), 45)
-        print(f'PASS installed native {who}: isolated HTTPS window, authenticated seat, completed verified match', flush=True)
+        launch_lobby()
+        seen_rooms = set()
+        reader_token = None
+        if who == 'alice':
+            reader_token = post('/auth/login', {'email': user['address'], 'password': user['password']})['token']
+        for game, columns in enumerate(([3, 4, 3, 4, 3, 4, 3], [1, 5, 1, 5, 1, 5, 1]), start=1):
+            if game == 2:
+                press(remote, 'Back to online play')
+                wait('back in the native lobby', lambda: input_named(remote, 'Room code'))
+            room_signal = SYNC / f'room-{game}'
+            if who == 'alice':
+                choose('Game', 'f')
+                choose('Room visibility', 'Down')
+                press(remote, 'Create room')
+                def public_listing():
+                    listing = post('/rooms?gameId=connect-four&limit=10', None, reader_token)['rooms']
+                    rooms = [room for room in listing if room['roomId'] not in seen_rooms]
+                    return rooms[0] if len(rooms) == 1 else None
+                room = wait('native-created public Four in a Row room is discoverable', public_listing)
+                room_id = str(uuid.UUID(room['roomId']))
+                code = room['code']
+                wait('room code is rendered in the installed host lobby', lambda: find(remote, code))
+                seen_rooms.add(room_id)
+                signal(room_signal.name, json.dumps({'id': room_id, 'code': code}))
+                stage(f'created public room {game} using the installed host UI')
+            else:
+                wait('native host created room', room_signal.exists, 55)
+                code = json.loads(room_signal.read_text(encoding='ascii'))['code']
+                join_code(code)
+            compare_boards(game, [])
+            for turn, column in enumerate(columns):
+                if game == 2 and turn == 1:
+                    if who == 'bob':
+                        close()
+                        wait('opponent saw the disconnect', (SYNC / 'away-observed').exists)
+                        launch_lobby()
+                        join_code(code)
+                        wait('same account recovered its turn', lambda: find(remote, 'Your turn'))
+                        if observe(columns[:1]) != (SYNC / 'board-2-1-bob').read_text(encoding='ascii'):
+                            raise RuntimeError('Restarted seat did not recover its previously displayed board')
+                        stage('restarted, reauthenticated and recovered the exact board in match two')
+                    else:
+                        wait('opponent disconnect reported in the installed host UI',
+                             lambda: find(remote, 'Your opponent lost the connection. The game continues when they return.'))
+                        signal('away-observed', 'true')
+                if turn % 2 == (0 if who == 'alice' else 1):
+                    wait(f'{who} authoritative turn', lambda: find(remote, 'Your turn'))
+                    press(remote, f'Drop a disc in column {column + 1}')
+                    wait('server advanced native turn', lambda: not find(remote, 'Your turn'))
+                compare_boards(game, columns[:turn + 1])
+            wait(f'{who} received verified native result', lambda: find(remote, 'Result confirmed by the server.'), 45)
+            stage(f'PASS game {game}: all 42 cells matched on both displays at every turn; result confirmed')
         close()
+        stage('PASS normal native shutdown')
     finally:
         if proc and proc.poll() is None: proc.terminate()
         wm.terminate()
         wm.wait(timeout=10)
+        x_server.close()
 
 
 def run():
     os.umask(0o077)
     SYNC.mkdir()
-    room_id = initialize()
+    initialize()
     processes = []
     try:
         for index, user in enumerate(('alice','bob')):
-            args = ['xvfb-run','-n',str(130+index),'-a','dbus-run-session','--','/usr/bin/python3',__file__,'--client',user]
+            args = ['xvfb-run','-n',str(130+index),'-a', '-s', '-screen 0 1280x1024x24', 'dbus-run-session','--','/usr/bin/python3',__file__,'--client',user]
             processes.append(subprocess.Popen(args))
-        expiry = time.monotonic() + 160
+        # Two full matches, a process restart and bilateral screen barriers.
+        expiry = time.monotonic() + 240
         while time.monotonic() < expiry:
             statuses = [proc.poll() for proc in processes]
             if any(code not in (None,0) for code in statuses): raise RuntimeError('A native client failed')
             if statuses == [0,0]: break
             time.sleep(0.3)
         else: raise RuntimeError('Native pair timed out')
-        (SECRETS / 'qualified-native-room').write_text(room_id+'\n', encoding='ascii')
+        ids = [str(uuid.UUID(json.loads((SYNC / f'room-{game}').read_text(encoding='ascii'))['id']))
+               for game in (1, 2)]
+        if ids[0] == ids[1]:
+            raise RuntimeError('Expected two different native games')
+        (SECRETS / 'qualified-native-rooms').write_text('\n'.join(ids) + '\n', encoding='ascii')
     finally:
         for proc in processes:
             if proc.poll() is None: proc.terminate()
