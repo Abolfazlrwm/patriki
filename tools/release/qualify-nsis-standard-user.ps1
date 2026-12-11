@@ -37,6 +37,7 @@ if ($Worker) {
   Write-Output "Required per-user UI suite: medium integrity, interactive=$([Environment]::UserInteractive), session=$((Get-Process -Id $PID).SessionId)"
   & ./tools/release/verify-windows-installer.ps1 @params
   if ($LASTEXITCODE -ne 0) { throw 'Required NSIS UI assertions did not pass.' }
+  Set-Content -LiteralPath (Join-Path $fixture '.cache/verified') -Value 'Installer assertions completed.'
   exit 0
 }
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or !$isAdmin) {
@@ -113,16 +114,36 @@ process.stdout.write(JSON.stringify(items));
   if ($LASTEXITCODE -ne 0) { throw 'Fixture read ACL failed.' }
   & icacls.exe "$fixture/.cache" /grant "*${sid}:(OI)(CI)(M)" | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Private scratch ACL failed.' }
+  # Use Windows' normal batch logon/profile creation for the standard account. A
+  # credentialed CreateProcessWithLogon + UseNewEnvironment failed before PowerShell
+  # startup (NTE_PROVIDER_DLL_FAIL) on Server 2025. No process token is borrowed.
+  $taskName = "Patriki-NSIS-$nonce"
+  $upgradeArg = if ($Upgrade) { ' -Upgrade' } else { '' }
+  $cmd = '@echo off' + "`r`n" + '"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File "tools\release\qualify-nsis-standard-user.ps1" -Worker' + $upgradeArg + ' > ".cache\worker.log" 2>&1' + "`r`nexit /b %ERRORLEVEL%`r`n"
+  Set-Content -LiteralPath "$fixture/run-worker.cmd" -Value $cmd -Encoding ASCII
+  $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument '/d /c run-worker.cmd' -WorkingDirectory $fixture
+  $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 7)
   $credential = [PSCredential]::new("$env:COMPUTERNAME\$name", $secret)
-  $argsLine = '-NoProfile -NonInteractive -File "' + (Join-Path $fixture $files[0]) + '" -Worker'
-  if ($Upgrade) { $argsLine += ' -Upgrade' }
-  $child = Start-Process -FilePath "$PSHOME/powershell.exe" -Credential $credential -LoadUserProfile -UseNewEnvironment -PassThru `
-    -WorkingDirectory $fixture -ArgumentList $argsLine -RedirectStandardOutput "$fixture/out.log" -RedirectStandardError "$fixture/err.log"
-  if (!$child.WaitForExit(420000)) { throw 'Standard-user qualification did not finish; job must fail.' }
-  $child.Refresh()
-  Get-Content -LiteralPath "$fixture/out.log"
-  Get-Content -LiteralPath "$fixture/err.log"
-  if ($child.ExitCode -ne 0) { throw "Standard-user qualification failed (exit $($child.ExitCode))." }
+  Register-ScheduledTask -TaskName $taskName -Action $action -Settings $settings -User $credential.UserName -Password $credential.GetNetworkCredential().Password -RunLevel Limited | Out-Null
+  try {
+    Start-ScheduledTask -TaskName $taskName
+    $deadline = [DateTime]::UtcNow.AddMinutes(8)
+    do {
+      Start-Sleep -Seconds 2
+      $task = Get-ScheduledTask -TaskName $taskName
+      $info = Get-ScheduledTaskInfo -TaskName $taskName
+      if ([DateTime]::UtcNow -gt $deadline) { throw 'Standard-user qualification did not complete.' }
+    } while ($task.State -in @('Running','Queued') -or $info.LastRunTime.Year -lt 2000)
+    if (Test-Path -LiteralPath "$fixture/.cache/worker.log") {
+      Get-Content -LiteralPath "$fixture/.cache/worker.log"
+    }
+    if ($info.LastTaskResult -ne 0 -or !(Test-Path -LiteralPath "$fixture/.cache/verified")) {
+      throw "Standard-user qualification failed (Windows task result $($info.LastTaskResult))."
+    }
+  } finally {
+    if ((Get-ScheduledTask -TaskName $taskName).State -eq 'Running') { Stop-ScheduledTask -TaskName $taskName }
+    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+  }
 } finally {
   if ($account) { Remove-LocalUser -SID $account.SID }
   # This path was just created by us on the disposable runner. Never remove an existing workspace/profile.
