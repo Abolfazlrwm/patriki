@@ -13,7 +13,15 @@ import { Listeners, SessionClient } from '@patriki/net';
 import pg from 'pg';
 import { io } from 'socket.io-client';
 
-const [instanceA, instanceB, databaseUrl, resultPath] = process.argv.slice(2);
+const [instanceA, instanceB, dbArgument, resultPath, mode] = process.argv.slice(2);
+const databaseUrl = dbArgument === '--test-db-env' ? process.env['TEST_DATABASE_URL'] : dbArgument;
+const loadOnly = mode === '--load-only';
+if (loadOnly) {
+  const local = [instanceA, instanceB].every((value) => value && new URL(value).hostname === '127.0.0.1');
+  if (!local || !databaseUrl || !/^[a-zA-Z0-9_]+_test$/.test(new URL(databaseUrl).pathname.slice(1))) {
+    throw new Error('The measured workload requires two loopback instances and a disposable test database.');
+  }
+}
 if (!resultPath) throw new Error('usage: spike-sp07.mjs <instanceA> <instanceB> <databaseUrl> <result.json>');
 
 const MOVES = [6, 3, 6, 3, 0, 2, 4, 3, 3, 6, 6, 2, 3, 2, 4, 1, 4, 1, 2, 1, 6, 0];
@@ -214,19 +222,39 @@ await database.connect();
 try {
   const affinity = await affinityRun();
   const affinityIntegrity = await integrity(database, affinity.sessions);
-  const race = await raceRun();
-  const raceRows = await database.query(
-    'SELECT seq, action_id FROM game_actions WHERE session_id = $1 ORDER BY seq',
-    [race.sessionId],
-  );
-  const result = {
-    measuredAt: new Date().toISOString(),
-    instances: [instanceA, instanceB],
-    affinity: { ...affinity, sessions: undefined, integrity: affinityIntegrity },
-    race: { ...race, storedActions: raceRows.rows },
-  };
-  writeFileSync(resultPath, `${JSON.stringify(result, null, 2)}\n`);
-  console.log(JSON.stringify(result, null, 2));
+  if (loadOnly) {
+    const { sessions: _sessionIds, ...summary } = affinity;
+    const result = {
+      measuredAt: new Date().toISOString(),
+      mode: 'normal-games',
+      ...summary,
+      integrity: affinityIntegrity,
+    };
+    writeFileSync(resultPath, `${JSON.stringify(result, null, 2)}\n`);
+    console.log(JSON.stringify(result));
+    if (
+      summary.failureCount ||
+      affinityIntegrity.sessionsWithGaps ||
+      affinityIntegrity.sessionsWithDuplicateActionIds ||
+      affinityIntegrity.verifiedResults !== GAMES
+    ) {
+      throw new Error('Normal workload did not complete with the expected durable results');
+    }
+  } else {
+    const race = await raceRun();
+    const raceRows = await database.query(
+      'SELECT seq, action_id FROM game_actions WHERE session_id = $1 ORDER BY seq',
+      [race.sessionId],
+    );
+    const result = {
+      measuredAt: new Date().toISOString(),
+      instances: [instanceA, instanceB],
+      affinity: { ...affinity, sessions: undefined, integrity: affinityIntegrity },
+      race: { ...race, storedActions: raceRows.rows },
+    };
+    writeFileSync(resultPath, `${JSON.stringify(result, null, 2)}\n`);
+    console.log(JSON.stringify(result, null, 2));
+  }
 } finally {
   await database.end();
 }

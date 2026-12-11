@@ -126,6 +126,21 @@ jobs:
           curl -fsS "$PATRIKI_ORIGIN/api/games" | jq -e '.games | length == 17'
           curl -fsS "$PATRIKI_ORIGIN/" | grep -q 'id="root"'
           "${compose[@]}" exec -T postgres psql -U patriki_owner -d patriki -Atc "SELECT NOT (rolsuper OR rolcreatedb OR rolcreaterole) FROM pg_roles WHERE rolname='patriki_api'" | grep -qx t
+          "${compose[@]}" exec -T postgres psql -U patriki_owner -d patriki -v ON_ERROR_STOP=1 <<'SQL'
+          WITH player AS (
+            INSERT INTO users(kind,updated_at) VALUES ('guest',now()) RETURNING id
+          ) INSERT INTO user_profiles(user_id,display_name,updated_at)
+            SELECT id,'restore-proof',now() FROM player;
+          SQL
+          dump="$RUNNER_TEMP/patriki-ci-restore.dump"
+          "${compose[@]}" exec -T postgres pg_dump -Fc -U patriki_owner patriki > "$dump"
+          "${compose[@]}" exec -T postgres createdb -U patriki_owner patriki_restore_test
+          "${compose[@]}" exec -T postgres pg_restore --exit-on-error --no-owner -U patriki_owner -d patriki_restore_test < "$dump"
+          for db in patriki patriki_restore_test; do
+            "${compose[@]}" exec -T postgres psql -U patriki_owner -d "$db" -Atc "SELECT user_id, display_name FROM user_profiles WHERE display_name='restore-proof'; SELECT count(*) FROM games WHERE enabled; SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL" > "$RUNNER_TEMP/$db-proof"
+          done
+          cmp "$RUNNER_TEMP/patriki-proof" "$RUNNER_TEMP/patriki_restore_test-proof"
+          rm -- "$dump"
 
   build:
     name: Build packages, web and server
@@ -196,6 +211,8 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - working-directory: apps/web
         run: pnpm exec playwright test
+      - name: Bounded normal gameplay workload on two isolated local servers
+        run: node apps/server/scripts/measure-online.mjs
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
