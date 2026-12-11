@@ -95,12 +95,37 @@ jobs:
         working-directory: apps/server
         run: pnpm exec prisma validate
       - name: Previous release tag (the upgrade starts from its migrations)
-        run: git fetch --no-tags --depth=1 origin refs/tags/v0.3.0:refs/tags/v0.3.0
+        run: git fetch --no-tags --depth=1 origin refs/tags/v0.3.0:refs/tags/v0.3.0 refs/tags/v0.3.1:refs/tags/v0.3.1
       - name: Fresh install and upgrade from v0.3.0 keep records and match the schema
         working-directory: apps/server
         env:
           ADMIN_DATABASE_URL: postgresql://patriki:patriki-ci-only@127.0.0.1:55418/postgres
-        run: pnpm run db:check-migrations --from v0.3.0
+        run: |
+          pnpm run db:check-migrations --from v0.3.0
+          pnpm run db:check-migrations --from v0.3.1
+
+  self-host:
+    name: Self-host images, database roles and readiness
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Exercise the production image targets on a disposable, loopback-only stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATRIKI_SECRETS_DIR="$RUNNER_TEMP/patriki-secrets" PATRIKI_ORIGIN=http://127.0.0.1:14517
+          mkdir -m 700 "$PATRIKI_SECRETS_DIR"
+          for key in db_owner db_api redis_password jwt_key; do openssl rand -hex 32 > "$PATRIKI_SECRETS_DIR/$key"; done
+          compose=(docker compose -f infrastructure/docker/compose.online.yml -p patriki-ci-online)
+          trap '"${compose[@]}" down --volumes; rm -rf "$PATRIKI_SECRETS_DIR"' EXIT
+          "${compose[@]}" up --build -d
+          curl --retry 8 --retry-connrefused -fsS "$PATRIKI_ORIGIN/api/health/ready" | jq -e '.status=="ready"'
+          curl -fsS "$PATRIKI_ORIGIN/api/games" | jq -e '.games | length == 17'
+          curl -fsS "$PATRIKI_ORIGIN/" | grep -q 'id="root"'
+          "${compose[@]}" exec -T postgres psql -U patriki_owner -d patriki -Atc "SELECT NOT (rolsuper OR rolcreatedb OR rolcreaterole) FROM pg_roles WHERE rolname='patriki_api'" | grep -qx t
 
   build:
     name: Build packages, web and server

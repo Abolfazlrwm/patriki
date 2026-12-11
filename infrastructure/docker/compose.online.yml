@@ -1,0 +1,100 @@
+name: patriki-online
+
+x-build: &build
+  context: ../..
+  dockerfile: infrastructure/docker/online.Dockerfile
+
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+    environment:
+      POSTGRES_USER: patriki_owner
+      POSTGRES_DB: patriki
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_owner
+    secrets: [db_owner, db_api]
+    volumes:
+      - online-data:/var/lib/postgresql
+      - ./bootstrap-role.sh:/docker-entrypoint-initdb.d/10-api-role.sh:ro
+    networks: [data]
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'patriki_owner', '-d', 'patriki']
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  redis:
+    image: redis:8-alpine@sha256:2bde1a2433be5f310d1be735ac9024348caee9e03de84e20f17bc324d8c04177
+    secrets: [redis_password]
+    networks: [data]
+    command:
+      - sh
+      - -ec
+      - |
+        hash=$$(tr -d '\r\n' < /run/secrets/redis_password | sha256sum | cut -d' ' -f1)
+        printf 'user default on #%s ~* &* +@all -CONFIG -ACL -MODULE -DEBUG -FLUSHALL -FLUSHDB -SHUTDOWN\n' "$$hash" >/tmp/patriki.acl
+        exec /usr/local/bin/docker-entrypoint.sh redis-server --aclfile /tmp/patriki.acl --save '' --appendonly no
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'REDISCLI_AUTH="$$(cat /run/secrets/redis_password)" redis-cli ping | grep -qx PONG']
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  migrate:
+    build:
+      <<: *build
+      target: migrate
+    depends_on:
+      postgres: { condition: service_healthy }
+    secrets: [db_owner]
+    networks: [data]
+    restart: 'no'
+
+  api:
+    build:
+      <<: *build
+      target: api
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    environment:
+      CORS_ORIGINS: ${PATRIKI_ORIGIN:?Set the explicit site origin}
+      AUTH_VERIFIED_ACCOUNTS_ENABLED: ${AUTH_VERIFIED_ACCOUNTS_ENABLED:-false}
+      AUTH_SENDMAIL_PATH: ${AUTH_SENDMAIL_PATH:-}
+      AUTH_MAIL_FROM: ${AUTH_MAIL_FROM:-}
+      TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-}
+    secrets: [db_api, redis_password, jwt_key]
+    networks: [edge, data]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3317/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
+  site:
+    build:
+      <<: *build
+      target: site
+    depends_on:
+      api: { condition: service_healthy }
+    ports: ['127.0.0.1:${PATRIKI_SITE_PORT:-14517}:8080']
+    networks: [edge]
+    security_opt: ['no-new-privileges:true']
+
+networks:
+  data: { internal: true }
+  edge: {}
+volumes:
+  online-data: {}
+secrets:
+  db_owner: { file: '${PATRIKI_SECRETS_DIR:?Set secret directory}/db_owner' }
+  db_api: { file: '${PATRIKI_SECRETS_DIR:?Set secret directory}/db_api' }
+  redis_password: { file: '${PATRIKI_SECRETS_DIR:?Set secret directory}/redis_password' }
+  jwt_key: { file: '${PATRIKI_SECRETS_DIR:?Set secret directory}/jwt_key' }

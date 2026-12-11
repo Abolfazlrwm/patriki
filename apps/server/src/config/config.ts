@@ -2,6 +2,7 @@
  * Server configuration from environment variables, validated once at start-up. Invalid or missing
  * values stop the server with a message that names the variable but never echoes its value.
  */
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
@@ -34,6 +35,11 @@ export const envSchema = z
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(200).default(20),
     DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\/\S+$/, 'must be a postgresql:// URL'),
     REDIS_URL: z.string().regex(/^rediss?:\/\/\S+$/, 'must be a redis:// or rediss:// URL'),
+    TRUSTED_PROXY_IPS: z
+      .string()
+      .default('')
+      .transform(list)
+      .pipe(z.array(z.string().refine((ip) => isIP(ip) !== 0, 'must be a proxy IP literal')).max(8)),
     CORS_ORIGINS: z.string().default('').transform(list).pipe(z.array(origin).max(32)),
     AUTH_JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
     AUTH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3_600),
@@ -103,6 +109,7 @@ export interface AppConfig {
   readonly databaseUrl: string;
   readonly databasePoolMax: number;
   readonly redisUrl: string;
+  readonly trustedProxyIps: readonly string[];
   readonly corsOrigins: readonly string[];
   readonly httpRateLimitPerMinute: number;
   readonly auth: {
@@ -138,6 +145,7 @@ export function loadConfig(source: Readonly<Record<string, string | undefined>>)
     databaseUrl: env.DATABASE_URL,
     databasePoolMax: env.DATABASE_POOL_MAX,
     redisUrl: env.REDIS_URL,
+    trustedProxyIps: env.TRUSTED_PROXY_IPS,
     corsOrigins: env.CORS_ORIGINS,
     httpRateLimitPerMinute: env.HTTP_RATE_LIMIT_PER_MINUTE,
     auth: {
