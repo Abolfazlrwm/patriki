@@ -9,7 +9,12 @@ import { RoomsService } from './rooms.service.js';
 
 import { controls, visibility, type RoomControl } from './room-commands.js';
 const createBody = z
-  .object({ gameId: gameIdSchema, visibility: visibility.optional(), manualStart: z.boolean().optional() })
+  .object({
+    gameId: gameIdSchema,
+    visibility: visibility.optional(),
+    manualStart: z.boolean().optional(),
+    spectators: z.boolean().optional(),
+  })
   .strict();
 const discover = z
   .object({
@@ -18,7 +23,7 @@ const discover = z
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
   .strict();
-const joinBody = z.object({ code: z.string().min(1).max(16) }).strict();
+const joinBody = z.object({ code: z.string().min(1).max(16), spectators: z.boolean().optional() }).strict();
 
 @Controller()
 export class RoomsController {
@@ -64,14 +69,14 @@ export class RoomsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodPipe(createBody)) body: z.output<typeof createBody>,
   ) {
-    return this.rooms.create(user, body.gameId, body.visibility, body.manualStart);
+    return this.rooms.create(user, body.gameId, body.visibility, body.manualStart, body.spectators);
   }
 
   @Post('rooms/join')
   @UseGuards(AuthGuard)
   @HttpCode(HttpStatus.OK)
   join(@CurrentUser() user: AuthenticatedUser, @Body(new ZodPipe(joinBody)) body: z.output<typeof joinBody>) {
-    return this.rooms.join(user, body.code);
+    return this.rooms.join(user, body.code, body.spectators);
   }
 
   /** Leave a room; leaving a running game forfeits it (the server resigns for the leaver). */
@@ -89,6 +94,16 @@ export class RoomsController {
     @Query(new ZodPipe(discover)) page: z.output<typeof discover>,
   ) {
     return this.rooms.discover(user.id, page);
+  }
+  @Get('rooms/watchable')
+  @UseGuards(AuthGuard)
+  watchable(@CurrentUser() user: AuthenticatedUser) {
+    return this.rooms.watchable(user);
+  }
+  @Get('rooms/:roomId/watch')
+  @UseGuards(AuthGuard)
+  watch(@CurrentUser() user: AuthenticatedUser, @Param('roomId', new ZodPipe(z.uuid())) roomId: string) {
+    return this.rooms.watch(user, roomId);
   }
   @Get('rooms/mine')
   @UseGuards(AuthGuard)

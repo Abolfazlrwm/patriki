@@ -146,6 +146,7 @@ export function App({
       <HomeScreen
         t={t}
         accounts={accounts}
+        operatorRequired={!!platform.openOnlineServer}
         online={online}
         availability={availability}
         useRecent={useRecent}

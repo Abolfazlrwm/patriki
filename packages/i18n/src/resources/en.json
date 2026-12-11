@@ -343,5 +343,13 @@
   "data.section.ratings": "Ratings",
   "data.section.rating-history": "Rating history",
   "data.section.audit": "Account activity",
-  "core.abandoned": "Both players disconnected. No rating changed."
+  "core.abandoned": "Both players disconnected. No rating changed.",
+  "watch.title": "Watch a live match",
+  "watch.list": "Find matches open to viewers",
+  "watch.empty": "No players are sharing a live board.",
+  "watch.consent": "Allow signed-in viewers to watch this public Four in a Row match",
+  "watch.consentNeeded": "This room allows viewers. Join only if you agree to share the public board.",
+  "watch.join": "Join and allow viewers",
+  "watch.unavailable": "This match ended or is no longer available to watch.",
+  "home.online.operator": "Online play uses the HTTPS address of a server you trust. There is no default public service."
 }

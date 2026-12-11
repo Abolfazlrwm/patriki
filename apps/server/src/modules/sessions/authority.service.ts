@@ -122,6 +122,21 @@ export class AuthorityService implements OnModuleInit, OnModuleDestroy {
     return this.#sessions.size;
   }
 
+  async spectatorView(sessionId: string) {
+    return this.#run(sessionId, async (hosted) => {
+      const session = hosted.host.session;
+      if (session.definition.metadata.id !== 'connect-four' || session.status !== 'active') return null;
+      const view: unknown = session.viewFor({ kind: 'spectator' });
+      const result = {
+        view,
+        seq: session.seq,
+        players: session.players.map((p) => ({ seat: p.seat, displayName: p.displayName })),
+      };
+      if (!hosted.host.members.length) this.#sessions.delete(sessionId);
+      return result;
+    });
+  }
+
   async join(sessionId: string, connectionId: string, userId: string): Promise<Delivery[]> {
     // Membership is checked in the database before anything is loaded into memory.
     const seat = await this.store.seatOf(sessionId, userId);

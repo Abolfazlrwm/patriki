@@ -23,6 +23,8 @@ export interface RoomJoinResult {
 }
 
 const CODE_ATTEMPTS = 5;
+const allowsSpectators = (config: Prisma.JsonValue) =>
+  config !== null && typeof config === 'object' && !Array.isArray(config) && config['spectators'] === true;
 
 /**
  * Private rooms joined with a room code. When the last seat is taken, the server creates the
@@ -62,8 +64,12 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
     gameId: string,
     visibility: RoomVisibility = 'private',
     manualStart = false,
+    spectators = false,
   ): Promise<RoomJoinResult> {
     const definition = await this.games.playable(gameId);
+    if (spectators && (visibility !== 'public' || gameId !== 'connect-four' || !user.sessionId)) {
+      throw new ApiError(400, 'room.spectators-unavailable');
+    }
     for (let attempt = 1; attempt <= CODE_ATTEMPTS; attempt += 1) {
       const code = generateRoomCode();
       try {
@@ -85,6 +91,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
               gameId,
               visibility,
               manualStart,
+              config: { spectators },
               hostUserId: user.id,
               maxPlayers: definition.metadata.players.max,
               members: { create: { userId: user.id, seat: 0 } },
@@ -111,7 +118,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
     throw new ApiError(HttpStatus.SERVICE_UNAVAILABLE, 'room.code-unavailable');
   }
 
-  async join(user: AuthenticatedUser, rawCode: string): Promise<RoomJoinResult> {
+  async join(user: AuthenticatedUser, rawCode: string, spectators = false): Promise<RoomJoinResult> {
     const code = normalizeRoomCode(rawCode);
     if (!code) throw new ApiError(HttpStatus.BAD_REQUEST, 'room.code-invalid');
     return this.prisma.$transaction(async (tx) => {
@@ -133,6 +140,9 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
       if (existing) return { roomId: room.id, code: room.code, seat: existing.seat, sessionId };
       // The code may have changed while a concurrent host operation held the room lock.
       if (room.code !== code) throw new ApiError(404, 'room.not-found');
+      if (allowsSpectators(room.config) && (!user.sessionId || !spectators)) {
+        throw new ApiError(409, 'room.watch-consent');
+      }
       const ids = room.members.map((m) => m.userId);
       await tx.$queryRaw`SELECT id FROM users WHERE id IN (${Prisma.join([...ids, user.id].map((id) => Prisma.sql`${id}::uuid`))}) ORDER BY id FOR UPDATE`;
       if (
@@ -311,6 +321,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
       select: {
         id: true,
         gameId: true,
+        config: true,
         code: true,
         maxPlayers: true,
         expiresAt: true,
@@ -319,6 +330,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
     });
     const rooms = rows.slice(0, page.limit).map((r) => ({
       roomId: r.id,
+      spectators: allowsSpectators(r.config),
       gameId: r.gameId,
       code: r.code,
       maxPlayers: r.maxPlayers,
@@ -326,6 +338,46 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
       expiresAt: r.expiresAt,
     }));
     return { rooms, next: rows.length > page.limit ? rooms.at(-1)?.roomId : null };
+  }
+  private spectatorFilter(user: AuthenticatedUser): Prisma.RoomWhereInput {
+    if (!user.sessionId) throw new ApiError(403, 'forbidden');
+    return {
+      status: 'in_game',
+      visibility: 'public',
+      gameId: 'connect-four',
+      config: { path: ['spectators'], equals: true },
+      members: {
+        none: {
+          user: {
+            OR: [
+              { blockedUsers: { some: { blockedId: user.id } } },
+              { blockedBy: { some: { blockerId: user.id } } },
+            ],
+          },
+        },
+      },
+    };
+  }
+  async watchable(user: AuthenticatedUser) {
+    return this.prisma.room.findMany({
+      where: this.spectatorFilter(user),
+      take: 25,
+      orderBy: { id: 'desc' },
+      select: { id: true, gameId: true },
+    });
+  }
+  async watch(user: AuthenticatedUser, roomId: string) {
+    // Polling rechecks membership blocks, consent and room visibility on every view. A watcher
+    // gets no socket membership, seat, legal actions, secret seed or write capability.
+    const room = await this.prisma.room.findFirst({
+      where: { ...this.spectatorFilter(user), id: roomId },
+      select: { sessions: { where: { status: 'active', rated: false }, take: 1, select: { id: true } } },
+    });
+    const id = room?.sessions[0]?.id;
+    if (!id) throw new ApiError(404, 'room.not-found');
+    const snapshot = await this.authority.spectatorView(id);
+    if (!snapshot) throw new ApiError(404, 'room.not-found');
+    return snapshot;
   }
   async mine(userId: string) {
     const members = await this.prisma.roomMember.findMany({
@@ -404,7 +456,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
         if (cmd.visibility !== room.visibility)
           await tx.room.update({
             where: { id: roomId },
-            data: { visibility: cmd.visibility, code: generateRoomCode() },
+            data: { visibility: cmd.visibility, config: { spectators: false }, code: generateRoomCode() },
           });
       } else {
         const peer = cmd.peer;

@@ -4,6 +4,7 @@ import type { Direction } from '@patriki/i18n';
 import { Badge, Button, Card, Spinner } from '@patriki/ui';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { gameModules } from '../games/registry.generated';
+import { WatchPanel } from './WatchPanel';
 import { useGameModule } from '../games/useGameModule';
 import { apiRequest, type OnlineIdentity, type RoomJoin, type RoomView } from '../online/api';
 import { useOnlineSession, type ConnectionStatus } from '../online/useOnlineSession';
@@ -22,6 +23,7 @@ interface OnlineScreenProps {
 
 const ERROR_KEYS: Readonly<Record<string, string>> = {
   'room.not-found': 'online.error.roomNotFound',
+  'room.watch-consent': 'watch.consentNeeded',
   'room.full': 'online.error.roomFull',
   'room.code-invalid': 'online.error.codeInvalid',
   'game.not-found': 'online.error.gameUnavailable',
@@ -224,6 +226,10 @@ function SignIn({
 
 function Lobby({
   t,
+  locale,
+  direction,
+  theme,
+  reducedMotion,
   gameId,
   identity,
   onRoom,
@@ -238,6 +244,7 @@ function Lobby({
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [visibility, setVisibility] = useState('private');
+  const [watchConsent, setWatchConsent] = useState(false);
   const [manualStart, setManualStart] = useState(false);
   const codeId = useId();
   const gameSelectId = useId();
@@ -276,7 +283,12 @@ function Lobby({
     try {
       const result = await apiRequest<RoomJoin>('/rooms', {
         token: identity.token,
-        body: { gameId: selected, visibility, manualStart },
+        body: {
+          gameId: selected,
+          visibility,
+          manualStart,
+          spectators: visibility === 'public' && selected === 'connect-four' && watchConsent,
+        },
       });
       if (result.body) onRoom(result.body);
       else setMessage(errorKey(result.error));
@@ -289,12 +301,16 @@ function Lobby({
 
   async function join(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const field = new FormData(event.currentTarget).get('code');
+    const fields = new FormData(event.currentTarget);
+    const field = fields.get('code');
     const code = typeof field === 'string' ? field : '';
     setBusy(true);
     setMessage(null);
     try {
-      const result = await apiRequest<RoomJoin>('/rooms/join', { token: identity.token, body: { code } });
+      const result = await apiRequest<RoomJoin>('/rooms/join', {
+        token: identity.token,
+        body: { code, spectators: fields.has('watchConsent') },
+      });
       if (result.body) onRoom(result.body);
       else setMessage(errorKey(result.error));
     } catch {
@@ -351,6 +367,16 @@ function Lobby({
               />{' '}
               {t('rooms.manual')}
             </label>
+            {identity.kind === 'account' && selected === 'connect-four' && visibility === 'public' && (
+              <label className="block">
+                <input
+                  type="checkbox"
+                  checked={watchConsent}
+                  onChange={(event) => setWatchConsent(event.target.checked)}
+                />{' '}
+                {t('watch.consent')}
+              </label>
+            )}
             <Button onClick={() => void create()} disabled={busy || !selected} data-testid="online-create">
               {t('online.create.button')}
             </Button>
@@ -373,6 +399,11 @@ function Lobby({
                 data-testid="online-code"
                 className="min-h-11 w-full rounded-ui border border-input bg-surface px-3 font-mono text-lg tracking-widest text-foreground"
               />
+              {identity.kind === 'account' && (
+                <label className="block">
+                  <input type="checkbox" name="watchConsent" /> {t('watch.consent')}
+                </label>
+              )}
               <Button type="submit" disabled={busy} data-testid="online-join">
                 {t('online.join.button')}
               </Button>
@@ -387,6 +418,16 @@ function Lobby({
       )}
       {identity.kind === 'account' && (
         <QueuePanel t={t} token={identity.token} gameId={selected} onRoom={onRoom} />
+      )}
+      {identity.kind === 'account' && (
+        <WatchPanel
+          t={t}
+          token={identity.token}
+          locale={locale}
+          direction={direction}
+          theme={theme}
+          reducedMotion={reducedMotion}
+        />
       )}
       <RoomBrowser key={selected} t={t} token={identity.token} gameId={selected} onRoom={onRoom} />
       <Button variant="ghost" onClick={onSignOut}>
@@ -490,7 +531,14 @@ function RoomBrowser({
   gameId: string | null;
   onRoom: (room: RoomJoin) => void;
 }) {
-  type Listing = { roomId: string; gameId: string; code: string; maxPlayers: number; players: number };
+  type Listing = {
+    spectators: boolean;
+    roomId: string;
+    gameId: string;
+    code: string;
+    maxPlayers: number;
+    players: number;
+  };
   const [publicRooms, setPublicRooms] = useState<Listing[]>([]);
   const [mine, setMine] = useState<(RoomJoin & { gameId: string })[]>([]);
   const [invites, setInvites] = useState<{ id: string; gameId: string; code: string }[]>([]);
@@ -528,9 +576,9 @@ function RoomBrowser({
       live = false;
     };
   }, [token, gameId, after, revision]);
-  async function join(code: string) {
+  async function join(code: string, spectators = false) {
     try {
-      const result = await apiRequest<RoomJoin>('/rooms/join', { token, body: { code } });
+      const result = await apiRequest<RoomJoin>('/rooms/join', { token, body: { code, spectators } });
       if (result.body) onRoom(result.body);
       else setProblem(true);
     } catch {
@@ -560,8 +608,8 @@ function RoomBrowser({
             <p key={r.roomId}>
               {t(`${r.gameId}.name`)} · <bdi>{r.code}</bdi> ·{' '}
               {t('online.lobby.players', { count: r.players, max: r.maxPlayers })}{' '}
-              <Button disabled={r.players >= r.maxPlayers} onClick={() => void join(r.code)}>
-                {t('online.join.button')}
+              <Button disabled={r.players >= r.maxPlayers} onClick={() => void join(r.code, r.spectators)}>
+                {t(r.spectators ? 'watch.join' : 'online.join.button')}
               </Button>
             </p>
           ))}
