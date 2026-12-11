@@ -1,6 +1,6 @@
 import unittest
 
-from native_controls import activation_index
+from native_controls import activation_index, is_keyboard_input
 
 
 class InstalledWebKitControlTests(unittest.TestCase):
@@ -13,6 +13,15 @@ class InstalledWebKitControlTests(unittest.TestCase):
         self.assertEqual(activation_index("Online account", "form", ["", "jump"]), 1)
         self.assertEqual(activation_index("Open server window", "push button", ["press"]), 0)
         self.assertIsNone(activation_index("Open server window", "form", ["jump"]))
+
+    def test_picker_is_keyboard_editable_without_an_editabletext_api(self):
+        label = 'Server HTTPS origin (no path)'
+        # Observed role was "embedded", and queryEditableText was unavailable. The
+        # noneditable picker heading and a different editable field must not match.
+        self.assertTrue(is_keyboard_input(label, label, True, False))
+        self.assertFalse(is_keyboard_input(label, label, False, False))
+        self.assertFalse(is_keyboard_input(label, 'Room code', True, False))
+        self.assertFalse(is_keyboard_input(label, label, True, True))
 
 
 if __name__ == "__main__":

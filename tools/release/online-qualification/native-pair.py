@@ -14,7 +14,7 @@ import time
 import urllib.request
 import uuid
 
-from native_controls import NAVIGATION, activation_index
+from native_controls import NAVIGATION, activation_index, is_keyboard_input
 
 ORIGIN = os.environ["PATRIKI_ORIGIN"]
 SECRETS = Path(os.environ["PATRIKI_SECRETS_DIR"])
@@ -177,21 +177,21 @@ def worker(who):
         if not interface.doAction(index):
             raise RuntimeError(f'Native control refused its advertised action: {label}')
 
-    def inputs(parent, count):
-        # WebKitGTK role names are not a stable way to identify HTML form controls.
-        # Require a live editable object and its actual editing and focus interfaces.
-        result = []
+    def input_named(parent, label):
+        matches = []
         for node in tree(parent):
             try:
                 state = node.getState()
-                if state.contains(a11y.STATE_DEFUNCT) or not state.contains(a11y.STATE_EDITABLE):
+                if not is_keyboard_input(label, node.name, state.contains(a11y.STATE_EDITABLE),
+                                         state.contains(a11y.STATE_DEFUNCT)):
                     continue
-                node.queryEditableText()
+                # Only focus and normal keyboard input are required. Installed WebKitGTK
+                # explicitly reported editable=True and no EditableText interface.
                 node.queryComponent()
-                result.append(node)
+                matches.append(node)
             except (NotImplementedError, GLib.Error, LookupError):
                 continue
-        return result if len(result) == count else None
+        return matches[0] if len(matches) == 1 else None
 
     def inspect_picker(parent):
         # Only the bundled, pre-login window; never dump input contents or operator pages.
@@ -218,7 +218,8 @@ def worker(who):
         stage('picker observation: ' + json.dumps(observations, ensure_ascii=False))
 
     def type_field(element, value):
-        if not element.queryComponent().grabFocus(): raise RuntimeError('Cannot focus editable field')
+        element.queryComponent().grabFocus()
+        wait('editable field has native keyboard focus', lambda: element.getState().contains(a11y.STATE_FOCUSED))
         subprocess.run(['xdotool','key','--clearmodifiers','ctrl+a'], check=True)
         # Secrets enter only this dedicated X server via stdin. Not a process argument or log line.
         subprocess.run(['xdotool','type','--clearmodifiers','--file','-'], input=value.encode(), check=True)
@@ -261,7 +262,7 @@ def worker(who):
         stage('main frame before first navigation: ' + json.dumps(scene[:120], ensure_ascii=False))
         press(main_frame,'Online play')
         try:
-            entry = wait(f'{who} server picker', lambda: inputs(main_frame,1))[0]
+            entry = wait(f'{who} server picker', lambda: input_named(main_frame, 'Server HTTPS origin (no path)'))
         finally:
             inspect_picker(main_frame)
         type_field(entry,ORIGIN)
@@ -270,15 +271,16 @@ def worker(who):
         stage('separate operator window identified')
         normalize(remote)
         press(remote,'Online account')
-        fields = wait(f'{who} real sign-in form', lambda: inputs(remote,2))
-        type_field(fields[0],user['address'])
-        type_field(fields[1],user['password'])
+        email_field = wait(f'{who} email field', lambda: input_named(remote, 'Email address'))
+        password_field = wait(f'{who} password field', lambda: input_named(remote, 'Password'))
+        type_field(email_field, user['address'])
+        type_field(password_field, user['password'])
         press(remote,'Continue')
         wait(f'{who} authenticated profile', lambda: find(remote,'You are signed in.'))
         stage('signed in through the operator UI')
         press(remote,'Online play')
         press(remote,'Continue with my account')
-        entry = wait(f'{who} join-code field', lambda: inputs(remote,1))[0]
+        entry = wait(f'{who} join-code field', lambda: input_named(remote, 'Room code'))
         type_field(entry,user['code'])
         subprocess.run(['xdotool','key','Return'], check=True)
         stage('submitted room join through the UI')

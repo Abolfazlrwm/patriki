@@ -23,3 +23,8 @@ def activation_index(label, role, action_names):
             return None
         accepted = ("press", "click", "activate")
     return next((names.index(action) for action in accepted if action in names), None)
+
+
+def is_keyboard_input(label, name, editable, defunct):
+    """Match only the requested live, editable field. Do not inspect its contents."""
+    return bool(label) and not defunct and editable and (name or '').strip() == label
