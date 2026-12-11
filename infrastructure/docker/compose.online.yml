@@ -30,8 +30,10 @@ services:
       - sh
       - -ec
       - |
+        umask 077
         hash=$$(tr -d '\r\n' < /run/secrets/redis_password | sha256sum | cut -d' ' -f1)
         printf 'user default on #%s ~* &* +@all -CONFIG -ACL -MODULE -DEBUG -FLUSHALL -FLUSHDB -SHUTDOWN\n' "$$hash" >/tmp/patriki.acl
+        chown redis:redis /tmp/patriki.acl
         exec /usr/local/bin/docker-entrypoint.sh redis-server --aclfile /tmp/patriki.acl --save '' --appendonly no
     healthcheck:
       test:

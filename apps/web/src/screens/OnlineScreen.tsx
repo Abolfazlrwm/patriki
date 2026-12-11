@@ -504,7 +504,6 @@ function RoomBrowser({
     const params = new URLSearchParams({ limit: '10' });
     if (after) params.set('after', after);
     if (gameId) params.set('gameId', gameId);
-    setLoading(true);
     Promise.all([
       apiRequest<{ rooms: Listing[]; next: string | null }>(`/rooms?${params}`, { token }),
       apiRequest<{ rooms: typeof mine; invites: typeof invites }>('/rooms/mine', { token }),
@@ -543,6 +542,7 @@ function RoomBrowser({
       <h2 className="text-xl font-bold">{t('rooms.browse')}</h2>
       <Button
         onClick={() => {
+          setLoading(true);
           setAfter(null);
           setRevision((v) => v + 1);
         }}
@@ -565,7 +565,16 @@ function RoomBrowser({
               </Button>
             </p>
           ))}
-          {next && <Button onClick={() => setAfter(next)}>{t('rooms.next')}</Button>}
+          {next && (
+            <Button
+              onClick={() => {
+                setLoading(true);
+                setAfter(next);
+              }}
+            >
+              {t('rooms.next')}
+            </Button>
+          )}
           {mine.length > 0 && <h3>{t('rooms.mine')}</h3>}
           {mine.map((r) => (
             <Button key={r.roomId} onClick={() => onRoom(r)}>
