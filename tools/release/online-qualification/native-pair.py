@@ -114,28 +114,65 @@ def worker(who):
                 if other: return other
         return None
 
-    def find(parent, text, action=False):
+    control_roles = {'push button', 'button', 'link', 'radio button'}
+
+    def visible_caption(node):
+        # WebKit can expose a link's caption through Text rather than Accessible.Name.
+        # Never read an editable control or a password value for matching/logging.
+        state = node.getState()
+        if state.contains(a11y.STATE_EDITABLE) or node.getRoleName() == 'password text':
+            return ()
+        captions = [(node.name or '').strip()]
         try:
-            for node in tree(parent):
+            interface = node.queryText()
+            if interface.characterCount <= 160:
+                captions.append(interface.getText(0, -1).strip())
+        except (NotImplementedError, GLib.Error):
+            pass
+        return captions
+
+    def matches_link(node, label):
+        routes = {'Online play': '#/online', 'Online account': '#/account'}
+        if label not in routes or node.getRoleName() != 'link':
+            return False
+        try:
+            uri = node.queryHyperlink().getURI(0) or ''
+            return uri.split('#', 1)[-1] == routes[label][1:] and '#' in uri
+        except (AttributeError, NotImplementedError, GLib.Error):
+            return False
+
+    def find(parent, text, action=False):
+        for node in tree(parent):
+            try:
                 role = node.getRoleName()
-                if action and role not in ('push button','button','link','radio button'): continue
-                if action and not node.getState().contains(a11y.STATE_ENABLED): continue
-                if (node.name or '').strip() == text: return node
-                if not action and role in ('paragraph','label','static','heading','status bar','text') and not node.getState().contains(a11y.STATE_EDITABLE):
-                    try:
-                        if node.queryText().getText(0, -1).strip() == text: return node
-                    except (NotImplementedError, GLib.Error): pass
-        except (GLib.Error, RuntimeError, LookupError): return None
+                if action and role not in control_roles:
+                    continue
+                if node.getState().contains(a11y.STATE_DEFUNCT):
+                    continue
+                if text in visible_caption(node) or (action and matches_link(node, text)):
+                    return node
+            except (GLib.Error, RuntimeError, LookupError):
+                # A single detached React node is not the end of the accessible tree.
+                continue
         return None
 
     def stage(label):
         print(f'Native {who}: {label}', flush=True)
 
     def press(parent, label):
-        def activate():
-            node = find(parent,label,True)
-            return node is not None and node.queryAction().doAction(0)
-        wait(f'{who} control {label}', activate)
+        node = wait(f'{who} control {label}', lambda: find(parent, label, True))
+        # Use the real UI once. Do not repeatedly trigger a navigation while waiting
+        # for an implementation-specific AT-SPI action return value. The caller checks
+        # the actual next view, turn or persisted result.
+        try:
+            action = node.queryAction()
+            if action.nActions > 0 and action.doAction(0):
+                return
+        except (NotImplementedError, GLib.Error):
+            pass
+        if not node.queryComponent().grabFocus():
+            raise RuntimeError(f'Cannot focus native control: {label}')
+        subprocess.run(['xdotool', 'key', '--clearmodifiers', 'Return'], check=True)
 
     def inputs(parent, count):
         result = []
@@ -155,7 +192,9 @@ def worker(who):
     def normalize(parent):
         nodes_ready = lambda: find(parent,'English',True) or find(parent,'فارسی',True)
         wait(f'{who} frontend language switcher', nodes_ready)
-        if find(parent,'English',True): press(parent,'English')
+        if find(parent, 'English', True):
+            press(parent, 'English')
+        wait(f'{who} English UI applied', lambda: find(parent, 'فارسی', True))
 
     main_frame = None
     def launch_and_join():
