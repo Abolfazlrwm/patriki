@@ -54,17 +54,24 @@ async function launch(requirePersian = false, keepLanguage = false) {
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
     },
   });
-  for (let i = 0; i < 120; i++) {
+  let reached = false;
+  for (let i = 0; i < 300; i++) {
     if (active.exitCode !== null) throw new Error('App exited before WebView startup');
     if (
-      await fetch(`${base}/json/version`).then(
+      await fetch(`${base}/json/version`, { signal: AbortSignal.timeout(1200) }).then(
         (r) => r.ok,
         () => false,
       )
-    )
+    ) {
+      reached = true;
       break;
+    }
     await sleep(250);
   }
+  if (!reached)
+    throw new Error(
+      'Installed process remained running but its isolated WebView2 test endpoint never became ready.',
+    );
   browser = await chromium.connectOverCDP(base);
   const page = browser.contexts()[0].pages()[0];
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

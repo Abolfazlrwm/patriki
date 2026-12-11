@@ -60,13 +60,19 @@ jobs:
           restore-keys: cargo-${{ runner.os }}-
       - uses: ./.github/actions/setup
       - name: Build the web app and the unsigned desktop bundles
+        id: bundle
         run: pnpm run build:desktop
+      - name: Verify the Windows runner has the Evergreen WebView2 runtime
+        id: webview
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tools/release/ensure-webview2-ci.ps1
       - name: Verify the fresh NSIS install, launch, offline library, reinstall and uninstall
         if: runner.os == 'Windows'
         shell: powershell
         run: ./tools/release/verify-windows-installer.ps1 -Reinstall -Shortcuts -Target "$env:RUNNER_TEMP\patriki install check"
       - name: Verify upgrade from the published NSIS and MSI, registry and path isolation
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.bundle.outcome == 'success' && steps.webview.outcome == 'success' }}
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
