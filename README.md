@@ -2,12 +2,11 @@
 
 **English** · [فارسی](README.fa.md)
 
-**patriki** is an open-source, cross-platform social gaming platform for Windows, macOS, Linux and Android (with iOS kept architecturally possible). It offers online, LAN and offline play with AI opponents, in Persian (RTL) and English (LTR).
+Patriki is an Apache-2.0 social gaming platform in Persian and English. Offline games work without an account. Network play requires a running Patriki server; there is **no hosted public service**.
 
-> **Status: 0.3.1, a hardening release of the Windows release candidate, for controlled evaluation; not ready for public release.**
-> 30 playable games: 23 with computer opponents at four levels, 24 with local multiplayer, and 17 with online play through the real server, in Persian and English. The installers are unsigned, and no public game server or account service is running yet. The [0.3.1 final release report](docs/releases/PATRIKI_0.3.1_FINAL_RELEASE_REPORT.md) records exactly what was built, tested and deferred; the [0.3.0 report](docs/releases/PATRIKI_0.3.0_REPORT.md) describes the game expansion.
+> **0.4.0 online platform candidate:** verified email accounts, profile privacy, friends, rooms, matchmaking and server-authoritative play. Desktop and Android can connect to a user-selected operator. [Release notes](docs/releases/RELEASE_NOTES_0.4.0.md) · [Qualification and release status](docs/releases/PATRIKI_0.4.0_FINAL_RELEASE_REPORT.md) · [Self-host](docs/deployment/PRODUCTION_DEPLOYMENT.md).
 
-## Windows build (0.3.1)
+## Previous Windows pre-release (0.3.1)
 
 The Windows installer includes all 30 games: against the computer (four levels), with other players on the same device, or alone for the puzzles, solitaires and arcade games. It works in Persian or English with no account or internet connection. Online play, accounts, LAN rooms and updates are not enabled in the desktop build. 0.3.1 adds no features: it hardens installation, upgrades from 0.3.0, release automation and data safety. See the [release notes](docs/releases/RELEASE_NOTES_0.3.1.md) (installation, upgrade and uninstall steps), the [code-signing status](docs/releases/CODE_SIGNING_SETUP.md) and the [final release report](docs/releases/PATRIKI_0.3.1_FINAL_RELEASE_REPORT.md). Hosting requirements for online play: [docs/deployment/PRODUCTION_HOSTING.md](docs/deployment/PRODUCTION_HOSTING.md).
 
@@ -18,9 +17,9 @@ The Windows installer includes all 30 games: against the computer (four levels),
 | Games | 30 playable games ([full list](docs/releases/PATRIKI_0.3.0_REPORT.md#game-list)). **Board and strategy:** Four in a Row, Tic-Tac-Toe, Gomoku, Reversi, Checkers, Chess, Backgammon, Ludo, Mancala, Dominoes, Battleship, Hex, Quoridor and Go. **Cards:** Crazy Eights, Hearts, Klondike and FreeCell. **Puzzle and party:** Dots and Boxes, Nim, Hangman, Rock Paper Scissors, Mastermind, Memory Match, 2048, Minesweeper and Sudoku. **Arcade:** Snake, Light Cycles and Breakout |
 | AI opponents | 23 games, each with four difficulty levels that differ in strategy (search depth, Monte-Carlo sampling, card counting or memory). Turn-based AIs run in a Web Worker; Snake and Light Cycles drivers run inside the engine. Hangman needs a word list first (Q-07) |
 | Local play | 24 games on one device (Hearts with 4 players; Ludo, Crazy Eights and Memory Match with 2–4), with hand-over privacy screens for games with secrets. Snake and Light Cycles share one keyboard |
-| Online play | 17 games through the NestJS + Socket.IO server with room codes, lobby, presence, reconnect, resign and leave. Every one of them is tested with two independent clients. Browser build with a self-run server only |
-| Progress | Favorites, per-game records (played, won, lost, drawn, best score) and recent results, all stored only on the device |
-| Accounts | Email and password with rotating sessions in the opt-in web sandbox; public registration stays gated ([details](docs/phase-1/EMAIL_ACCOUNTS.md)) |
+| Online play | 17 games through the NestJS + Socket.IO server with room codes, lobby, presence, reconnect, resign and leave. Every one of them is tested with two independent clients. Self-hosted site, isolated desktop server window or Android browser tab |
+| Progress | Offline favorites and results stay on the device. Signed-in profiles have separate server favorites and verified match history |
+| Accounts | Opt-in verified email, rotating sessions, profile, friends and scoped personal-data export. [Security and operator prerequisites](docs/security/SECURITY.md) |
 | LAN play | Host authority tested in memory only; hidden in the app |
 | Desktop | Tauri 2 build verified on Windows as an installed application (unsigned NSIS and MSI); macOS and Linux bundles are built in CI but not tested on those systems |
 | Android | Capacitor 9 project; an unsigned debug APK is built in CI. Not installed or tested on a device, not a release target |

@@ -23,3 +23,7 @@ The Windows-first scope does not reopen the game identifier, Apache-2.0 or email
 | Q-18 | Open | Staffing affects delivery and incident coverage, not architecture. |
 
 **Email ownership:** require proof before any sign-in, or allow limited unverified access while withholding identity-dependent features. Each option needs collision, recovery and abuse rules. Neither is implemented as release policy. **Delivery:** choose an operated MTA or a provider behind the existing boundary, establish sender identity, failure monitoring, quotas and real-inbox tests. No provider selected. Offline distribution never requires sending mail.
+
+## 0.4.0 self-host defaults versus public operator decisions
+
+The historical open questions above are not authorization to launch a service. The opt-in self-host implementation now requires proof of mailbox ownership **before sign-in**, uses a 15-character single-factor minimum, and supports unique lowercase handles. Notifications are retained for up to 30 days plus the cleanup interval. Live account deletion is implemented with pseudonymous shared match/audit retention. Hosting jurisdiction, age/consent, backup retention, sender identity and public operator approval remain separate decisions. [Current security boundary](../security/SECURITY.md) · [Deployment](../deployment/PRODUCTION_DEPLOYMENT.md).

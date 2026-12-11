@@ -1,5 +1,7 @@
 # Conceptual Database and Backend Design
 
+> For current account, room, queue, database and socket behavior, see the [0.4.0 online contract](ONLINE_PLATFORM.md) and [qualification report](releases/PATRIKI_0.4.0_FINAL_RELEASE_REPORT.md). The earlier phase descriptions below are historical.
+
 | | |
 |---|---|
 | **Status** | Phase 0 conceptual model. **No executable migrations.** The Prisma schema is written in Phase 1 (skeleton) and Phase 3 (online core) |
