@@ -31,10 +31,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@patriki/net": "workspace:*",
-    "@tauri-apps/api": "2.13.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/browser": "9.0.2",
     "@capacitor/core": "9.1.0",
-    "@capacitor/app": "9.0.2"
+    "@patriki/net": "workspace:*",
+    "@tauri-apps/api": "2.13.0"
   },
   "devDependencies": {
     "@patriki/config": "workspace:*",
