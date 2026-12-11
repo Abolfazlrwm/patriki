@@ -256,6 +256,8 @@ model GameSession {
   rated          Boolean       @default(false)
   status         SessionStatus @default(active)
   config         Json
+  /// Durable resolution claim: null until expiry; -1 means all seats expired, otherwise the forfeiting seat.
+  timeoutSeat    Int?          @map("timeout_seat") @db.SmallInt
   /// Public from the start (ADR-0009).
   seedCommitment String        @map("seed_commitment") @db.VarChar(128)
   /// Revealed only after the end (ADR-0009).
@@ -297,16 +299,17 @@ enum PlayerOutcome {
 }
 
 model GamePlayer {
-  sessionId   String         @map("session_id") @db.Uuid
-  seat        Int            @db.SmallInt
-  userId      String?        @map("user_id") @db.Uuid
-  kind        PlayerKind
+  sessionId      String         @map("session_id") @db.Uuid
+  seat           Int            @db.SmallInt
+  userId         String?        @map("user_id") @db.Uuid
+  kind           PlayerKind
   /// Display name at the start of the session (shown in replays even after a rename).
-  displayName String         @map("display_name") @db.VarChar(32)
-  rank        Int?           @db.SmallInt
-  outcome     PlayerOutcome?
-  joinedAt    DateTime       @default(now()) @map("joined_at") @db.Timestamptz(3)
-  leftAt      DateTime?      @map("left_at") @db.Timestamptz(3)
+  displayName    String         @map("display_name") @db.VarChar(32)
+  rank           Int?           @db.SmallInt
+  outcome        PlayerOutcome?
+  reconnectUntil DateTime?      @map("reconnect_until") @db.Timestamptz(3)
+  joinedAt       DateTime       @default(now()) @map("joined_at") @db.Timestamptz(3)
+  leftAt         DateTime?      @map("left_at") @db.Timestamptz(3)
 
   session GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   user    User?       @relation(fields: [userId], references: [id])
@@ -314,6 +317,7 @@ model GamePlayer {
   @@id([sessionId, seat])
   @@unique([sessionId, userId])
   @@index([userId, sessionId])
+  @@index([reconnectUntil])
   @@map("game_players")
 }
 

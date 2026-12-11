@@ -342,5 +342,6 @@
   "data.section.rooms": "عضویت در اتاق‌ها",
   "data.section.ratings": "امتیازهای رتبه‌بندی",
   "data.section.rating-history": "سابقهٔ رتبه‌بندی",
-  "data.section.audit": "فعالیت حساب"
+  "data.section.audit": "فعالیت حساب",
+  "core.abandoned": "اتصال هر دو بازیکن قطع شد. رتبه‌ها تغییر نکردند."
 }

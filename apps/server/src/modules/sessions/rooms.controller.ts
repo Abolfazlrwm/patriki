@@ -7,7 +7,7 @@ import { GamesService } from './games.service.js';
 import { MatchmakingService } from './matchmaking.service.js';
 import { RoomsService } from './rooms.service.js';
 
-const visibility = z.enum(['private', 'public', 'invite']);
+import { controls, visibility, type RoomControl } from './room-commands.js';
 const createBody = z
   .object({ gameId: gameIdSchema, visibility: visibility.optional(), manualStart: z.boolean().optional() })
   .strict();
@@ -18,15 +18,6 @@ const discover = z
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
   .strict();
-const controls = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('ready'), ready: z.boolean() }).strict(),
-  z.object({ type: z.literal('start') }).strict(),
-  z.object({ type: z.literal('transfer'), peer: z.uuid() }).strict(),
-  z.object({ type: z.literal('kick'), peer: z.uuid() }).strict(),
-  z.object({ type: z.literal('invite'), peer: z.uuid() }).strict(),
-  z.object({ type: z.literal('visibility'), visibility }).strict(),
-]);
-export type RoomControl = z.output<typeof controls>;
 const joinBody = z.object({ code: z.string().min(1).max(16) }).strict();
 
 @Controller()

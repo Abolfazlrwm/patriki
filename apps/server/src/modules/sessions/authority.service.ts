@@ -5,11 +5,12 @@
  * is discarded and rebuilt from the database so memory never runs ahead of durable storage.
  */
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit, type OnModuleDestroy } from '@nestjs/common';
 import { restoreSession, type GameSession, type RngSeed } from '@patriki/game-sdk';
 import { SessionHost, type Delivery } from '@patriki/net/authority';
 import { ERROR_CODES, type ActionEnvelopeMessage } from '@patriki/protocol';
 import { GamesService } from './games.service.js';
+import { SessionFanout } from './session-fanout.js';
 import { SessionStore, type Checkpoint } from './session-store.js';
 
 // Sessions of different games live side by side, so their type parameters are erased here.
@@ -35,7 +36,77 @@ const errorTo = (connectionId: string, code: string, retryable: boolean): Delive
 });
 
 @Injectable()
-export class AuthorityService {
+export class AuthorityService implements OnModuleInit, OnModuleDestroy {
+  private clock?: ReturnType<typeof setInterval>;
+  private sweep: Promise<void> | null = null;
+
+  onModuleInit() {
+    this.fanout.listen((event) => this.reconcile(event.sessionId, event.seq, event.terminal));
+    this.clock = setInterval(() => {
+      if (!this.sweep) {
+        this.sweep = this.resolveTimeouts()
+          .catch(() => this.#logger.error('Timeout sweep failed'))
+          .finally(() => {
+            this.sweep = null;
+          });
+      }
+    }, 15_000);
+    this.clock.unref();
+  }
+  async onModuleDestroy() {
+    clearInterval(this.clock);
+    await this.sweep;
+  }
+
+  async heartbeat(userId: string, sessions: string[]) {
+    await this.store.heartbeat(userId, sessions);
+    for (const row of await this.store.versions(sessions)) {
+      await this.reconcile(row.id, row.lastSeq, row.status !== 'active');
+    }
+  }
+  private async reconcile(id: string, seq: number, terminal: boolean) {
+    // Do not load a session just because another node hosts it.
+    const hosted = this.#sessions.get(id);
+    if (!hosted) return;
+    const run = hosted.queue.then(async () => {
+      if (this.#sessions.get(id) !== hosted) return;
+      const local = hosted.host.session;
+      if (local.seq < seq || (terminal && local.status === 'active')) {
+        this.#sink(await this.#rebuild(hosted, id));
+      }
+    });
+    hosted.queue = run.catch(() => undefined);
+    await run;
+  }
+
+  async resolveTimeouts() {
+    const now = new Date();
+    for (const row of await this.store.dueSessions(now)) {
+      const claim = await this.store.claimTimeout(row.id, now);
+      if (!claim) continue;
+      if (claim.seat >= 0) {
+        await this.forfeit(row.id, claim.seat, now.getTime(), true);
+        continue;
+      }
+      await this.#run(row.id, async (hosted) => {
+        if (hosted.host.session.seq !== claim.seq) this.#sink(await this.#rebuild(hosted, row.id));
+        const session = hosted.host.session;
+        if (session.status !== 'active' || session.seq !== claim.seq) return;
+        const result = {
+          outcome: 'aborted' as const,
+          placements: session.players.map((p) => ({ seat: p.seat, rank: 1 })),
+          reasonKey: 'core.abandoned',
+        };
+        const snapshot = { ...session.snapshot(), result, status: 'aborted' as const };
+        const ended = restoreSession(session.definition, snapshot);
+        await this.store.finish(ended, { seed: hosted.seed, snapshot }, hosted.startedAt);
+        await this.fanout.announce(row.id, ended.seq, true);
+        this.#sink(await this.#rebuild(hosted, row.id));
+        if (!hosted.host.members.length) this.#sessions.delete(row.id);
+      });
+    }
+  }
+
   readonly #logger = new Logger('Authority');
   readonly #sessions = new Map<string, HostedSession>();
   readonly #loading = new Map<string, Promise<HostedSession | null>>();
@@ -43,6 +114,7 @@ export class AuthorityService {
   constructor(
     private readonly store: SessionStore,
     private readonly games: GamesService,
+    private readonly fanout: SessionFanout,
   ) {}
 
   /** Number of sessions currently held in memory (for tests and diagnostics). */
@@ -89,7 +161,7 @@ export class AuthorityService {
    * core action a player can send), stores it and tells the connected players. Returns whether the
    * game ended because of it. Sessions whose rules do not support resigning are left untouched.
    */
-  async forfeit(sessionId: string, seat: number, now: number): Promise<boolean> {
+  async forfeit(sessionId: string, seat: number, now: number, timedOut = false): Promise<boolean> {
     const result = await this.#run(sessionId, async (hosted) => {
       const { session } = hosted.host;
       if (session.status !== 'active') return false;
@@ -104,6 +176,8 @@ export class AuthorityService {
         hosted,
         seqBefore,
         hosted.host.submitForSeat(seat, envelope, now),
+        undefined,
+        timedOut ? seat : null,
       );
       this.#sink(deliveries);
       if (hosted.host.members.length === 0) this.#sessions.delete(sessionId);
@@ -118,6 +192,7 @@ export class AuthorityService {
     seqBefore: number,
     deliveries: Delivery[],
     replyTo?: string,
+    timeoutSeat: number | null = null,
   ): Promise<Delivery[]> {
     const { session } = hosted.host;
     if (session.seq === seqBefore) return deliveries; // rejected or duplicate: nothing new to store
@@ -125,16 +200,14 @@ export class AuthorityService {
     try {
       if (!recorded || recorded.seq !== seqBefore + 1)
         throw new Error('Action log out of step with the session');
-      await this.store.appendAction(session.id, recorded);
+      await this.store.appendAction(session.id, recorded, timeoutSeat);
       const checkpoint = this.#checkpoint(hosted);
       if (session.status !== 'active') await this.store.finish(session, checkpoint, hosted.startedAt);
       await this.store.cacheSnapshot(checkpoint);
+      await this.fanout.announce(session.id, session.seq, session.status !== 'active');
       return deliveries;
-    } catch (error) {
-      this.#logger.error(
-        `Could not persist seq ${seqBefore + 1} of ${session.id}; rebuilding from the database`,
-        error instanceof Error ? error.stack : String(error),
-      );
+    } catch {
+      this.#logger.error('Action persistence failed; rebuilding the authoritative view');
       const rebuilt = await this.#rebuild(hosted, session.id);
       return replyTo === undefined ? rebuilt : [errorTo(replyTo, ERROR_CODES.internal, true), ...rebuilt];
     }
@@ -179,7 +252,7 @@ export class AuthorityService {
   }
 
   /** Restores from the Redis snapshot when it is current, otherwise from the PostgreSQL checkpoint and log. */
-  async #load(sessionId: string): Promise<HostedSession | null> {
+  async #load(sessionId: string, cache = true): Promise<HostedSession | null> {
     const stored = await this.store.load(sessionId);
     if (!stored) return null;
     const definition = this.games.definition(stored.gameId);
@@ -213,25 +286,22 @@ export class AuthorityService {
     if (session.status !== 'active' && stored.status === 'active') {
       await this.store.finish(session, this.#checkpoint(hosted), startedAt);
     }
-    this.#sessions.set(sessionId, hosted);
+    if (cache) this.#sessions.set(sessionId, hosted);
     return hosted;
   }
 
   /** Replaces a session whose memory got ahead of the database, keeping its connections. */
   async #rebuild(hosted: HostedSession, sessionId: string): Promise<Delivery[]> {
-    this.#sessions.delete(sessionId);
+    // Keep this queue in the map while reloading. Concurrent requests must not create another host.
     const members = hosted.host.members;
     try {
-      const fresh = await this.#load(sessionId);
+      const fresh = await this.#load(sessionId, false);
       if (!fresh) return [];
       hosted.host = fresh.host;
       this.#sessions.set(sessionId, hosted);
       return members.flatMap((member) => fresh.host.join(member));
-    } catch (error) {
-      this.#logger.error(
-        `Could not reload ${sessionId}`,
-        error instanceof Error ? error.stack : String(error),
-      );
+    } catch {
+      this.#logger.error('Authoritative session reload failed');
       return members.map((member) => errorTo(member.connectionId, ERROR_CODES.internal, true));
     }
   }

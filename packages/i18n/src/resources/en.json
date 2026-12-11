@@ -342,5 +342,6 @@
   "data.section.rooms": "Room memberships",
   "data.section.ratings": "Ratings",
   "data.section.rating-history": "Rating history",
-  "data.section.audit": "Account activity"
+  "data.section.audit": "Account activity",
+  "core.abandoned": "Both players disconnected. No rating changed."
 }

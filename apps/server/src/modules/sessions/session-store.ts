@@ -63,7 +63,11 @@ export class SessionStore {
    * example two server instances) cannot both succeed, and no gap can appear. No interactive
    * transaction is used, so no pooled connection is held while application code runs (SP-07).
    */
-  async appendAction(sessionId: string, action: RecordedAction): Promise<void> {
+  async appendAction(
+    sessionId: string,
+    action: RecordedAction,
+    timeoutSeat: number | null = null,
+  ): Promise<void> {
     const payload = action.action as { readonly type?: unknown };
     const type = typeof payload.type === 'string' ? payload.type.slice(0, 64) : 'unknown';
     const inserted = await this.prisma.$queryRaw<{ seq: number }[]>`
@@ -71,6 +75,7 @@ export class SessionStore {
         UPDATE game_sessions
            SET last_seq = ${action.seq}, updated_at = now()
          WHERE id = ${sessionId}::uuid AND last_seq = ${action.seq - 1} AND status = 'active'
+           AND timeout_seat IS NOT DISTINCT FROM ${timeoutSeat}::smallint
         RETURNING id
       )
       INSERT INTO game_actions (session_id, seq, action_id, seat, type, payload, at)
@@ -105,24 +110,22 @@ export class SessionStore {
           players: { select: { seat: true, userId: true }, orderBy: { seat: 'asc' } },
         },
       });
-      const rated =
+      // The in-memory log is only a tail after checkpoint recovery. Use durable actions and
+      // the authoritative sequence for statistics and anti-farming eligibility.
+      const candidate =
         match.rated &&
         match.gameId === 'connect-four' &&
         match.source === 'matchmaking' &&
         outcome !== 'aborted' &&
         match.players.length === 2 &&
-        match.players.every(
-          (p) =>
-            p.userId &&
-            session.actionLog.some(
-              (a) =>
-                a.seat === p.seat &&
-                a.action !== null &&
-                typeof a.action === 'object' &&
-                'type' in a.action &&
-                a.action.type === 'drop',
-            ),
-        );
+        match.players.every((p) => p.userId);
+      const played = candidate
+        ? await tx.gameAction.groupBy({
+            by: ['seat'],
+            where: { sessionId: session.id, type: 'drop' },
+          })
+        : [];
+      const rated = candidate && played.length === 2;
       await tx.matchResult.create({
         data: {
           sessionId: session.id,
@@ -131,7 +134,7 @@ export class SessionStore {
           reasonKey: result?.reasonKey ?? 'core.aborted',
           rated,
           durationMs: Math.max(0, endedAt.getTime() - startedAt.getTime()),
-          moveCount: session.actionLog.length,
+          moveCount: session.seq,
         },
       });
       for (const placement of result?.placements ?? []) {
@@ -218,7 +221,7 @@ export class SessionStore {
           metadata: {
             outcome,
             reasonKey: result?.reasonKey ?? 'core.aborted',
-            moves: session.actionLog.length,
+            moves: session.seq,
           },
         },
       });
@@ -254,11 +257,84 @@ export class SessionStore {
   }
 
   async seatOf(sessionId: string, userId: string): Promise<number | null> {
-    const player = await this.prisma.gamePlayer.findUnique({
-      where: { sessionId_userId: { sessionId, userId } },
-      select: { seat: true },
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM game_sessions WHERE id=${sessionId}::uuid FOR SHARE`;
+      const player = await tx.gamePlayer.findUnique({
+        where: { sessionId_userId: { sessionId, userId } },
+        select: {
+          seat: true,
+          reconnectUntil: true,
+          session: { select: { status: true, timeoutSeat: true } },
+        },
+      });
+      if (!player) return null;
+      if (player.session.status === 'active' && player.reconnectUntil !== null) {
+        const now = new Date();
+        if (player.session.timeoutSeat !== null || player.reconnectUntil <= now) return null;
+        await tx.gamePlayer.update({
+          where: { sessionId_seat: { sessionId, seat: player.seat } },
+          data: { reconnectUntil: new Date(now.getTime() + 120_000) },
+        });
+      }
+      return player.seat;
     });
-    return player?.seat ?? null;
+  }
+
+  async heartbeat(userId: string, sessions: string[]) {
+    const now = new Date();
+    if (!sessions.length) return;
+    await this.prisma.gamePlayer.updateMany({
+      where: {
+        userId,
+        sessionId: { in: sessions },
+        reconnectUntil: { gt: now },
+        session: { status: 'active', timeoutSeat: null },
+      },
+      data: { reconnectUntil: new Date(now.getTime() + 120_000) },
+    });
+  }
+
+  versions(ids: string[]) {
+    return this.prisma.gameSession.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, lastSeq: true, status: true },
+    });
+  }
+  async dueSessions(now: Date) {
+    return this.prisma.gameSession.findMany({
+      where: { status: 'active', players: { some: { reconnectUntil: { lte: now } } } },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+      take: 32,
+    });
+  }
+
+  /** Once claimed, normal moves and renewed leases cannot reverse an expiry decision. A worker
+   * dying after this commit leaves a recoverable claim; duplicate resolvers cannot commit two results. */
+  async claimTimeout(sessionId: string, now: Date) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM game_sessions WHERE id=${sessionId}::uuid FOR UPDATE`;
+      const session = await tx.gameSession.findUnique({
+        where: { id: sessionId },
+        select: {
+          status: true,
+          lastSeq: true,
+          timeoutSeat: true,
+          players: { select: { seat: true, reconnectUntil: true } },
+        },
+      });
+      if (session?.status !== 'active') return null;
+      if (session.timeoutSeat !== null) return { seat: session.timeoutSeat, seq: session.lastSeq };
+      const expired = session.players.filter((p) => p.reconnectUntil && p.reconnectUntil <= now);
+      if (!expired.length) return null;
+      const seat = expired.length === session.players.length ? -1 : expired[0]?.seat;
+      if (seat === undefined) return null;
+      await tx.gameSession.update({ where: { id: sessionId }, data: { timeoutSeat: seat } });
+      await tx.auditLog.create({
+        data: { action: 'session.timeout', targetType: 'session', targetId: sessionId, metadata: { seat } },
+      });
+      return { seat, seq: session.lastSeq };
+    });
   }
 
   async startedAt(sessionId: string): Promise<Date> {

@@ -7,7 +7,7 @@ import { ApiError } from '../../common/errors.js';
 import { AuditService } from '../../database/audit.service.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
-import type { RoomControl } from './rooms.controller.js';
+import type { RoomControl } from './room-commands.js';
 import { blockedPair, orderedPair } from '../social/social.service.js';
 import type { RoomVisibility } from '../../generated/prisma/client.js';
 import { AuthorityService } from './authority.service.js';
@@ -543,6 +543,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
           create: players.map((player) => ({
             seat: player.seat,
             userId: player.ref,
+            reconnectUntil: new Date(Date.now() + 120_000),
             kind: 'human' as const,
             displayName: player.displayName,
           })),
