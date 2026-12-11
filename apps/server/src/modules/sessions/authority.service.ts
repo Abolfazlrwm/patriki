@@ -123,7 +123,7 @@ export class AuthorityService implements OnModuleInit, OnModuleDestroy {
   }
 
   async spectatorView(sessionId: string) {
-    return this.#run(sessionId, async (hosted) => {
+    return this.#run(sessionId, (hosted) => {
       const session = hosted.host.session;
       if (session.definition.metadata.id !== 'connect-four' || session.status !== 'active') return null;
       const view: unknown = session.viewFor({ kind: 'spectator' });
@@ -247,7 +247,7 @@ export class AuthorityService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Runs `task` after every earlier task of the same session; null when the session does not exist. */
-  async #run<T>(sessionId: string, task: (hosted: HostedSession) => Promise<T>): Promise<T | null> {
+  async #run<T>(sessionId: string, task: (hosted: HostedSession) => T | Promise<T>): Promise<T | null> {
     const hosted = await this.#get(sessionId);
     if (!hosted) return null;
     const run = hosted.queue.then(() => task(hosted));

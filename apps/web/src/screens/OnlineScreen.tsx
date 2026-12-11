@@ -401,7 +401,7 @@ function Lobby({
               />
               {identity.kind === 'account' && (
                 <label className="block">
-                  <input type="checkbox" name="watchConsent" /> {t('watch.consent')}
+                  <input type="checkbox" name="watchConsent" /> {t('watch.joinConsent')}
                 </label>
               )}
               <Button type="submit" disabled={busy} data-testid="online-join">

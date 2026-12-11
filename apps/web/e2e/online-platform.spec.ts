@@ -56,8 +56,25 @@ test('consenting public room, read-only viewer, ready/start and casual queue wit
     const rooms = await host.context.request.get('/api/rooms/mine', {
       headers: { authorization: `Bearer ${host.token}` },
     });
-    const body: { rooms: { code: string; roomId: string }[] } = await rooms.json();
-    const roomId = body.rooms.find((room) => room.code === code.trim())?.roomId;
+    const body: unknown = await rooms.json();
+    if (!body || typeof body !== 'object' || !('rooms' in body) || !Array.isArray(body.rooms)) {
+      throw new Error('Invalid owned-room response');
+    }
+    let roomId: string | null = null;
+    const entries: readonly unknown[] = body.rooms;
+    for (const entry of entries) {
+      if (
+        entry &&
+        typeof entry === 'object' &&
+        'code' in entry &&
+        entry.code === code.trim() &&
+        'roomId' in entry &&
+        typeof entry.roomId === 'string'
+      ) {
+        roomId = entry.roomId;
+        break;
+      }
+    }
     if (!roomId) throw new Error('Missing owned room');
     await peer.page.getByRole('button', { name: 'Refresh', exact: true }).click();
     await peer.page
