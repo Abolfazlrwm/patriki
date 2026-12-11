@@ -112,19 +112,45 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install client tools for the isolated TLS and mailbox test
+        working-directory: apps/web
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnss3-tools
+          pnpm exec playwright install --with-deps chromium
       - name: Exercise the production image targets on a disposable, loopback-only stack
         shell: bash
         run: |
           set -euo pipefail
-          export PATRIKI_SECRETS_DIR="$RUNNER_TEMP/patriki-secrets" PATRIKI_ORIGIN=http://127.0.0.1:14517
+          export PATRIKI_SECRETS_DIR="$RUNNER_TEMP/patriki-secrets" QA_BROWSER_HOME="$RUNNER_TEMP/patriki-qa-browser"
+          export QA_HTTPS_PORT=14443 QA_IMAP_PORT=14993 PATRIKI_ORIGIN=https://127.0.0.1:14443
           mkdir -m 700 "$PATRIKI_SECRETS_DIR"
           for key in db_owner db_api redis_password jwt_key; do openssl rand -hex 32 > "$PATRIKI_SECRETS_DIR/$key"; done
-          compose=(docker compose -f infrastructure/docker/compose.online.yml -p patriki-ci-online)
-          trap '"${compose[@]}" down --volumes; rm -rf "$PATRIKI_SECRETS_DIR"' EXIT
+          compose=(docker compose -f infrastructure/docker/compose.online.yml -f tools/release/online-qualification/compose.qualification.yml -p patriki-ci-online)
+          trap '"${compose[@]}" down --volumes; rm -rf "$PATRIKI_SECRETS_DIR" "$QA_BROWSER_HOME"' EXIT
+          bash tools/release/online-qualification/prepare-tls.sh
+          export NODE_EXTRA_CA_CERTS="$PATRIKI_SECRETS_DIR/ca.crt"
           "${compose[@]}" up --build -d
-          curl --retry 8 --retry-all-errors --retry-max-time 50 --max-time 5 -fsS "$PATRIKI_ORIGIN/api/health/ready" | jq -e '.status=="ready"'
-          curl -fsS "$PATRIKI_ORIGIN/api/games" | jq -e '.games | length == 17'
-          curl -fsS "$PATRIKI_ORIGIN/" | grep -q 'id="root"'
+          curl --cacert "$NODE_EXTRA_CA_CERTS" --retry 8 --retry-all-errors --retry-max-time 50 --max-time 5 -fsS "$PATRIKI_ORIGIN/api/health/ready" | jq -e '.status=="ready"'
+          curl --cacert "$NODE_EXTRA_CA_CERTS" -fsS "$PATRIKI_ORIGIN/api/games" | jq -e '.games | length == 17'
+          curl --cacert "$NODE_EXTRA_CA_CERTS" -fsS "$PATRIKI_ORIGIN/" | grep -q 'id="root"'
+          pnpm --filter @patriki/web exec playwright test --config playwright.qualification.config.ts
+          mapfile -t ids < "$PATRIKI_SECRETS_DIR/qualified-sessions"
+          test "${#ids[@]}" = 2 && test "${ids[0]}" != "${ids[1]}"
+          "${compose[@]}" exec -T postgres psql -XqAt -v ON_ERROR_STOP=1 -v public_id="${ids[0]}" -v ranked_id="${ids[1]}" -U patriki_owner -d patriki <<'SQL' | grep -qx t
+          SELECT
+            (SELECT count(*) FROM match_results WHERE session_id = :'public_id'::uuid AND NOT rated AND verified_by='server' AND move_count=7)=1
+            AND (SELECT count(*) FROM match_results WHERE session_id = :'ranked_id'::uuid AND rated AND verified_by='server' AND move_count=7)=1
+            AND (SELECT count(*) FROM game_actions WHERE session_id IN (:'public_id'::uuid,:'ranked_id'::uuid))=14
+            AND (SELECT count(DISTINCT (session_id,action_id)) FROM game_actions WHERE session_id IN (:'public_id'::uuid,:'ranked_id'::uuid))=14
+            AND (SELECT count(*) FROM rating_history WHERE session_id=:'public_id'::uuid)=0
+            AND (SELECT count(*) FROM rating_history WHERE session_id=:'ranked_id'::uuid AND rating_after>1500)=1
+            AND (SELECT count(*) FROM rating_history WHERE session_id=:'ranked_id'::uuid AND rating_after<1500)=1
+            AND (SELECT count(*) FROM rating_history)=2
+            AND (SELECT count(*) FROM email_credentials WHERE email_verified_at IS NOT NULL)=2;
+          SQL
+          echo 'PASS database: 2 verified mailbox owners, 2 single server results, 14 unique actions, 0 public rating writes and 2 ranked rating writes.'
           "${compose[@]}" exec -T postgres psql -U patriki_owner -d patriki -Atc "SELECT NOT (rolsuper OR rolcreatedb OR rolcreaterole) FROM pg_roles WHERE rolname='patriki_api'" | grep -qx t
           "${compose[@]}" exec -T postgres psql -U patriki_owner -d patriki -Atc "SELECT NOT has_table_privilege('patriki_api','_prisma_migrations','UPDATE') AND NOT has_table_privilege('patriki_api','match_results','DELETE') AND has_table_privilege('patriki_api','match_results','INSERT')" | grep -qx t
           "${compose[@]}" exec -T postgres psql -U patriki_owner -d patriki -v ON_ERROR_STOP=1 <<'SQL'
