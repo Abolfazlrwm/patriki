@@ -26,3 +26,7 @@ The other 13 remain offline/local as appropriate: `breakout`, `crazy-eights`, `f
 4. Open a local game without signing in. For online play, use the HTTPS address of an operator you trust. Create an account, check its mailbox, verify, sign in and create or join a room. The server must be reachable and configured for accounts. There is no default public endpoint.
 
 [Self-hosting and recovery](../deployment/PRODUCTION_DEPLOYMENT.md) · [Security](../security/SECURITY.md) · [Project releases](https://github.com/Abolfazlrwm/patriki/releases)
+
+## Qualification decision
+
+**Held, not published.** PR 6 produced review installers, not a public 0.4.0 release. All six review bundles were downloaded from Actions and checked against their manifests. On Windows 11 the downloaded NSIS passed fresh install, reinstall and upgrade from 0.3.1, including saved Persian language, favorites and history. The hosted MSI suite passed. The required hosted NSIS UI test could not connect to WebView2, so there is no merge, release tag or public download. Use the [qualification report](PATRIKI_0.4.0_FINAL_RELEASE_REPORT.md) for the exact reviewed bytes and gate status.
