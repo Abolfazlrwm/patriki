@@ -204,18 +204,37 @@ jobs:
         with:
           name: desktop-macos-latest
           path: platform-assets/macos
-      - name: Verify native bundle manifests and collect only distributable installers
+      - name: Verify exact current-version artifact names and checksums before publication
         shell: bash
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
-          for platform in linux macos; do
-            (cd "platform-assets/$platform" && sha256sum --check --strict SHA256SUMS.txt)
-          done
-          find platform-assets -type f \( -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec cp -t release-assets {} +
+          verify_set() {
+            local dir=$1
+            shift
+            # Reject extra files, subdirectories and symlinks. Only then read the checksum file.
+            diff <(printf '%s\n' SHA256SUMS.txt "$@" | sort) <(find "$dir" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
+            for artifact in SHA256SUMS.txt "$@"; do
+              test -f "$dir/$artifact" && test ! -L "$dir/$artifact" && test -s "$dir/$artifact"
+            done
+            (cd "$dir" && sha256sum -- "$@") > "$RUNNER_TEMP/computed-sums.txt"
+            diff <(sort "$RUNNER_TEMP/computed-sums.txt") <(tr -d '\r' < "$dir/SHA256SUMS.txt" | sort)
+          }
+          windows=("patriki_${VERSION}_x64-setup.exe" "patriki_${VERSION}_x64_en-US.msi")
+          linux=("patriki_${VERSION}_amd64.AppImage" "patriki_${VERSION}_amd64.deb" "patriki-${VERSION}-1.x86_64.rpm")
+          if [[ -f "platform-assets/macos/patriki_${VERSION}_aarch64.dmg" ]]; then
+            mac="patriki_${VERSION}_aarch64.dmg"
+          else
+            mac="patriki_${VERSION}_x86_64.dmg"
+          fi
+          verify_set release-assets "${windows[@]}"
+          verify_set platform-assets/linux "${linux[@]}"
+          verify_set platform-assets/macos "$mac"
+          for name in "${linux[@]}"; do cp "platform-assets/linux/$name" release-assets/; done
+          cp "platform-assets/macos/$mac" release-assets/
           cd release-assets
-          test -n "$(find . -maxdepth 1 -name '*.dmg' -print -quit)"
-          test -n "$(find . -maxdepth 1 -name '*.deb' -print -quit)"
-          find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -printf '%f\0' | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          sha256sum -- "${windows[@]}" "${linux[@]}" "$mac" > SHA256SUMS.txt
           sha256sum --check --strict SHA256SUMS.txt
       - name: Publish or verify the same pre-release, then independently download all assets
         env:
