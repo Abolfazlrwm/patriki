@@ -178,13 +178,44 @@ def worker(who):
             raise RuntimeError(f'Native control refused its advertised action: {label}')
 
     def inputs(parent, count):
+        # WebKitGTK role names are not a stable way to identify HTML form controls.
+        # Require a live editable object and its actual editing and focus interfaces.
         result = []
         for node in tree(parent):
             try:
-                if node.getState().contains(a11y.STATE_EDITABLE) and node.getRoleName() in ('entry','text','password text'):
-                    result.append(node)
-            except GLib.Error: return None
+                state = node.getState()
+                if state.contains(a11y.STATE_DEFUNCT) or not state.contains(a11y.STATE_EDITABLE):
+                    continue
+                node.queryEditableText()
+                node.queryComponent()
+                result.append(node)
+            except (NotImplementedError, GLib.Error, LookupError):
+                continue
         return result if len(result) == count else None
+
+    def inspect_picker(parent):
+        # Only the bundled, pre-login window; never dump input contents or operator pages.
+        safe_names = {'Online play', 'Connect to your Patriki server', 'Server HTTPS origin (no path)', 'Open server window'}
+        observations = []
+        for node in tree(parent):
+            try:
+                name = (node.name or '').strip()
+                state = node.getState()
+                editable = state.contains(a11y.STATE_EDITABLE)
+                if name not in safe_names and not editable:
+                    continue
+                try:
+                    node.queryEditableText()
+                    edits_text = True
+                except NotImplementedError:
+                    edits_text = False
+                observations.append({'name': name if name in safe_names else '[editable]',
+                                     'role': node.getRoleName(), 'editable': editable,
+                                     'editableTextInterface': edits_text,
+                                     'focused': state.contains(a11y.STATE_FOCUSED)})
+            except (GLib.Error, LookupError):
+                continue
+        stage('picker observation: ' + json.dumps(observations, ensure_ascii=False))
 
     def type_field(element, value):
         if not element.queryComponent().grabFocus(): raise RuntimeError('Cannot focus editable field')
@@ -229,7 +260,10 @@ def worker(who):
                 continue
         stage('main frame before first navigation: ' + json.dumps(scene[:120], ensure_ascii=False))
         press(main_frame,'Online play')
-        entry = wait(f'{who} server picker', lambda: inputs(main_frame,1))[0]
+        try:
+            entry = wait(f'{who} server picker', lambda: inputs(main_frame,1))[0]
+        finally:
+            inspect_picker(main_frame)
         type_field(entry,ORIGIN)
         press(main_frame,'Open server window')
         remote = wait(f'{who} origin-pinned native server window', lambda: frame(True))
