@@ -10,10 +10,11 @@ test('consenting public room, read-only viewer, ready/start and casual queue wit
   test.skip(process.env['TEST_AUTH_E2E'] !== 'true', 'Requires the live test API with PostgreSQL and Redis.');
   test.setTimeout(100_000);
   if (!baseURL) throw new Error('Missing test site URL');
+  const siteOrigin = new URL(baseURL).origin;
   const contexts: BrowserContext[] = [];
   const headers = { 'x-patriki-client': 'web' };
   async function openAccount(displayName: string) {
-    const context = await browser.newContext({ baseURL, locale: 'en-US' });
+    const context = await browser.newContext({ baseURL: siteOrigin, locale: 'en-US' });
     contexts.push(context);
     const email = `${randomUUID()}@example.invalid`;
     const password = randomUUID();

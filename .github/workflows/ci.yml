@@ -122,7 +122,7 @@ jobs:
           compose=(docker compose -f infrastructure/docker/compose.online.yml -p patriki-ci-online)
           trap '"${compose[@]}" down --volumes; rm -rf "$PATRIKI_SECRETS_DIR"' EXIT
           "${compose[@]}" up --build -d
-          curl --retry 8 --retry-connrefused -fsS "$PATRIKI_ORIGIN/api/health/ready" | jq -e '.status=="ready"'
+          curl --retry 8 --retry-all-errors --retry-max-time 50 --max-time 5 -fsS "$PATRIKI_ORIGIN/api/health/ready" | jq -e '.status=="ready"'
           curl -fsS "$PATRIKI_ORIGIN/api/games" | jq -e '.games | length == 17'
           curl -fsS "$PATRIKI_ORIGIN/" | grep -q 'id="root"'
           "${compose[@]}" exec -T postgres psql -U patriki_owner -d patriki -Atc "SELECT NOT (rolsuper OR rolcreatedb OR rolcreaterole) FROM pg_roles WHERE rolname='patriki_api'" | grep -qx t
