@@ -1,5 +1,7 @@
 # Patriki 0.3.1 — Windows pre-release (hardening)
 
+Release page: <https://github.com/Abolfazlrwm/patriki/releases/tag/v0.3.1>
+
 Patriki is an open-source game collection in Persian and English. 0.3.1 is a **hardening
 release**: it adds no games or features. The same 30 games play offline against the computer or
 with other people on the same PC. The installers are **unsigned**, and no game server is hosted.
@@ -10,7 +12,9 @@ with other people on the same PC. The installers are **unsigned**, and no game s
   records and recent results survive an NSIS upgrade; the MSI upgrade replaces 0.3.0 with a
   single 0.3.1 entry.
 - **The MSI installer was installation-tested** for the first time: fresh per-machine install,
-  launch, upgrade from 0.3.0, uninstall, and side-by-side behavior with the NSIS installer.
+  launch, upgrade from 0.3.0, uninstall, and side-by-side behavior with the NSIS installer
+  (74 checks, 0 failures, on a build of the same source; the published MSI file itself was
+  checked statically, see Known issues).
 - **Fixed: the MSI no longer installs into the folder of the NSIS installer.** Previously a
   per-machine MSI could end up in a per-user NSIS folder (for example `%LOCALAPPDATA%\patriki`)
   or in the folder of an installed NSIS copy. Tested with the final MSI: it installs into
@@ -49,8 +53,8 @@ games in the browser build with a server you run yourself; the Windows app is of
 
 | File | Size (bytes) | SHA-256 |
 | --- | --- | --- |
-| `patriki_0.3.1_x64-setup.exe` (recommended; current user, no administrator rights) | 1,648,057 | `1ced3b9271205278f040995d0b57e1b2a72ca479dd8a605ed6ca7a8d0f18d2dd` |
-| `patriki_0.3.1_x64_en-US.msi` (all users; needs administrator rights) | 2,183,168 | `740c9707c7274e0431dde65eeeff9bb0184b66ceba8912eec9774300fee0156f` |
+| `patriki_0.3.1_x64-setup.exe` (recommended; current user, no administrator rights) | 1,648,404 | `934bbc7f724022728fdc886d5a96a910c97f15175d6e009ce08298242173b9e7` |
+| `patriki_0.3.1_x64_en-US.msi` (all users; needs administrator rights) | 2,183,168 | `8d0dd6900cf863a2c0b20a8c62b7d0a375375ad7de723e355dfccd44c6666a21` |
 
 In PowerShell: `Get-FileHash .\patriki_0.3.1_x64-setup.exe -Algorithm SHA256`. The value must
 match the table and `SHA256SUMS.txt` exactly.
@@ -82,6 +86,10 @@ data" in the NSIS uninstaller, or delete that folder yourself after uninstalling
 ## Known issues
 
 - **Unsigned installers** (no code-signing certificate yet): SmartScreen warnings.
+- **The published MSI file was not reinstalled itself.** It was rebuilt from the merged release
+  commit; its database (folder search, upgrade code, shortcuts) and payload were verified, and an
+  MSI build of the same source and installer template passed every installation check. The NSIS
+  installer published here was fully installation-tested.
 - A 0.3.0 MSI installation that ended up in an NSIS folder is upgraded in place; to move it to
   `C:\Program Files\patriki`, uninstall it first and then install the 0.3.1 MSI.
 - Not tested: Windows 10, display scaling above 100 %, a PC without WebView2, a standard
