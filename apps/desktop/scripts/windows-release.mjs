@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, existsSync, readFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { get as httpGet } from 'node:http';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
@@ -39,8 +39,65 @@ if (
   throw new Error('The diagnostic control launch belongs only on a disposable hosted runner');
 }
 let observed = false;
-function observeWebview(port, reached, started) {
+let attachedEndpoint;
+function markers() {
+  const records = [];
+  for (const filename of [
+    join(profile, 'EBWebView', 'DevToolsActivePort'),
+    join(profile, 'DevToolsActivePort'),
+  ]) {
+    try {
+      const [portText, pathname] = readFileSync(filename, 'utf8').trim().split(/\r?\n/);
+      const port = Number(portText);
+      if (
+        Number.isInteger(port) &&
+        port > 0 &&
+        port <= 65535 &&
+        /^\/devtools\/browser\/[a-zA-Z0-9-]+$/.test(pathname ?? '')
+      ) {
+        records.push({ port, pathname });
+      }
+    } catch {
+      /* The runtime creates the marker only after binding the socket. */
+    }
+  }
+  return records;
+}
+
+function reachable(record, hostname) {
+  return new Promise((resolveReady) => {
+    // Direct, loopback-only, bounded reads. Do not follow a redirect or attach to a
+    // random port from a previous launch; the browser identity must match our own UDF.
+    const req = httpGet({ host: hostname, port: record.port, path: '/json/version', agent: false }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('error', () => resolveReady(false));
+      res.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 16384) req.destroy(new Error('Unexpected discovery response'));
+      });
+      res.on('end', () => {
+        try {
+          const url = new URL(JSON.parse(body).webSocketDebuggerUrl);
+          resolveReady(
+            res.statusCode === 200 &&
+              url.protocol === 'ws:' &&
+              Number(url.port) === record.port &&
+              url.pathname === record.pathname,
+          );
+        } catch {
+          resolveReady(false);
+        }
+      });
+    });
+    req.on('error', () => resolveReady(false));
+    req.setTimeout(600, () => req.destroy(new Error('Discovery read timeout')));
+  });
+}
+
+function observeWebview(record, started) {
   if (!active?.pid || active.exitCode !== null) return;
+  const elapsedMs = Date.now() - started;
   const state = execFileSync(
     'powershell.exe',
     [
@@ -51,7 +108,9 @@ function observeWebview(port, reached, started) {
       '-AppPid',
       String(active.pid),
       '-Port',
-      String(port),
+      '0',
+      '-BoundPort',
+      String(record?.port ?? 0),
     ],
     { encoding: 'utf8', timeout: 20_000, env: { ...process.env, PATRIKI_OBSERVE_PROFILE: profile } },
   );
@@ -59,8 +118,9 @@ function observeWebview(port, reached, started) {
     'WV2_READINESS',
     JSON.stringify({
       mode,
-      reached,
-      elapsedMs: Date.now() - started,
+      reached: !!record,
+      elapsedMs,
+      endpointFamily: record?.hostname === '::1' ? 'IPv6' : record ? 'IPv4' : null,
       executableSha256: createHash('sha256').update(readFileSync(exe)).digest('hex'),
       ...JSON.parse(state.trim()),
     }),
@@ -73,12 +133,7 @@ let service;
 let code;
 const check = (label) => console.log(`PASS ${label}`);
 async function launch(requirePersian = false, keepLanguage = false) {
-  const reserve = createServer();
-  reserve.listen(0, '127.0.0.1');
-  await once(reserve, 'listening');
-  const port = reserve.address().port;
-  await new Promise((resolveClose) => reserve.close(resolveClose));
-  const base = `http://127.0.0.1:${port}`;
+  const stale = new Set(markers().map((record) => record.pathname));
   const started = Date.now();
   active = spawn(exe, [], {
     cwd: profile,
@@ -87,33 +142,36 @@ async function launch(requirePersian = false, keepLanguage = false) {
       ...process.env,
       PATRIKI_ACCOUNT_QA_SLOT: '1',
       WEBVIEW2_USER_DATA_FOLDER: profile,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0',
     },
   });
-  let reached = false;
-  // A control observation is not a passing UI test. Installed qualification retains its original deadline.
-  const attempts = mode === 'integrity-probe' ? 24 : 300;
-  for (let i = 0; i < attempts; i++) {
+  const deadline = started + (mode === 'integrity-probe' ? 6000 : 75_000);
+  attachedEndpoint = undefined;
+  while (Date.now() < deadline && !attachedEndpoint) {
     if (active.exitCode !== null)
       throw new Error(`App exited before WebView startup (code ${active.exitCode})`);
-    if (
-      await fetch(`${base}/json/version`, { signal: AbortSignal.timeout(1200) }).then(
-        (r) => r.ok,
-        () => false,
-      )
-    ) {
-      reached = true;
-      break;
+    for (const record of markers()) {
+      if (stale.has(record.pathname)) continue;
+      for (const hostname of ['127.0.0.1', '::1']) {
+        if (await reachable(record, hostname)) {
+          attachedEndpoint = { ...record, hostname };
+          break;
+        }
+      }
+      if (attachedEndpoint) break;
     }
-    await sleep(250);
+    if (!attachedEndpoint) await sleep(120);
   }
-  if (!observed || !reached) observeWebview(port, reached, started);
+  if (!observed || !attachedEndpoint) observeWebview(attachedEndpoint, started);
   if (mode === 'integrity-probe') return null;
-  if (!reached)
+  if (!attachedEndpoint)
     throw new Error(
-      'Installed process remained running but its isolated WebView2 test endpoint never became ready.',
+      'Installed process did not publish a reachable, fresh WebView2 endpoint inside the isolated profile.',
     );
-  browser = await chromium.connectOverCDP(base);
+  const address = attachedEndpoint.hostname === '::1' ? '[::1]' : '127.0.0.1';
+  browser = await chromium.connectOverCDP(
+    `ws://${address}:${attachedEndpoint.port}${attachedEndpoint.pathname}`,
+  );
   const page = browser.contexts()[0].pages()[0];
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   expect(new URL(page.url()).origin).toBe('http://tauri.localhost');
@@ -148,7 +206,17 @@ async function stop() {
     if (active.signalCode) throw new Error('Desktop process did not close normally');
   }
   active = undefined;
-  await sleep(650);
+  if (attachedEndpoint) {
+    const deadline = Date.now() + 10_000;
+    while (await reachable(attachedEndpoint, attachedEndpoint.hostname)) {
+      if (Date.now() >= deadline)
+        throw new Error(
+          'The previous WebView2 instance retained the test profile after normal app shutdown.',
+        );
+      await sleep(150);
+    }
+    attachedEndpoint = undefined;
+  }
 }
 const goto = (page, route) =>
   page.evaluate((path) => {
