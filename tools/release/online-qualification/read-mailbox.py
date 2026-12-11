@@ -15,7 +15,7 @@ import sys
 import time
 
 
-def receive(user: str, check_only: bool):
+def receive(user: str, mode: str):
     stage = "configuration"
     try:
         if user not in {"alice", "bob"} or sys.stdout.isatty():
@@ -33,10 +33,11 @@ def receive(user: str, check_only: bool):
                 stage = "select"
                 if inbox.select("INBOX", readonly=True)[0] != "OK":
                     raise RuntimeError("INBOX not available")
-                if check_only:
+                if mode == "--probe":
                     return "OK"
                 stage = "search"
-                status, rows = inbox.uid("search", None, "TO", address, "SUBJECT", '"Patriki email verification"')
+                subject = "Patriki transport readiness" if mode == "--transport" else "Patriki email verification"
+                status, rows = inbox.uid("search", None, "TO", address, "SUBJECT", f'"{subject}"')
                 if status != "OK":
                     raise RuntimeError("Search failed")
                 for uid in reversed(rows[0].split()):
@@ -48,8 +49,12 @@ def receive(user: str, check_only: bool):
                     if not payload:
                         continue
                     message = email.message_from_bytes(payload, policy=policy.default)
-                    if parseaddr(message.get("To", ""))[1] != address or message.get("Subject") != "Patriki email verification":
+                    if (parseaddr(message.get("To", ""))[1] != address
+                            or parseaddr(message.get("From", ""))[1] != "sender@patriki-qa.test"
+                            or message.get("Subject") != subject):
                         continue
+                    if mode == "--transport":
+                        return "OK"
                     match = re.search(r"(?m)^([a-zA-Z0-9_-]{43})\r?$", message.get_content())
                     if match:
                         return match.group(1)
@@ -64,4 +69,7 @@ def receive(user: str, check_only: bool):
 
 
 if __name__ == '__main__':
-    sys.stdout.write(receive(sys.argv[1], '--probe' in sys.argv[2:]))
+    mode = sys.argv[2] if len(sys.argv) > 2 else "--verification"
+    if mode not in {"--verification", "--probe", "--transport"}:
+        raise SystemExit("Invalid mailbox operation")
+    sys.stdout.write(receive(sys.argv[1], mode))

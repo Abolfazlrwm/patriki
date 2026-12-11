@@ -128,7 +128,22 @@ jobs:
           mkdir -m 700 "$PATRIKI_SECRETS_DIR"
           for key in db_owner db_api redis_password jwt_key; do openssl rand -hex 32 > "$PATRIKI_SECRETS_DIR/$key"; done
           compose=(docker compose -f infrastructure/docker/compose.online.yml -f tools/release/online-qualification/compose.qualification.yml -p patriki-ci-online)
-          trap '"${compose[@]}" down --volumes; rm -rf "$PATRIKI_SECRETS_DIR" "$QA_BROWSER_HOME"' EXIT
+          cleanup() {
+            local result=$?
+            trap - EXIT
+            if (( result != 0 )); then
+              # Counts only: never read message bodies/tokens or dump raw service logs.
+              set +e
+              printf 'MTA queue entries: '; "${compose[@]}" exec -T mail postqueue -j | wc -l
+              "${compose[@]}" logs --no-color mail | awk '/status=sent/{sent++} /status=deferred/{deferred++} /status=bounced/{bounced++} /SASL.*authentication failed/{auth++} END{printf "MTA sent=%d deferred=%d bounced=%d auth_failures=%d\n",sent,deferred,bounced,auth}'
+              "${compose[@]}" logs --no-color api | awk '/Recovery handoff failed/{failed++} END{printf "API failed handoffs=%d\n",failed}'
+              "${compose[@]}" exec -T postgres psql -XAtq -U patriki_owner -d patriki -c "SELECT 'credential rows / pending proofs / verified: ' || count(*) || '/' || count(verification_hash) || '/' || count(email_verified_at) FROM email_credentials"
+            fi
+            "${compose[@]}" down --volumes
+            rm -rf "$PATRIKI_SECRETS_DIR" "$QA_BROWSER_HOME"
+            exit "$result"
+          }
+          trap cleanup EXIT
           bash tools/release/online-qualification/prepare-tls.sh
           export NODE_EXTRA_CA_CERTS="$PATRIKI_SECRETS_DIR/ca.crt"
           "${compose[@]}" up --build -d
@@ -138,6 +153,11 @@ jobs:
           for user in alice bob; do
             "${compose[@]}" exec -T "inbox-$user" python3 /qualification/read-mailbox.py "$user" --probe | grep -qx OK
           done
+          # Isolate transport configuration from app issuance. This message contains no code
+          # and cannot verify an account. The later UI test still needs two real delivered proofs.
+          printf 'From: sender@patriki-qa.test\nTo: alice@patriki-qa.test\nSubject: Patriki transport readiness\n\nNon-secret transport check.\n' | "${compose[@]}" exec -T api /usr/bin/msmtp -i -t
+          "${compose[@]}" exec -T inbox-alice python3 /qualification/read-mailbox.py alice --transport | grep -qx OK
+          echo 'PASS production container SMTP/TLS handoff -> delivered message in authenticated IMAPS inbox (not account verification).'
           pnpm --filter @patriki/web exec playwright test --config playwright.qualification.config.ts
           mapfile -t ids < "$PATRIKI_SECRETS_DIR/qualified-sessions"
           test "${#ids[@]}" = 2 && test "${ids[0]}" != "${ids[1]}"
