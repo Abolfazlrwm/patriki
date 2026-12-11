@@ -16,10 +16,12 @@ done
     for service in site mail; do
         openssl req -new -newkey rsa:2048 -noenc -keyout "$service.key" -out "$service.csr" -subj "/CN=$service" 2>/dev/null
         printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1,DNS:%s\n' "$service" > "$service.ext"
-        openssl x509 -req -in "$service.csr" -CA ca.crt -CAkey ca.key -CAcreateserial -days 2 \
+        openssl x509 -req -in "$service.csr" -CA ca.crt -CAkey ca.key -set_serial "0x01$(openssl rand -hex 15)" -days 2 \
             -extfile "$service.ext" -out "$service.crt" 2>/dev/null
     done
-    rm -- ca.key ca.srl site.csr mail.csr site.ext mail.ext
+    openssl verify -CAfile ca.crt -purpose sslserver -verify_ip 127.0.0.1 site.crt
+    openssl verify -CAfile ca.crt -purpose sslserver -verify_hostname mail mail.crt
+    rm -- ca.key site.csr mail.csr site.ext mail.ext
     # The containing host directory is 0700. Each container receives only its own secret bind mounts.
     chmod 0444 mail_alice mail_bob mail_sender ca.crt site.crt site.key mail.crt mail.key
 )

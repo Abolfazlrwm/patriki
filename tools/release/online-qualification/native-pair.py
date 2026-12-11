@@ -128,6 +128,9 @@ def worker(who):
         except (GLib.Error, RuntimeError, LookupError): return None
         return None
 
+    def stage(label):
+        print(f'Native {who}: {label}', flush=True)
+
     def press(parent, label):
         def activate():
             node = find(parent,label,True)
@@ -159,12 +162,14 @@ def worker(who):
         nonlocal proc, main_frame, remote
         proc = subprocess.Popen([str(EXE)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         main_frame = wait(f'{who} installed main frame', lambda: frame(False))
+        stage('installed main window identified by process')
         normalize(main_frame)
         press(main_frame,'Online play')
         entry = wait(f'{who} server picker', lambda: inputs(main_frame,1))[0]
         type_field(entry,ORIGIN)
         press(main_frame,'Open server window')
         remote = wait(f'{who} origin-pinned native server window', lambda: frame(True))
+        stage('separate operator window identified')
         normalize(remote)
         press(remote,'Online account')
         fields = wait(f'{who} real sign-in form', lambda: inputs(remote,2))
@@ -172,11 +177,13 @@ def worker(who):
         type_field(fields[1],user['password'])
         press(remote,'Continue')
         wait(f'{who} authenticated profile', lambda: find(remote,'You are signed in.'))
+        stage('signed in through the operator UI')
         press(remote,'Online play')
         press(remote,'Continue with my account')
         entry = wait(f'{who} join-code field', lambda: inputs(remote,1))[0]
         type_field(entry,user['code'])
         subprocess.run(['xdotool','key','Return'], check=True)
+        stage('submitted room join through the UI')
 
     def close():
         if proc is None or proc.poll() is not None: return
