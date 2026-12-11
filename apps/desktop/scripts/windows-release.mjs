@@ -169,8 +169,13 @@ async function installed() {
   await expect(status).toHaveText('You resigned.');
   await fresh.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(fresh.getByRole('heading', { name: 'Featured', exact: true })).toBeVisible();
-  // The desktop build has no game server configured, so it must not offer online play.
-  await expect(fresh.getByTestId('nav-online')).toHaveCount(0);
+  // Connecting is opt-in: no server prefilled, no remote credentials solicited in the privileged shell.
+  await fresh.getByTestId('nav-online').click();
+  await expect(fresh.locator('input[name=origin]')).toHaveValue('');
+  await expect(fresh.locator('input[type=password]')).toHaveCount(0);
+  await fresh.locator('input[name=origin]').fill('http://example.invalid');
+  await fresh.getByRole('button', { name: 'Open server window' }).click();
+  await expect(fresh.getByRole('status')).toContainText('Use an HTTPS origin');
   await fresh.getByTestId('nav-games').click();
   await expect(fresh.locator('[data-testid^="game-card-"]')).toHaveCount(30);
   await fresh.getByTestId('catalog-search').fill('backgammon');
@@ -195,7 +200,9 @@ async function installed() {
     await fresh.getByTestId('exit-game').click();
     await expect(fresh.getByTestId('start-game')).toBeVisible();
   }
-  check('catalog of 30 games, search, no online entry without a server, and eleven more games launched');
+  check(
+    'catalog of 30 games, search, opt-in server picker with no default host, and eleven more games launched',
+  );
   await goto(fresh, '/');
   await fresh.context().setOffline(true);
   await expect(fresh.getByRole('status').filter({ hasText: 'You are offline' })).toBeVisible();

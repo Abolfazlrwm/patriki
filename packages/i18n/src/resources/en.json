@@ -307,5 +307,12 @@
   "rooms.inviteFriend": "Invite friend",
   "social.notice.room.invite": "Room invitation",
   "social.notice.room.kick": "Removed from room",
-  "social.notice.room.transfer": "Room ownership transferred"
+  "social.notice.room.transfer": "Room ownership transferred",
+  "server.title": "Connect to your Patriki server",
+  "server.note": "No public Patriki server is configured. Enter the HTTPS address of an operator you trust. Sign in only in the separate server window. Offline games and settings stay on this device.",
+  "server.origin": "Server HTTPS origin (no path)",
+  "server.connect": "Open server window",
+  "server.opened": "Server window opened.",
+  "server.invalid": "Could not open this address. Use an HTTPS origin with no path or credentials.",
+  "server.already": "Close the existing server window before opening another one."
 }

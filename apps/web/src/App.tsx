@@ -10,6 +10,7 @@ import { hrefOf, useRoute, type Route } from './router';
 import { AboutScreen } from './screens/AboutScreen';
 import { CatalogScreen } from './screens/CatalogScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { ServerPicker } from './screens/ServerPicker';
 import { SettingsScreen } from './screens/SettingsScreen';
 import type { SettingsHook } from './settings';
 import { useT } from './translate';
@@ -64,7 +65,7 @@ const GameScreen = lazy(async () => ({ default: (await import('./screens/GameScr
  * shells have no configured game server until hosting is decided (Q-08), so they do not offer it.
  */
 export function modeAvailability(platform: PlatformServices): ModeAvailability {
-  return { online: platform.device.shell === 'browser' };
+  return { online: platform.device.shell === 'browser' || !!platform.openOnlineServer };
 }
 
 const navLink = (active: boolean) =>
@@ -109,7 +110,9 @@ export function App({
   else if (route.name === 'games')
     content = <CatalogScreen t={t} availability={availability} useProgress={useProgress} />;
   else if (route.name === 'online')
-    content = availability.online ? (
+    content = platform.openOnlineServer ? (
+      <ServerPicker t={t} gameId={route.gameId} open={platform.openOnlineServer} />
+    ) : availability.online ? (
       <OnlineScreen
         key={route.gameId ?? ''}
         t={t}

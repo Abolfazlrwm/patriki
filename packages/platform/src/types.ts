@@ -69,6 +69,7 @@ export interface AccountBridge {
   ): Promise<Response>;
 }
 export interface PlatformServices {
+  readonly openOnlineServer?: (origin: string, game: string | null) => Promise<void>;
   readonly accounts?: AccountBridge;
   readonly device: DeviceInfo;
   readonly storage: KeyValueStore;
