@@ -14,15 +14,38 @@ const origin = new URL(site).origin;
 const credentialsDir = resolve(evidenceDir);
 const ca = readFileSync(resolve(credentialsDir, 'ca.crt'), 'utf8');
 
+function record(message: string) {
+  process.stdout.write(`${message}\n`);
+}
+
 function deliveredCode(user: 'alice' | 'bob') {
-  const script = resolve(import.meta.dirname, '../../../tools/release/online-qualification/read-mailbox.py');
-  const answer = spawnSync('python3', [script, user], {
-    stdio: ['ignore', 'ignore', 'pipe', 'pipe'],
-    timeout: 55_000,
-  });
-  const code = answer.output[3]?.toString('ascii');
-  if (answer.status !== 0 || !code || !/^[A-Za-z0-9_-]{43}$/.test(code))
-    throw new Error('Authenticated IMAPS did not return a verification message');
+  // Each unprivileged reader sees only its own password and the public TLS CA. There
+  // is no mail volume, application endpoint or database credential in either reader.
+  const projectRoot = resolve(import.meta.dirname, '../../..');
+  const answer = spawnSync(
+    'docker',
+    [
+      'compose',
+      '-f',
+      'infrastructure/docker/compose.online.yml',
+      '-f',
+      'tools/release/online-qualification/compose.qualification.yml',
+      '-p',
+      'patriki-ci-online',
+      'exec',
+      '-T',
+      `inbox-${user}`,
+      'python3',
+      '/qualification/read-mailbox.py',
+      user,
+    ],
+    { cwd: projectRoot, stdio: ['ignore', 'pipe', 'pipe'], timeout: 55_000 },
+  );
+  const code = answer.stdout?.toString('ascii');
+  if (answer.status !== 0 || !code || !/^[a-zA-Z0-9_-]{43}$/.test(code)) {
+    const reason = answer.stderr?.toString('utf8').match(/IMAPS stage [a-z]+: [A-Za-z]+(?: errno=[0-9]+)?/);
+    throw new Error(`No delivered mailbox proof (${reason?.[0] ?? 'reader did not complete'})`);
+  }
   return code;
 }
 
@@ -102,10 +125,10 @@ async function board(page: Page) {
       discs.map((disc) => `${disc.getAttribute('data-testid')}:${disc.getAttribute('data-seat')}`).sort(),
     );
 }
-async function sameBoard(players: Player[], count: number) {
+async function sameBoard(players: [Player, Player], count: number) {
   for (const player of players)
     await expect(player.page.locator('[data-testid^="disc-"]')).toHaveCount(count);
-  expect(await board(players[0]!.page)).toEqual(await board(players[1]!.page));
+  expect(await board(players[0].page)).toEqual(await board(players[1].page));
 }
 
 async function firstMoveAndRetry(player: Player, sessionId: string) {
@@ -153,7 +176,7 @@ async function winningGame(players: [Player, Player], alreadyPlayed: number) {
   const columns = [3, 4, 3, 4, 3, 4, 3];
   for (const [turn, column] of columns.entries()) {
     if (turn < alreadyPlayed) continue;
-    const actor = players[turn % 2]!;
+    const actor = turn % 2 === 0 ? players[0] : players[1];
     const target = actor.page.locator(`button[data-column="${column}"]`);
     await expect(target).toHaveAttribute('aria-disabled', 'false');
     await target.click();
@@ -168,11 +191,14 @@ test('verified private mailboxes, two HTTPS clients, authoritative public and ra
 }) => {
   const contexts: BrowserContext[] = [];
   try {
-    for (let i = 0; i < 2; i++)
-      contexts.push(await browser.newContext({ baseURL: origin, locale: 'en-US', ignoreHTTPSErrors: false }));
-    const alice = await account(contexts[0]!, 'alice');
-    const bob = await account(contexts[1]!, 'bob');
-    console.log(
+    const options = { baseURL: origin, locale: 'en-US', ignoreHTTPSErrors: false };
+    const first = await browser.newContext(options);
+    contexts.push(first);
+    const second = await browser.newContext(options);
+    contexts.push(second);
+    const alice = await account(first, 'alice');
+    const bob = await account(second, 'bob');
+    record(
       'PASS two independent SMTP deliveries retrieved via authenticated IMAPS; unverified login refused; both UI logins verified',
     );
     await alice.page.getByLabel('Room visibility').selectOption('public');
@@ -195,7 +221,7 @@ test('verified private mailboxes, two HTTPS clients, authoritative public and ra
     await firstMoveAndRetry(alice, publicSession);
     await sameBoard([alice, bob], 1);
     await winningGame([alice, bob], 1);
-    console.log(
+    record(
       'PASS public room, both ready, legal moves, invalid-column rejection, one move for two acknowledgements, identical boards and final result',
     );
     for (const player of [alice, bob]) await player.page.getByTestId('online-back').click();
@@ -242,7 +268,7 @@ test('verified private mailboxes, two HTTPS clients, authoritative public and ra
       mode: 0o600,
       flag: 'wx',
     });
-    console.log(
+    record(
       'PASS same-account recovery from a closed client, identical restored board and completed ranked match',
     );
   } finally {

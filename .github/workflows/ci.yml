@@ -135,6 +135,9 @@ jobs:
           curl --cacert "$NODE_EXTRA_CA_CERTS" --retry 8 --retry-all-errors --retry-max-time 50 --max-time 5 -fsS "$PATRIKI_ORIGIN/api/health/ready" | jq -e '.status=="ready"'
           curl --cacert "$NODE_EXTRA_CA_CERTS" -fsS "$PATRIKI_ORIGIN/api/games" | jq -e '.games | length == 17'
           curl --cacert "$NODE_EXTRA_CA_CERTS" -fsS "$PATRIKI_ORIGIN/" | grep -q 'id="root"'
+          for user in alice bob; do
+            "${compose[@]}" exec -T "inbox-$user" python3 /qualification/read-mailbox.py "$user" --probe | grep -qx OK
+          done
           pnpm --filter @patriki/web exec playwright test --config playwright.qualification.config.ts
           mapfile -t ids < "$PATRIKI_SECRETS_DIR/qualified-sessions"
           test "${#ids[@]}" = 2 && test "${ids[0]}" != "${ids[1]}"
