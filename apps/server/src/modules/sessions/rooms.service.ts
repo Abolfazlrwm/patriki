@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, type OnModuleInit, type OnModuleDestroy } from '@nestjs/common';
 import { createSession, randomSeed, seedCommitment, type GamePlayer } from '@patriki/game-sdk';
 import { generateRoomCode, normalizeRoomCode } from '@patriki/protocol';
 import type { AuthenticatedUser } from '../../auth/auth.guard.js';
@@ -7,6 +7,9 @@ import { ApiError } from '../../common/errors.js';
 import { AuditService } from '../../database/audit.service.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
+import type { RoomControl } from './rooms.controller.js';
+import { blockedPair, orderedPair } from '../social/social.service.js';
+import type { RoomVisibility } from '../../generated/prisma/client.js';
 import { AuthorityService } from './authority.service.js';
 import { GamesService } from './games.service.js';
 import { TRANSACTION_OPTIONS, type Checkpoint } from './session-store.js';
@@ -26,7 +29,26 @@ const CODE_ATTEMPTS = 5;
  * authoritative session in the same transaction, so a room never starts twice.
  */
 @Injectable()
-export class RoomsService {
+export class RoomsService implements OnModuleInit, OnModuleDestroy {
+  private timer?: ReturnType<typeof setInterval>;
+  private readonly logger = new Logger('RoomExpiry');
+  onModuleInit() {
+    this.timer = setInterval(() => {
+      void this.expire().catch(() => this.logger.error('Room expiry failed'));
+    }, 60_000);
+    this.timer.unref();
+  }
+  onModuleDestroy() {
+    clearInterval(this.timer);
+  }
+  async expire() {
+    const now = new Date();
+    await this.prisma.room.updateMany({
+      where: { status: 'open', expiresAt: { lte: now } },
+      data: { status: 'closed', closedAt: now },
+    });
+    await this.prisma.roomPermission.deleteMany({ where: { expiresAt: { lte: now } } });
+  }
   constructor(
     private readonly prisma: PrismaService,
     private readonly games: GamesService,
@@ -34,16 +56,30 @@ export class RoomsService {
     private readonly authority: AuthorityService,
   ) {}
 
-  async create(user: AuthenticatedUser, gameId: string): Promise<RoomJoinResult> {
+  async create(
+    user: AuthenticatedUser,
+    gameId: string,
+    visibility: RoomVisibility = 'private',
+    manualStart = false,
+  ): Promise<RoomJoinResult> {
     const definition = await this.games.playable(gameId);
     for (let attempt = 1; attempt <= CODE_ATTEMPTS; attempt += 1) {
       const code = generateRoomCode();
       try {
         const room = await this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id}::uuid FOR UPDATE`;
+          if (
+            (await tx.room.count({
+              where: { hostUserId: user.id, status: 'open', expiresAt: { gt: new Date() } },
+            })) >= 8
+          )
+            throw new ApiError(429, 'rate-limited');
           const created = await tx.room.create({
             data: {
               code,
               gameId,
+              visibility,
+              manualStart,
               hostUserId: user.id,
               maxPlayers: definition.metadata.players.max,
               members: { create: { userId: user.id, seat: 0 } },
@@ -87,8 +123,37 @@ export class RoomsService {
       });
       const sessionId = room.sessions[0]?.id ?? null;
       const existing = room.members.find((member) => member.userId === user.id);
+      if (room.status === 'closed' || (room.status === 'open' && room.expiresAt <= new Date()))
+        throw new ApiError(404, 'room.not-found');
       if (existing) return { roomId: room.id, code: room.code, seat: existing.seat, sessionId };
-      if (room.status === 'closed') throw new ApiError(HttpStatus.NOT_FOUND, 'room.not-found');
+      // The code may have changed while a concurrent host operation held the room lock.
+      if (room.code !== code) throw new ApiError(404, 'room.not-found');
+      const ids = room.members.map((m) => m.userId);
+      await tx.$queryRaw`SELECT id FROM users WHERE id IN (${Prisma.join([...ids, user.id].map((id) => Prisma.sql`${id}::uuid`))}) ORDER BY id FOR UPDATE`;
+      if (
+        await tx.userBlock.findFirst({
+          where: {
+            OR: [
+              { blockerId: user.id, blockedId: { in: ids } },
+              { blockedId: user.id, blockerId: { in: ids } },
+            ],
+          },
+        })
+      )
+        throw new ApiError(404, 'room.not-found');
+      const permission = await tx.roomPermission.findUnique({
+        where: { roomId_userId: { roomId: room.id, userId: user.id } },
+      });
+      const effective = permission && permission.expiresAt > new Date() ? permission : null;
+      if (
+        effective?.invited === false ||
+        (room.visibility === 'invite' &&
+          (!effective?.invited ||
+            !(await tx.friendship.findFirst({
+              where: { ...orderedPair(room.hostUserId, user.id), acceptedAt: { not: null } },
+            }))))
+      )
+        throw new ApiError(404, 'room.not-found');
       if (room.status !== 'open' || room.members.length >= room.maxPlayers)
         throw new ApiError(HttpStatus.CONFLICT, 'room.full');
 
@@ -107,7 +172,7 @@ export class RoomsService {
         tx,
       );
 
-      if (room.members.length + 1 < room.maxPlayers)
+      if (room.manualStart || room.members.length + 1 < room.maxPlayers)
         return { roomId: room.id, code: room.code, seat, sessionId: null };
       const started = await this.#startSession(tx, room.id, room.gameId);
       return { roomId: room.id, code: room.code, seat, sessionId: started };
@@ -135,10 +200,9 @@ export class RoomsService {
       const member = room?.members.find((candidate) => candidate.userId === user.id);
       if (!room || !member) throw new ApiError(HttpStatus.NOT_FOUND, 'room.not-found');
       const now = new Date();
-      await tx.roomMember.update({
-        where: { roomId_userId: { roomId, userId: user.id } },
-        data: { leftAt: now },
-      });
+      const membership = { roomId_userId: { roomId, userId: user.id } };
+      if (room.status === 'open') await tx.roomMember.delete({ where: membership });
+      else await tx.roomMember.update({ where: membership, data: { leftAt: now } });
       const remaining = room.members.filter((candidate) => candidate.userId !== user.id);
       if (room.status === 'open') {
         if (remaining.length === 0) {
@@ -192,14 +256,194 @@ export class RoomsService {
       roomId: room.id,
       code: room.code,
       gameId: room.gameId,
-      status: room.status,
+      status: room.status === 'open' && room.expiresAt <= new Date() ? 'closed' : room.status,
+      isHost: room.hostUserId === user.id,
+      manualStart: room.manualStart,
+      visibility: room.visibility,
+      expiresAt: room.expiresAt,
       maxPlayers: room.maxPlayers,
       members: room.members.map((member) => ({
         seat: member.seat,
+        userId: member.userId,
+        ready: member.ready,
+        self: member.userId === user.id,
         displayName: member.user.profile?.displayName ?? '',
       })),
       session: room.sessions[0] ?? null,
     };
+  }
+
+  async discover(
+    userId: string,
+    page: { gameId?: string | undefined; after?: string | undefined; limit: number },
+  ) {
+    const rows = await this.prisma.room.findMany({
+      where: {
+        visibility: 'public',
+        status: 'open',
+        expiresAt: { gt: new Date() },
+        game: { enabled: true },
+        ...(page.gameId ? { gameId: page.gameId } : {}),
+        ...(page.after ? { id: { gt: page.after } } : {}),
+        permissions: { none: { userId, invited: false, expiresAt: { gt: new Date() } } },
+        members: {
+          none: {
+            leftAt: null,
+            user: {
+              OR: [
+                { blockedUsers: { some: { blockedId: userId } } },
+                { blockedBy: { some: { blockerId: userId } } },
+              ],
+            },
+          },
+        },
+      },
+      orderBy: { id: 'asc' },
+      take: page.limit + 1,
+      select: {
+        id: true,
+        gameId: true,
+        code: true,
+        maxPlayers: true,
+        expiresAt: true,
+        _count: { select: { members: { where: { leftAt: null } } } },
+      },
+    });
+    const rooms = rows.slice(0, page.limit).map((r) => ({
+      roomId: r.id,
+      gameId: r.gameId,
+      code: r.code,
+      maxPlayers: r.maxPlayers,
+      players: r._count.members,
+      expiresAt: r.expiresAt,
+    }));
+    return { rooms, next: rows.length > page.limit ? rooms.at(-1)?.roomId : null };
+  }
+  async mine(userId: string) {
+    const members = await this.prisma.roomMember.findMany({
+      where: {
+        userId,
+        leftAt: null,
+        room: { OR: [{ status: 'in_game' }, { status: 'open', expiresAt: { gt: new Date() } }] },
+      },
+      orderBy: { joinedAt: 'desc' },
+      take: 50,
+      select: {
+        seat: true,
+        room: { select: { id: true, code: true, gameId: true, sessions: { select: { id: true }, take: 1 } } },
+      },
+    });
+    const grants = await this.prisma.roomPermission.findMany({
+      where: {
+        userId,
+        invited: true,
+        expiresAt: { gt: new Date() },
+        room: {
+          status: 'open',
+          expiresAt: { gt: new Date() },
+          members: { none: { userId, leftAt: null } },
+          host: {
+            OR: [
+              { lowFriendships: { some: { highId: userId, acceptedAt: { not: null } } } },
+              { highFriendships: { some: { lowId: userId, acceptedAt: { not: null } } } },
+            ],
+          },
+        },
+      },
+      take: 50,
+      orderBy: { expiresAt: 'asc' },
+      select: { room: { select: { id: true, gameId: true, code: true } } },
+    });
+    return {
+      rooms: members.map(({ room, seat }) => ({
+        roomId: room.id,
+        code: room.code,
+        gameId: room.gameId,
+        seat,
+        sessionId: room.sessions[0]?.id ?? null,
+      })),
+      invites: grants.map((g) => g.room),
+    };
+  }
+  async control(user: AuthenticatedUser, roomId: string, cmd: RoomControl) {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${roomId}::uuid FOR UPDATE`;
+      const room = await tx.room.findUnique({
+        where: { id: roomId },
+        include: { members: { where: { leftAt: null } } },
+      });
+      if (
+        !room ||
+        room.status !== 'open' ||
+        room.expiresAt <= new Date() ||
+        !room.members.some((m) => m.userId === user.id)
+      )
+        throw new ApiError(404, 'room.not-found');
+      if (cmd.type === 'ready') {
+        if (!room.manualStart) throw new ApiError(409, 'room.state');
+        await tx.roomMember.update({
+          where: { roomId_userId: { roomId, userId: user.id } },
+          data: { ready: cmd.ready },
+        });
+        return;
+      }
+      if (room.hostUserId !== user.id) throw new ApiError(403, 'forbidden');
+      if (cmd.type === 'start') {
+        if (room.members.length !== room.maxPlayers || !room.members.every((m) => m.ready))
+          throw new ApiError(409, 'room.not-ready');
+        await this.#startSession(tx, roomId, room.gameId);
+      } else if (cmd.type === 'visibility') {
+        if (cmd.visibility !== room.visibility)
+          await tx.room.update({
+            where: { id: roomId },
+            data: { visibility: cmd.visibility, code: generateRoomCode() },
+          });
+      } else {
+        const peer = cmd.peer;
+        if (peer === user.id) throw new ApiError(400, 'request.invalid');
+        const member = room.members.some((m) => m.userId === peer);
+        if (cmd.type === 'invite') {
+          await tx.$queryRaw`SELECT id FROM users WHERE id IN (${peer}::uuid, ${user.id}::uuid) ORDER BY id FOR UPDATE`;
+          if (
+            member ||
+            !(await tx.friendship.findFirst({
+              where: { ...orderedPair(user.id, peer), acceptedAt: { not: null } },
+            })) ||
+            (await tx.userBlock.findFirst({ where: blockedPair(user.id, peer) }))
+          )
+            throw new ApiError(404, 'social.not-found');
+          const old = await tx.roomPermission.findUnique({
+            where: { roomId_userId: { roomId, userId: peer } },
+          });
+          if (old?.invited && old.expiresAt > new Date()) return;
+        } else if (!member) throw new ApiError(404, 'room.not-found');
+        if (cmd.type === 'transfer') {
+          await tx.room.update({ where: { id: roomId }, data: { hostUserId: peer } });
+        } else {
+          if (cmd.type === 'kick')
+            await tx.roomMember.delete({ where: { roomId_userId: { roomId, userId: peer } } });
+          const data = {
+            invited: cmd.type === 'invite',
+            expiresAt:
+              cmd.type === 'kick'
+                ? room.expiresAt
+                : new Date(Math.min(room.expiresAt.getTime(), Date.now() + 600_000)),
+          };
+          await tx.roomPermission.upsert({
+            where: { roomId_userId: { roomId, userId: peer } },
+            create: { roomId, userId: peer, ...data },
+            update: data,
+          });
+        }
+        await tx.notification.create({
+          data: { ownerId: peer, actorId: user.id, kind: `room.${cmd.type}`, subjectId: roomId },
+        });
+      }
+      await this.audit.record(
+        { action: `room.${cmd.type}`, actorUserId: user.id, targetType: 'room', targetId: roomId },
+        tx,
+      );
+    }, TRANSACTION_OPTIONS);
   }
 
   async #startSession(tx: Prisma.TransactionClient, roomId: string, gameId: string): Promise<string> {

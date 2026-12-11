@@ -62,6 +62,7 @@ model User {
   sessions          AuthSession[]
   profile           UserProfile?
   hostedRooms       Room[]
+  roomPermissions   RoomPermission[]
   roomMembers       RoomMember[]
   gamePlayers       GamePlayer[]
   ratings           Rating[]
@@ -158,6 +159,7 @@ model Game {
 enum RoomVisibility {
   private
   public
+  invite
 
   @@map("room_visibility")
 }
@@ -185,12 +187,16 @@ model Room {
   updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
   closedAt   DateTime?      @map("closed_at") @db.Timestamptz(3)
 
-  game     Game          @relation(fields: [gameId], references: [id])
-  host     User          @relation(fields: [hostUserId], references: [id])
-  members  RoomMember[]
-  sessions GameSession[]
+  manualStart Boolean          @default(false) @map("manual_start")
+  expiresAt   DateTime         @default(dbgenerated("(now() + '01:00:00'::interval)")) @map("expires_at") @db.Timestamptz(3)
+  permissions RoomPermission[]
+  game        Game             @relation(fields: [gameId], references: [id])
+  host        User             @relation(fields: [hostUserId], references: [id])
+  members     RoomMember[]
+  sessions    GameSession[]
 
   @@index([visibility, status, gameId])
+  @@index([status, expiresAt])
   @@map("rooms")
 }
 
@@ -198,6 +204,7 @@ model RoomMember {
   roomId   String    @map("room_id") @db.Uuid
   userId   String    @map("user_id") @db.Uuid
   seat     Int       @db.SmallInt
+  ready    Boolean   @default(false)
   joinedAt DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
   leftAt   DateTime? @map("left_at") @db.Timestamptz(3)
 
@@ -459,4 +466,18 @@ model Notification {
   @@index([ownerId, id(sort: Desc)])
   @@index([createdAt])
   @@map("notifications")
+}
+
+/// An invitation or removal scoped to this room. Expiry is checked on consumption, not just by a sweeper.
+model RoomPermission {
+  roomId    String   @map("room_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  invited   Boolean
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, userId])
+  @@index([userId, expiresAt])
+  @@map("room_permissions")
 }

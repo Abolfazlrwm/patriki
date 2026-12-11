@@ -126,6 +126,15 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
           update: {},
         });
         await tx.friendship.deleteMany({ where: pair });
+        await tx.roomPermission.deleteMany({
+          where: {
+            invited: true,
+            OR: [
+              { userId: id, room: { hostUserId: peer } },
+              { userId: peer, room: { hostUserId: id } },
+            ],
+          },
+        });
         await tx.notification.deleteMany({
           where: {
             OR: [
