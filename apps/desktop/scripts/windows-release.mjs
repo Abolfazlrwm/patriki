@@ -15,6 +15,7 @@ const MODES = ['installed', 'lab', 'upgrade-before', 'upgrade-after', 'integrity
 if (process.platform !== 'win32' || !MODES.includes(mode))
   throw new Error(`Expected one of ${MODES.join(', ')} on Windows`);
 const root = process.cwd();
+const testShell = process.env.PATRIKI_QA_PS ?? 'powershell.exe';
 mkdirSync(join(root, '.cache'), { recursive: true });
 // The expected version comes from the Tauri configuration, so a release bump needs no test edits.
 const appVersion = JSON.parse(
@@ -99,7 +100,7 @@ function observeWebview(record, started) {
   if (!active?.pid || active.exitCode !== null) return;
   const elapsedMs = Date.now() - started;
   const state = execFileSync(
-    'powershell.exe',
+    testShell,
     [
       '-NoProfile',
       '-NonInteractive',
@@ -188,7 +189,7 @@ async function stop() {
   if (active && active.exitCode === null && !active.signalCode) {
     const done = once(active, 'exit');
     const closed = execFileSync(
-      'powershell.exe',
+      testShell,
       ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${active.pid}).CloseMainWindow()`],
       { encoding: 'utf8' },
     ).trim();
@@ -237,7 +238,7 @@ async function installed() {
   await expect(fresh.locator('main [role=status]')).toBeVisible();
   check('installed startup, Persian, restart persistence, diagnostics and closed account gate');
   // Resize only this launched top-level window, without enabling a Tauri window-management capability.
-  execFileSync('powershell.exe', [
+  execFileSync(testShell, [
     '-NoProfile',
     '-NonInteractive',
     '-Command',

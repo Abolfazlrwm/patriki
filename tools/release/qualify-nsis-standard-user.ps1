@@ -23,6 +23,7 @@ if ($Worker) {
   $env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
   $env:TEMP = Join-Path $fixture '.cache\temp'
   $env:TMP = $env:TEMP
+  $env:PATRIKI_QA_PS = (Get-Process -Id $PID).Path
   New-Item -ItemType Directory -Path $env:TEMP -Force | Out-Null
   $params = @{ Installer = (Join-Path $fixture 'new.exe'); Reinstall = $true; Shortcuts = $true }
   if ($Upgrade) {
@@ -114,36 +115,44 @@ process.stdout.write(JSON.stringify(items));
   if ($LASTEXITCODE -ne 0) { throw 'Fixture read ACL failed.' }
   & icacls.exe "$fixture/.cache" /grant "*${sid}:(OI)(CI)(M)" | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Private scratch ACL failed.' }
-  # Use Windows' normal batch logon/profile creation for the standard account. A
-  # credentialed CreateProcessWithLogon + UseNewEnvironment failed before PowerShell
-  # startup (NTE_PROVIDER_DLL_FAIL) on Server 2025. No process token is borrowed.
-  $taskName = "Patriki-NSIS-$nonce"
+  # A fresh user does not inherit CI tokens or the elevated user's home. Use the
+  # supported secondary logon API with its profile and an explicit minimal *valid*
+  # Windows environment. In particular SystemRoot is a dynamic OS variable which
+  # Start-Process -UseNewEnvironment can omit. Never run a task as SYSTEM/elevated.
+  $workerExe = (Get-Command pwsh.exe -CommandType Application | Select-Object -First 1).Source
   $upgradeArg = if ($Upgrade) { ' -Upgrade' } else { '' }
-  $cmd = '@echo off' + "`r`n" + '"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File "tools\release\qualify-nsis-standard-user.ps1" -Worker' + $upgradeArg + ' > ".cache\worker.log" 2>&1' + "`r`nexit /b %ERRORLEVEL%`r`n"
-  Set-Content -LiteralPath "$fixture/run-worker.cmd" -Value $cmd -Encoding ASCII
-  $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument '/d /c run-worker.cmd' -WorkingDirectory $fixture
-  $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 7)
-  $credential = [PSCredential]::new("$env:COMPUTERNAME\$name", $secret)
-  Register-ScheduledTask -TaskName $taskName -Action $action -Settings $settings -User $credential.UserName -Password $credential.GetNetworkCredential().Password -RunLevel Limited | Out-Null
-  try {
-    Start-ScheduledTask -TaskName $taskName
-    $deadline = [DateTime]::UtcNow.AddMinutes(8)
-    do {
-      Start-Sleep -Seconds 2
-      $task = Get-ScheduledTask -TaskName $taskName
-      $info = Get-ScheduledTaskInfo -TaskName $taskName
-      if ([DateTime]::UtcNow -gt $deadline) { throw 'Standard-user qualification did not complete.' }
-    } while ($task.State -in @('Running','Queued') -or $info.LastRunTime.Year -lt 2000)
-    if (Test-Path -LiteralPath "$fixture/.cache/worker.log") {
-      Get-Content -LiteralPath "$fixture/.cache/worker.log"
-    }
-    if ($info.LastTaskResult -ne 0 -or !(Test-Path -LiteralPath "$fixture/.cache/verified")) {
-      throw "Standard-user qualification failed (Windows task result $($info.LastTaskResult))."
-    }
-  } finally {
-    if ((Get-ScheduledTask -TaskName $taskName).State -eq 'Running') { Stop-ScheduledTask -TaskName $taskName }
-    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+  $start = [Diagnostics.ProcessStartInfo]::new()
+  $start.FileName = $workerExe
+  $start.Arguments = '-NoLogo -NoProfile -NonInteractive -File "' + (Join-Path $fixture $files[0]) + '" -Worker' + $upgradeArg
+  $start.WorkingDirectory = $fixture
+  $start.UseShellExecute = $false
+  $start.UserName = $name
+  $start.Domain = $env:COMPUTERNAME
+  $start.Password = $secret
+  $start.LoadUserProfile = $true
+  $start.EnvironmentVariables.Clear()
+  foreach ($key in @('SystemRoot','SystemDrive','windir','ComSpec','ProgramFiles','ProgramFiles(x86)','ProgramW6432','CommonProgramFiles','CommonProgramFiles(x86)','CommonProgramW6432','ProgramData','ALLUSERSPROFILE','PUBLIC','OS','COMPUTERNAME','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','PATHEXT')) {
+    $value = [Environment]::GetEnvironmentVariable($key)
+    if ($value) { $start.EnvironmentVariables[$key] = $value }
   }
+  $start.EnvironmentVariables['PATH'] = "$(Split-Path $node);$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+  $start.EnvironmentVariables['TEMP'] = "$fixture\.cache"
+  $start.EnvironmentVariables['TMP'] = "$fixture\.cache"
+  $start.EnvironmentVariables['POWERSHELL_TELEMETRY_OPTOUT'] = '1'
+  $start.EnvironmentVariables['DOTNET_CLI_HOME'] = "$fixture\.cache"
+  $start.RedirectStandardOutput = $true
+  $start.RedirectStandardError = $true
+  $child = [Diagnostics.Process]::Start($start)
+  $stdout = $child.StandardOutput.ReadToEndAsync()
+  $stderr = $child.StandardError.ReadToEndAsync()
+  try {
+    if (!$child.WaitForExit(420000)) { throw 'The real standard-user installer suite did not finish.' }
+    Write-Output $stdout.GetAwaiter().GetResult()
+    Write-Output $stderr.GetAwaiter().GetResult()
+    if ($child.ExitCode -ne 0 -or !(Test-Path -LiteralPath "$fixture/.cache/verified")) {
+      throw "Standard-user installer suite failed (exit $($child.ExitCode))."
+    }
+  } finally { $child.Dispose() }
 } finally {
   if ($account) { Remove-LocalUser -SID $account.SID }
   # This path was just created by us on the disposable runner. Never remove an existing workspace/profile.
