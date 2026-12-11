@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, existsSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -15,6 +15,7 @@ const MODES = ['installed', 'lab', 'upgrade-before', 'upgrade-after'];
 if (process.platform !== 'win32' || !MODES.includes(mode))
   throw new Error(`Expected one of ${MODES.join(', ')} on Windows`);
 const root = process.cwd();
+mkdirSync(join(root, '.cache'), { recursive: true });
 // The expected version comes from the Tauri configuration, so a release bump needs no test edits.
 const appVersion = JSON.parse(
   readFileSync(join(root, 'apps', 'desktop', 'src-tauri', 'tauri.conf.json'), 'utf8'),

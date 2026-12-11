@@ -78,8 +78,10 @@ test('profile preferences persist and the exact-name search respects privacy in 
       const email = `${randomUUID()}@example.invalid`;
       const password = randomUUID();
       await client.goto('/#/account');
-      const english = client.getByRole('button', { name: 'English', exact: true });
-      if (await english.isVisible()) await english.click();
+      const languageToggle = client.getByRole('navigation').locator('button[lang]');
+      await expect(languageToggle).toBeVisible();
+      if ((await languageToggle.getAttribute('lang')) === 'en') await languageToggle.click();
+      await expect(client.locator('html')).toHaveAttribute('lang', 'en');
       await client.getByRole('button', { name: 'Create account', exact: true }).click();
       await client.getByLabel('Email address').fill(email);
       await client.getByLabel('Display name').fill(displayName);
