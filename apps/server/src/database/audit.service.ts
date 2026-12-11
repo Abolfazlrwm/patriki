@@ -29,8 +29,7 @@ export class AuditService {
         metadata: entry.metadata ?? {},
       },
     });
-    this.#logger.log(
-      `${entry.action} actor=${entry.actorUserId ?? '-'} target=${entry.targetType ?? '-'}:${entry.targetId ?? '-'}`,
-    );
+    // Identifiers belong in the access-controlled ledger, not ordinary service logs.
+    this.#logger.log(entry.action);
   }
 }

@@ -1,0 +1,57 @@
+# Explicit test-only overlay. No domain/DNS/cloud resource, external SMTP relay or public binding.
+x-inbox: &inbox
+  build:
+    context: ../../tools/release/online-qualification
+    dockerfile: mail.Dockerfile
+    target: inbox
+  user: '65534:65534'
+  read_only: true
+  security_opt: ['no-new-privileges:true']
+  networks: [qa_mail]
+  depends_on:
+    mail: { condition: service_healthy }
+services:
+  inbox-alice:
+    <<: *inbox
+    secrets: [mail_alice, qa_ca]
+  inbox-bob:
+    <<: *inbox
+    secrets: [mail_bob, qa_ca]
+  mail:
+    build:
+      context: ../../tools/release/online-qualification
+      dockerfile: mail.Dockerfile
+    secrets: [mail_alice, mail_bob, mail_sender, mail_cert, mail_key]
+    networks: [qa_mail]
+    healthcheck:
+      test: ['CMD-SHELL', 'doveadm service status imap-login | grep -q "name: imap-login" && postfix status']
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  api:
+    depends_on:
+      mail: { condition: service_healthy }
+    environment:
+      AUTH_VERIFIED_ACCOUNTS_ENABLED: 'true'
+      AUTH_SENDMAIL_PATH: /usr/bin/msmtp
+      AUTH_MAIL_FROM: sender@patriki-qa.test
+    volumes:
+      - ../../tools/release/online-qualification/msmtprc:/etc/msmtprc:ro
+    secrets: [qa_ca, mail_sender]
+    networks: [data, edge, qa_mail]
+  site:
+    secrets: [site_cert, site_key]
+    volumes:
+      - ../../tools/release/online-qualification/https.conf:/etc/nginx/conf.d/qualification-https.conf:ro
+    ports: ['127.0.0.1:${QA_HTTPS_PORT:-14443}:8443']
+networks:
+  qa_mail: { internal: true }
+secrets:
+  mail_alice: { file: '${PATRIKI_SECRETS_DIR:?}/mail_alice' }
+  mail_bob: { file: '${PATRIKI_SECRETS_DIR:?}/mail_bob' }
+  mail_sender: { file: '${PATRIKI_SECRETS_DIR:?}/mail_sender' }
+  qa_ca: { file: '${PATRIKI_SECRETS_DIR:?}/ca.crt' }
+  mail_cert: { file: '${PATRIKI_SECRETS_DIR:?}/mail.crt' }
+  mail_key: { file: '${PATRIKI_SECRETS_DIR:?}/mail.key' }
+  site_cert: { file: '${PATRIKI_SECRETS_DIR:?}/site.crt' }
+  site_key: { file: '${PATRIKI_SECRETS_DIR:?}/site.key' }

@@ -1,20 +1,22 @@
 /* global location, document -- inside page.evaluate only */
 // Windows-only test driver. Starts only the named patriki build and an isolated WebView profile.
 // No debug switch or port is included in a shipped shortcut. No credentials are written to output.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, existsSync, readFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { mkdirSync, mkdtempSync, existsSync, readFileSync } from 'node:fs';
+import { get as httpGet } from 'node:http';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
 
 const mode = process.argv[2];
-const MODES = ['installed', 'lab', 'upgrade-before', 'upgrade-after'];
+const MODES = ['installed', 'lab', 'upgrade-before', 'upgrade-after', 'integrity-probe'];
 if (process.platform !== 'win32' || !MODES.includes(mode))
   throw new Error(`Expected one of ${MODES.join(', ')} on Windows`);
 const root = process.cwd();
+const testShell = process.env.PATRIKI_QA_PS ?? 'powershell.exe';
+mkdirSync(join(root, '.cache'), { recursive: true });
 // The expected version comes from the Tauri configuration, so a release bump needs no test edits.
 const appVersion = JSON.parse(
   readFileSync(join(root, 'apps', 'desktop', 'src-tauri', 'tauri.conf.json'), 'utf8'),
@@ -31,18 +33,109 @@ if (mode.startsWith('upgrade') && !upgradeProfile) throw new Error('Set PATRIKI_
 const profile = mode.startsWith('upgrade')
   ? upgradeProfile
   : mkdtempSync(join(root, '.cache', 'windows-profile-'));
+if (
+  mode === 'integrity-probe' &&
+  (process.env.GITHUB_ACTIONS !== 'true' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted')
+) {
+  throw new Error('The diagnostic control launch belongs only on a disposable hosted runner');
+}
+let observed = false;
+let attachedEndpoint;
+function markers() {
+  const records = [];
+  for (const filename of [
+    join(profile, 'EBWebView', 'DevToolsActivePort'),
+    join(profile, 'DevToolsActivePort'),
+  ]) {
+    try {
+      const [portText, pathname] = readFileSync(filename, 'utf8').trim().split(/\r?\n/);
+      const port = Number(portText);
+      if (
+        Number.isInteger(port) &&
+        port > 0 &&
+        port <= 65535 &&
+        /^\/devtools\/browser\/[a-zA-Z0-9-]+$/.test(pathname ?? '')
+      ) {
+        records.push({ port, pathname });
+      }
+    } catch {
+      /* The runtime creates the marker only after binding the socket. */
+    }
+  }
+  return records;
+}
+
+function reachable(record, hostname) {
+  return new Promise((resolveReady) => {
+    // Direct, loopback-only, bounded reads. Do not follow a redirect or attach to a
+    // random port from a previous launch; the browser identity must match our own UDF.
+    const req = httpGet({ host: hostname, port: record.port, path: '/json/version', agent: false }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('error', () => resolveReady(false));
+      res.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 16384) req.destroy(new Error('Unexpected discovery response'));
+      });
+      res.on('end', () => {
+        try {
+          const url = new URL(JSON.parse(body).webSocketDebuggerUrl);
+          resolveReady(
+            res.statusCode === 200 &&
+              url.protocol === 'ws:' &&
+              Number(url.port) === record.port &&
+              url.pathname === record.pathname,
+          );
+        } catch {
+          resolveReady(false);
+        }
+      });
+    });
+    req.on('error', () => resolveReady(false));
+    req.setTimeout(600, () => req.destroy(new Error('Discovery read timeout')));
+  });
+}
+
+function observeWebview(record, started) {
+  if (!active?.pid || active.exitCode !== null) return;
+  const elapsedMs = Date.now() - started;
+  const state = execFileSync(
+    testShell,
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-File',
+      join(root, 'apps/desktop/scripts/webview2-observation.ps1'),
+      '-AppPid',
+      String(active.pid),
+      '-Port',
+      '0',
+      '-BoundPort',
+      String(record?.port ?? 0),
+    ],
+    { encoding: 'utf8', timeout: 20_000, env: { ...process.env, PATRIKI_OBSERVE_PROFILE: profile } },
+  );
+  console.log(
+    'WV2_READINESS',
+    JSON.stringify({
+      mode,
+      reached: !!record,
+      elapsedMs,
+      endpointFamily: record?.hostname === '::1' ? 'IPv6' : record ? 'IPv4' : null,
+      executableSha256: createHash('sha256').update(readFileSync(exe)).digest('hex'),
+      ...JSON.parse(state.trim()),
+    }),
+  );
+  observed = true;
+}
 let active;
 let browser;
 let service;
 let code;
 const check = (label) => console.log(`PASS ${label}`);
 async function launch(requirePersian = false, keepLanguage = false) {
-  const reserve = createServer();
-  reserve.listen(0, '127.0.0.1');
-  await once(reserve, 'listening');
-  const port = reserve.address().port;
-  await new Promise((resolveClose) => reserve.close(resolveClose));
-  const base = `http://127.0.0.1:${port}`;
+  const stale = new Set(markers().map((record) => record.pathname));
+  const started = Date.now();
   active = spawn(exe, [], {
     cwd: profile,
     stdio: 'ignore',
@@ -50,21 +143,36 @@ async function launch(requirePersian = false, keepLanguage = false) {
       ...process.env,
       PATRIKI_ACCOUNT_QA_SLOT: '1',
       WEBVIEW2_USER_DATA_FOLDER: profile,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0',
     },
   });
-  for (let i = 0; i < 120; i++) {
-    if (active.exitCode !== null) throw new Error('App exited before WebView startup');
-    if (
-      await fetch(`${base}/json/version`).then(
-        (r) => r.ok,
-        () => false,
-      )
-    )
-      break;
-    await sleep(250);
+  const deadline = started + (mode === 'integrity-probe' ? 6000 : 75_000);
+  attachedEndpoint = undefined;
+  while (Date.now() < deadline && !attachedEndpoint) {
+    if (active.exitCode !== null)
+      throw new Error(`App exited before WebView startup (code ${active.exitCode})`);
+    for (const record of markers()) {
+      if (stale.has(record.pathname)) continue;
+      for (const hostname of ['127.0.0.1', '::1']) {
+        if (await reachable(record, hostname)) {
+          attachedEndpoint = { ...record, hostname };
+          break;
+        }
+      }
+      if (attachedEndpoint) break;
+    }
+    if (!attachedEndpoint) await sleep(120);
   }
-  browser = await chromium.connectOverCDP(base);
+  if (!observed || !attachedEndpoint) observeWebview(attachedEndpoint, started);
+  if (mode === 'integrity-probe') return null;
+  if (!attachedEndpoint)
+    throw new Error(
+      'Installed process did not publish a reachable, fresh WebView2 endpoint inside the isolated profile.',
+    );
+  const address = attachedEndpoint.hostname === '::1' ? '[::1]' : '127.0.0.1';
+  browser = await chromium.connectOverCDP(
+    `ws://${address}:${attachedEndpoint.port}${attachedEndpoint.pathname}`,
+  );
   const page = browser.contexts()[0].pages()[0];
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   expect(new URL(page.url()).origin).toBe('http://tauri.localhost');
@@ -81,7 +189,7 @@ async function stop() {
   if (active && active.exitCode === null && !active.signalCode) {
     const done = once(active, 'exit');
     const closed = execFileSync(
-      'powershell.exe',
+      testShell,
       ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${active.pid}).CloseMainWindow()`],
       { encoding: 'utf8' },
     ).trim();
@@ -99,7 +207,17 @@ async function stop() {
     if (active.signalCode) throw new Error('Desktop process did not close normally');
   }
   active = undefined;
-  await sleep(650);
+  if (attachedEndpoint) {
+    const deadline = Date.now() + 10_000;
+    while (await reachable(attachedEndpoint, attachedEndpoint.hostname)) {
+      if (Date.now() >= deadline)
+        throw new Error(
+          'The previous WebView2 instance retained the test profile after normal app shutdown.',
+        );
+      await sleep(150);
+    }
+    attachedEndpoint = undefined;
+  }
 }
 const goto = (page, route) =>
   page.evaluate((path) => {
@@ -120,7 +238,7 @@ async function installed() {
   await expect(fresh.locator('main [role=status]')).toBeVisible();
   check('installed startup, Persian, restart persistence, diagnostics and closed account gate');
   // Resize only this launched top-level window, without enabling a Tauri window-management capability.
-  execFileSync('powershell.exe', [
+  execFileSync(testShell, [
     '-NoProfile',
     '-NonInteractive',
     '-Command',
@@ -146,7 +264,7 @@ async function installed() {
   await play([0, 1, 0, 1, 0, 1, 0]);
   await expect(status).toHaveText('Player 1 wins!');
   await fresh.emulateMedia({ reducedMotion: 'reduce' });
-  await fresh.screenshot({ path: join(root, 'docs', 'release', 'installed-windows-board.png') });
+  await fresh.screenshot({ path: join(root, '.cache', 'installed-windows-board.png') });
   await fresh.getByRole('button', { name: 'Play again' }).click();
   await play([
     0, 1, 0, 1, 0, 1, 2, 3, 2, 3, 2, 3, 4, 5, 4, 5, 4, 5, 6, 6, 6, 6, 6, 6, 1, 0, 1, 0, 1, 0, 3, 2, 3, 2, 3,
@@ -169,8 +287,13 @@ async function installed() {
   await expect(status).toHaveText('You resigned.');
   await fresh.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(fresh.getByRole('heading', { name: 'Featured', exact: true })).toBeVisible();
-  // The desktop build has no game server configured, so it must not offer online play.
-  await expect(fresh.getByTestId('nav-online')).toHaveCount(0);
+  // Connecting is opt-in: no server prefilled, no remote credentials solicited in the privileged shell.
+  await fresh.getByTestId('nav-online').click();
+  await expect(fresh.locator('input[name=origin]')).toHaveValue('');
+  await expect(fresh.locator('input[type=password]')).toHaveCount(0);
+  await fresh.locator('input[name=origin]').fill('http://example.invalid');
+  await fresh.getByRole('button', { name: 'Open server window' }).click();
+  await expect(fresh.getByRole('status')).toContainText('Use an HTTPS origin');
   await fresh.getByTestId('nav-games').click();
   await expect(fresh.locator('[data-testid^="game-card-"]')).toHaveCount(30);
   await fresh.getByTestId('catalog-search').fill('backgammon');
@@ -195,7 +318,9 @@ async function installed() {
     await fresh.getByTestId('exit-game').click();
     await expect(fresh.getByTestId('start-game')).toBeVisible();
   }
-  check('catalog of 30 games, search, no online entry without a server, and eleven more games launched');
+  check(
+    'catalog of 30 games, search, opt-in server picker with no default host, and eleven more games launched',
+  );
   await goto(fresh, '/');
   await fresh.context().setOffline(true);
   await expect(fresh.getByRole('status').filter({ hasText: 'You are offline' })).toBeVisible();
@@ -349,7 +474,8 @@ async function upgradeAfter() {
   );
 }
 try {
-  if (mode === 'lab') await lab();
+  if (mode === 'integrity-probe') await launch();
+  else if (mode === 'lab') await lab();
   else if (mode === 'upgrade-before') await upgradeBefore();
   else if (mode === 'upgrade-after') await upgradeAfter();
   else await installed();

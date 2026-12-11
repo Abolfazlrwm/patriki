@@ -15,6 +15,7 @@ export function HomeScreen({
   accounts,
   online,
   availability,
+  operatorRequired = false,
   useRecent,
   useProgress,
 }: {
@@ -23,6 +24,7 @@ export function HomeScreen({
   /** Whether this device currently has a network connection. */
   readonly online: boolean;
   readonly availability: ModeAvailability;
+  readonly operatorRequired?: boolean;
   readonly useRecent: RecentHook;
   readonly useProgress: ProgressHook;
 }) {
@@ -78,7 +80,9 @@ export function HomeScreen({
         {availability.online ? (
           <Card className="space-y-2" data-testid="home-online">
             <h2 className="text-lg font-bold">{t('online.title')}</h2>
-            <p className="text-muted-foreground">{t('home.online.ready', { count: onlineGames })}</p>
+            <p className="text-muted-foreground">
+              {operatorRequired ? t('home.online.operator') : t('home.online.ready', { count: onlineGames })}
+            </p>
             <a
               href={hrefOf({ name: 'online', gameId: null })}
               className={`${link} bg-primary text-primary-foreground`}

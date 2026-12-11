@@ -80,8 +80,16 @@ function Assert-Contents {
   if ($info.ProductVersion -ne $version -or $info.FileVersion -ne $version -or $info.ProductName -ne 'patriki' -or $info.CompanyName -ne 'patriki contributors') { throw 'Unexpected executable version metadata.' }
   if ($Shortcuts) {
     if (!(Test-Path -LiteralPath $shortcut)) { throw 'Start Menu shortcut missing.' }
-    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
-    if ($link.TargetPath -ne (Join-Path $Target 'patriki-desktop.exe')) { throw "Shortcut points to $($link.TargetPath)" }
+    # WScript.Shell can return an ANSI rendering of a valid Unicode target. Ask the
+    # Windows shell for its own resolved path; a lossy or nonexistent target still fails.
+    $shell = New-Object -ComObject Shell.Application
+    $folder = $shell.NameSpace([IO.Path]::GetDirectoryName($shortcut))
+    $item = $folder.ParseName([IO.Path]::GetFileName($shortcut))
+    if (!$item -or !$item.IsLink) { throw 'Start Menu entry is not a shell link.' }
+    $resolvedTarget = $item.GetLink.Path
+    if (!$resolvedTarget -or $resolvedTarget -ne (Join-Path $Target 'patriki-desktop.exe') -or !(Test-Path -LiteralPath $resolvedTarget -PathType Leaf)) {
+      throw 'Windows shell did not resolve the Start Menu link to the installed executable.'
+    }
   }
 }
 
@@ -112,11 +120,50 @@ function Uninstall-Copy {
   Write-Output 'PASS uninstall removed the application, its registration and shortcut and kept user app data'
 }
 
-$upgradeProfile = "$root\.cache\windows-profile-upgrade"
+# Preserve the current user's saved install location. Only the default value written by
+# this test may be undone; never replace an unrelated concurrent change or delete sibling values.
+$locationKeyName = 'Software\patriki contributors\patriki'
+$previousKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($locationKeyName, $false)
+$hadLocationKey = $null -ne $previousKey
+$hadDefault = $false
+if ($hadLocationKey) {
+  try {
+    $hadDefault = $previousKey.GetValueNames() -contains ''
+    if ($hadDefault) {
+      $savedDefault = $previousKey.GetValue('', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+      $savedKind = $previousKey.GetValueKind('')
+    }
+  } finally { $previousKey.Dispose() }
+}
+function Restore-TestLocation {
+  $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($locationKeyName, $true)
+  if (!$key) {
+    if ($hadLocationKey) { throw 'Pre-existing installer location key disappeared; restoration not confirmed.' }
+    return
+  }
+  $removeEmpty = $false
+  try {
+    $value = $key.GetValue('', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    if ($value -eq $Target -or ($null -eq $value -and $hadDefault)) {
+      if ($hadDefault) { $key.SetValue('', $savedDefault, $savedKind) }
+      else { $key.DeleteValue('', $false) }
+    }
+    $defaultExists = $key.GetValueNames() -contains ''
+    if ($defaultExists -ne $hadDefault) { throw 'Installer default value presence differs after cleanup.' }
+    if ($hadDefault -and ($key.GetValue('', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ne $savedDefault -or $key.GetValueKind('') -ne $savedKind)) {
+      throw 'Installer location changed unexpectedly; unrelated value left untouched.'
+    }
+    $removeEmpty = !$hadLocationKey -and $key.GetValueNames().Length -eq 0 -and $key.GetSubKeyNames().Length -eq 0
+  } finally { $key.Dispose() }
+  if ($removeEmpty) { [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKey($locationKeyName, $false) }
+  Write-Output 'PASS pre-test NSIS default value and type restored'
+}
+$upgradeProfile = Join-Path "$root\.cache" ('windows-profile-upgrade-' + [Guid]::NewGuid().ToString('N'))
+$createdUpgradeProfile = $false
 try {
   if ($Upgrade) {
-    if (Test-Path -LiteralPath $upgradeProfile) { Remove-Item -LiteralPath $upgradeProfile -Recurse -Force }
     New-Item -ItemType Directory -Path $upgradeProfile | Out-Null
+    $createdUpgradeProfile = $true
     $env:PATRIKI_UPGRADE_PROFILE = $upgradeProfile
     $env:PATRIKI_OLD_VERSION = $OldVersion
     Install-Copy $OldInstaller $OldVersion
@@ -148,6 +195,12 @@ try {
   }
 } finally {
   # Only run the uninstaller we installed into our previously nonexistent test directory.
-  Uninstall-Copy
-  if (Test-Path -LiteralPath $upgradeProfile) { Remove-Item -LiteralPath $upgradeProfile -Recurse -Force }
+  try {
+    Uninstall-Copy
+  } finally {
+    Restore-TestLocation
+    if ($createdUpgradeProfile -and (Test-Path -LiteralPath $upgradeProfile)) {
+      Remove-Item -LiteralPath $upgradeProfile -Recurse -Force
+    }
+  }
 }

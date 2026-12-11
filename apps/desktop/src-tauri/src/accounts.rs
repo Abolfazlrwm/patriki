@@ -38,6 +38,8 @@ pub async fn account_request(
         "register" => ("register", &["email", "password", "displayName"]),
         "forgot" => ("password/forgot", &["email"]),
         "reset" => ("password/reset", &["code", "password"]),
+        "verify" => ("email/verify", &["code", "password"]),
+        "resend" => ("email/request", &["email"]),
         "resume" => ("session/refresh", &[]),
         "logout" => ("session/logout", &[]),
         "revokeAll" => ("session/revoke-all", &[]),

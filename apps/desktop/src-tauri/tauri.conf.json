@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "patriki",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "identifier": "io.github.abolfazlrwm.patriki",
   "build": {
     "frontendDist": "../frontend-dist",
@@ -42,7 +42,7 @@
     "category": "BoardGame",
     "publisher": "patriki contributors",
     "shortDescription": "30 board, card, puzzle and arcade games, offline against the computer or with friends on this device.",
-    "longDescription": "patriki is an open-source social gaming platform in Persian and English. This Windows build includes 30 games, played offline against the computer (four levels) or with other players on the same device. Online play and accounts are not enabled in this build.",
+    "longDescription": "patriki is an open-source social gaming platform in Persian and English. This Windows build includes 30 games, played offline against the computer (four levels) or with other players on the same device. Online play requires a trusted HTTPS Patriki server supplied by the player; no public service is configured.",
     "copyright": "Copyright 2026 the patriki contributors. Licensed under the Apache License 2.0.",
     "license": "Apache-2.0",
     "licenseFile": "../../../LICENSE",

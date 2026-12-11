@@ -1,6 +1,6 @@
 {
   "name": "@patriki/game-nim",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "license": "Apache-2.0",
   "description": "Nim: engine, AI, strings and renderer.",

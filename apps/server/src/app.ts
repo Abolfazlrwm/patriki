@@ -47,6 +47,7 @@ export async function createApp(
   });
   app.useBodyParser('json', { limit: HTTP_BODY_LIMIT });
   app.disable('x-powered-by');
+  if (config.trustedProxyIps.length) app.set('trust proxy', [...config.trustedProxyIps]);
   app.use(
     helmet({
       // An API serves no HTML: forbid everything a browser could do with a response.

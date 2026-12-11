@@ -4,6 +4,7 @@ import type { Direction } from '@patriki/i18n';
 import { Badge, Button, Card, Spinner } from '@patriki/ui';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { gameModules } from '../games/registry.generated';
+import { WatchPanel } from './WatchPanel';
 import { useGameModule } from '../games/useGameModule';
 import { apiRequest, type OnlineIdentity, type RoomJoin, type RoomView } from '../online/api';
 import { useOnlineSession, type ConnectionStatus } from '../online/useOnlineSession';
@@ -22,6 +23,7 @@ interface OnlineScreenProps {
 
 const ERROR_KEYS: Readonly<Record<string, string>> = {
   'room.not-found': 'online.error.roomNotFound',
+  'room.watch-consent': 'watch.consentNeeded',
   'room.full': 'online.error.roomFull',
   'room.code-invalid': 'online.error.codeInvalid',
   'game.not-found': 'online.error.gameUnavailable',
@@ -36,6 +38,43 @@ export function OnlineScreen(props: OnlineScreenProps) {
   const { t } = props;
   const [identity, setIdentity] = useState<OnlineIdentity | null>(null);
   const [room, setRoom] = useState<RoomJoin | null>(null);
+  useEffect(() => {
+    if (identity?.kind !== 'account' || !identity.expiresAt) return;
+    let live = true;
+    const beat = () => {
+      if (document.visibilityState === 'visible')
+        void apiRequest('/social/heartbeat', { token: identity.token, body: {} }).catch(() => undefined);
+    };
+    beat();
+    const heart = window.setInterval(beat, 30_000);
+    const timer = window.setTimeout(
+      () => {
+        void resumeAccount().then(
+          (s) => {
+            if (!live) return;
+            if (s.body?.token && s.body.userId === identity.userId)
+              setIdentity({ ...identity, token: s.body.token, expiresAt: s.body.expiresAt });
+            else {
+              setRoom(null);
+              setIdentity(null);
+            }
+          },
+          () => {
+            if (live) {
+              setRoom(null);
+              setIdentity(null);
+            }
+          },
+        );
+      },
+      Math.max(1000, identity.expiresAt - Date.now() - 45_000),
+    );
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+      window.clearInterval(heart);
+    };
+  }, [identity]);
   if (!identity) return <SignIn t={t} onReady={setIdentity} />;
   if (!room)
     return <Lobby {...props} identity={identity} onRoom={setRoom} onSignOut={() => setIdentity(null)} />;
@@ -57,6 +96,14 @@ function Header({ t, identity }: { readonly t: Translate; readonly identity?: On
   );
 }
 
+async function resumeAccount() {
+  const refresh = () =>
+    apiRequest<{ token: string; userId: string; expiresAt: number }>('/auth/session/refresh', {
+      method: 'POST',
+    });
+  return navigator.locks ? navigator.locks.request('patriki-auth-session', refresh) : refresh();
+}
+
 function SignIn({
   t,
   onReady,
@@ -72,11 +119,7 @@ function SignIn({
     setBusy(true);
     setMessage(null);
     try {
-      const refresh = () => apiRequest<{ token: string }>('/auth/session/refresh', { method: 'POST' });
-      // Cooperating tabs must not rotate the same single-use cookie concurrently (see AccountScreen).
-      const session = navigator.locks
-        ? await navigator.locks.request('patriki-auth-session', refresh)
-        : await refresh();
+      const session = await resumeAccount();
       if (!session.body?.token) {
         setMessage(
           session.status === 401 || session.status === 400
@@ -86,7 +129,17 @@ function SignIn({
         return;
       }
       const me = await apiRequest<{ displayName: string }>('/users/me', { token: session.body.token });
-      onReady({ token: session.body.token, displayName: me.body?.displayName ?? '', kind: 'account' });
+      if (!me.body) {
+        setMessage('online.error.signIn');
+        return;
+      }
+      onReady({
+        token: session.body.token,
+        expiresAt: session.body.expiresAt,
+        userId: session.body.userId,
+        displayName: me.body.displayName,
+        kind: 'account',
+      });
     } catch {
       setMessage('online.error.server');
     } finally {
@@ -173,6 +226,10 @@ function SignIn({
 
 function Lobby({
   t,
+  locale,
+  direction,
+  theme,
+  reducedMotion,
   gameId,
   identity,
   onRoom,
@@ -186,6 +243,9 @@ function Lobby({
   const [selected, setSelected] = useState<string | null>(gameId);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [visibility, setVisibility] = useState('private');
+  const [watchConsent, setWatchConsent] = useState(false);
+  const [manualStart, setManualStart] = useState(false);
   const codeId = useId();
   const gameSelectId = useId();
 
@@ -223,7 +283,12 @@ function Lobby({
     try {
       const result = await apiRequest<RoomJoin>('/rooms', {
         token: identity.token,
-        body: { gameId: selected },
+        body: {
+          gameId: selected,
+          visibility,
+          manualStart,
+          spectators: visibility === 'public' && selected === 'connect-four' && watchConsent,
+        },
       });
       if (result.body) onRoom(result.body);
       else setMessage(errorKey(result.error));
@@ -236,12 +301,16 @@ function Lobby({
 
   async function join(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const field = new FormData(event.currentTarget).get('code');
+    const fields = new FormData(event.currentTarget);
+    const field = fields.get('code');
     const code = typeof field === 'string' ? field : '';
     setBusy(true);
     setMessage(null);
     try {
-      const result = await apiRequest<RoomJoin>('/rooms/join', { token: identity.token, body: { code } });
+      const result = await apiRequest<RoomJoin>('/rooms/join', {
+        token: identity.token,
+        body: { code, spectators: fields.has('watchConsent') },
+      });
       if (result.body) onRoom(result.body);
       else setMessage(errorKey(result.error));
     } catch {
@@ -276,6 +345,38 @@ function Lobby({
                 </option>
               ))}
             </select>
+            <label className="block">
+              {t('rooms.visibility')}
+              <select
+                className="ms-2 rounded-ui border border-input bg-surface p-2"
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value)}
+              >
+                {['private', 'public', ...(identity.kind === 'account' ? ['invite'] : [])].map((v) => (
+                  <option key={v} value={v}>
+                    {t(`rooms.${v}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <input
+                type="checkbox"
+                checked={manualStart}
+                onChange={(e) => setManualStart(e.target.checked)}
+              />{' '}
+              {t('rooms.manual')}
+            </label>
+            {identity.kind === 'account' && selected === 'connect-four' && visibility === 'public' && (
+              <label className="block">
+                <input
+                  type="checkbox"
+                  checked={watchConsent}
+                  onChange={(event) => setWatchConsent(event.target.checked)}
+                />{' '}
+                {t('watch.consent')}
+              </label>
+            )}
             <Button onClick={() => void create()} disabled={busy || !selected} data-testid="online-create">
               {t('online.create.button')}
             </Button>
@@ -298,6 +399,11 @@ function Lobby({
                 data-testid="online-code"
                 className="min-h-11 w-full rounded-ui border border-input bg-surface px-3 font-mono text-lg tracking-widest text-foreground"
               />
+              {identity.kind === 'account' && (
+                <label className="block">
+                  <input type="checkbox" name="watchConsent" /> {t('watch.joinConsent')}
+                </label>
+              )}
               <Button type="submit" disabled={busy} data-testid="online-join">
                 {t('online.join.button')}
               </Button>
@@ -310,10 +416,228 @@ function Lobby({
           {t(message)}
         </p>
       )}
+      {identity.kind === 'account' && (
+        <QueuePanel t={t} token={identity.token} gameId={selected} onRoom={onRoom} />
+      )}
+      {identity.kind === 'account' && (
+        <WatchPanel
+          t={t}
+          token={identity.token}
+          locale={locale}
+          direction={direction}
+          theme={theme}
+          reducedMotion={reducedMotion}
+        />
+      )}
+      <RoomBrowser key={selected} t={t} token={identity.token} gameId={selected} onRoom={onRoom} />
       <Button variant="ghost" onClick={onSignOut}>
         {t('online.signOut')}
       </Button>
     </div>
+  );
+}
+
+function QueuePanel({
+  t,
+  token,
+  gameId,
+  onRoom,
+}: {
+  t: Translate;
+  token: string;
+  gameId: string | null;
+  onRoom: (room: RoomJoin) => void;
+}) {
+  const [waiting, setWaiting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  type Receipt = { state: 'idle' | 'waiting' | 'matched'; room?: RoomJoin };
+  useEffect(() => {
+    if (!waiting) return;
+    let live = true;
+    const tick = async () => {
+      try {
+        const r = await apiRequest<Receipt>('/matchmaking/poll', { method: 'POST', token });
+        if (!live) return;
+        if (r.body?.room) onRoom(r.body.room);
+        else if (r.body?.state === 'idle') {
+          setWaiting(false);
+          setProblem('queue.expired');
+        } else if (!r.body) setProblem('online.error.unreachable');
+      } catch {
+        if (live) setProblem('online.error.unreachable');
+      }
+    };
+    const timer = window.setInterval(() => void tick(), 2500);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [waiting, onRoom, token]);
+  async function command(rated: boolean, cancel = false) {
+    if (!gameId || busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const r = await apiRequest<Receipt>(cancel ? '/matchmaking/cancel' : '/matchmaking', {
+        token,
+        method: 'POST',
+        ...(cancel ? {} : { body: { gameId, rated } }),
+      });
+      if (r.body?.room) onRoom(r.body.room);
+      else if (r.body) setWaiting(r.body.state === 'waiting');
+      else setProblem(r.status === 403 ? 'queue.verify' : 'queue.busy');
+    } catch {
+      setProblem('online.error.unreachable');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card className="space-y-2">
+      <h2 className="text-xl font-bold">{t('queue.title')}</h2>
+      {waiting ? (
+        <>
+          <p>{t('queue.waiting')}</p>
+          <Button disabled={busy} onClick={() => void command(false, true)}>
+            {t('queue.cancel')}
+          </Button>
+        </>
+      ) : (
+        <>
+          <Button disabled={!gameId || busy} onClick={() => void command(false)}>
+            {t('queue.casual')}
+          </Button>{' '}
+          {gameId === 'connect-four' && (
+            <Button disabled={busy} onClick={() => void command(true)}>
+              {t('queue.rated')}
+            </Button>
+          )}
+        </>
+      )}
+      {problem && <p role="alert">{t(problem)}</p>}
+    </Card>
+  );
+}
+
+function RoomBrowser({
+  t,
+  token,
+  gameId,
+  onRoom,
+}: {
+  t: Translate;
+  token: string;
+  gameId: string | null;
+  onRoom: (room: RoomJoin) => void;
+}) {
+  type Listing = {
+    spectators: boolean;
+    roomId: string;
+    gameId: string;
+    code: string;
+    maxPlayers: number;
+    players: number;
+  };
+  const [publicRooms, setPublicRooms] = useState<Listing[]>([]);
+  const [mine, setMine] = useState<(RoomJoin & { gameId: string })[]>([]);
+  const [invites, setInvites] = useState<{ id: string; gameId: string; code: string }[]>([]);
+  const [after, setAfter] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [next, setNext] = useState<string | null>(null);
+  const [problem, setProblem] = useState(false);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let live = true;
+    const params = new URLSearchParams({ limit: '10' });
+    if (after) params.set('after', after);
+    if (gameId) params.set('gameId', gameId);
+    Promise.all([
+      apiRequest<{ rooms: Listing[]; next: string | null }>(`/rooms?${params}`, { token }),
+      apiRequest<{ rooms: typeof mine; invites: typeof invites }>('/rooms/mine', { token }),
+    ]).then(
+      ([list, own]) => {
+        if (!live) return;
+        setProblem(!list.body || !own.body);
+        setPublicRooms(list.body?.rooms ?? []);
+        setNext(list.body?.next ?? null);
+        setMine(own.body?.rooms ?? []);
+        setInvites(own.body?.invites ?? []);
+        setLoading(false);
+      },
+      () => {
+        if (live) {
+          setProblem(true);
+          setLoading(false);
+        }
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [token, gameId, after, revision]);
+  async function join(code: string, spectators = false) {
+    try {
+      const result = await apiRequest<RoomJoin>('/rooms/join', { token, body: { code, spectators } });
+      if (result.body) onRoom(result.body);
+      else setProblem(true);
+    } catch {
+      setProblem(true);
+    }
+  }
+  return (
+    <Card className="space-y-2">
+      <h2 className="text-xl font-bold">{t('rooms.browse')}</h2>
+      <Button
+        onClick={() => {
+          setLoading(true);
+          setAfter(null);
+          setRevision((v) => v + 1);
+        }}
+      >
+        {t('social.retry')}
+      </Button>
+      {loading ? (
+        <p>{t('status.loading')}</p>
+      ) : problem ? (
+        <p role="alert">{t('online.error.server')}</p>
+      ) : (
+        <>
+          {!publicRooms.length && <p>{t('rooms.empty')}</p>}
+          {publicRooms.map((r) => (
+            <p key={r.roomId}>
+              {t(`${r.gameId}.name`)} · <bdi>{r.code}</bdi> ·{' '}
+              {t('online.lobby.players', { count: r.players, max: r.maxPlayers })}{' '}
+              <Button disabled={r.players >= r.maxPlayers} onClick={() => void join(r.code, r.spectators)}>
+                {t(r.spectators ? 'watch.join' : 'online.join.button')}
+              </Button>
+            </p>
+          ))}
+          {next && (
+            <Button
+              onClick={() => {
+                setLoading(true);
+                setAfter(next);
+              }}
+            >
+              {t('rooms.next')}
+            </Button>
+          )}
+          {mine.length > 0 && <h3>{t('rooms.mine')}</h3>}
+          {mine.map((r) => (
+            <Button key={r.roomId} onClick={() => onRoom(r)}>
+              {t(`${r.gameId}.name`)} · <bdi>{r.code}</bdi>
+            </Button>
+          ))}
+          {invites.length > 0 && <h3>{t('rooms.invitations')}</h3>}
+          {invites.map((r) => (
+            <Button key={r.id} onClick={() => void join(r.code)}>
+              {t(`${r.gameId}.name`)} · <bdi>{r.code}</bdi>
+            </Button>
+          ))}
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -330,6 +654,19 @@ function RoomScreen(
   const [sessionId, setSessionId] = useState<string | null>(room.sessionId);
   const [message, setMessage] = useState<string | null>(null);
 
+  const [inviteName, setInviteName] = useState('');
+  const control = async (body: Record<string, unknown>) => {
+    try {
+      const result = await apiRequest(`/rooms/${room.roomId}/control`, { token: identity.token, body });
+      if (result.status !== 204) setMessage('rooms.controlFailed');
+      else {
+        const refreshed = await apiRequest<RoomView>(`/rooms/${room.roomId}`, { token: identity.token });
+        if (refreshed.body) setView(refreshed.body);
+      }
+    } catch {
+      setMessage('online.error.unreachable');
+    }
+  };
   const haveView = view !== null;
   useEffect(() => {
     // Poll until the game has started and the room (its game id) is known.
@@ -387,12 +724,12 @@ function RoomScreen(
             data-testid="online-room-code"
             className="rounded-ui bg-surface-raised px-4 py-2 font-mono text-3xl font-extrabold tracking-widest"
           >
-            {room.code}
+            {view?.code ?? room.code}
           </output>
           <Button
             variant="secondary"
             onClick={() => {
-              void navigator.clipboard?.writeText(room.code);
+              void navigator.clipboard?.writeText(view?.code ?? room.code);
             }}
           >
             {t('online.lobby.copy')}
@@ -403,9 +740,70 @@ function RoomScreen(
         </h3>
         <ul className="space-y-1" data-testid="online-members">
           {(view?.members ?? []).map((member) => (
-            <li key={member.seat}>{member.displayName}</li>
+            <li key={member.seat}>
+              <bdi>{member.displayName}</bdi>{' '}
+              {view?.manualStart && t(member.ready ? 'rooms.ready' : 'rooms.notReady')}
+              {view?.isHost && !member.self && (
+                <>
+                  <Button onClick={() => void control({ type: 'transfer', peer: member.userId })}>
+                    {t('rooms.transfer')}
+                  </Button>{' '}
+                  <Button onClick={() => void control({ type: 'kick', peer: member.userId })}>
+                    {t('rooms.kick')}
+                  </Button>
+                </>
+              )}
+            </li>
           ))}
         </ul>
+        {view?.manualStart && (
+          <>
+            <Button
+              onClick={() => void control({ type: 'ready', ready: !view.members.find((m) => m.self)?.ready })}
+            >
+              {t(view.members.find((m) => m.self)?.ready ? 'rooms.notReady' : 'rooms.ready')}
+            </Button>
+            {view.isHost && (
+              <Button
+                disabled={view.members.length !== view.maxPlayers || !view.members.every((m) => m.ready)}
+                onClick={() => void control({ type: 'start' })}
+              >
+                {t('rooms.start')}
+              </Button>
+            )}
+          </>
+        )}
+        {view?.isHost && identity.kind === 'account' && (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void (async () => {
+                try {
+                  const result = await apiRequest<{ userId: string }>(
+                    `/social/profiles/${encodeURIComponent(inviteName)}`,
+                    { token: identity.token },
+                  );
+                  if (result.body) await control({ type: 'invite', peer: result.body.userId });
+                  else setMessage('social.missing');
+                } catch {
+                  setMessage('online.error.unreachable');
+                }
+              })();
+            }}
+          >
+            <label>
+              {t('social.username')}{' '}
+              <input
+                value={inviteName}
+                dir="ltr"
+                required
+                maxLength={24}
+                onChange={(e) => setInviteName(e.target.value)}
+              />
+            </label>
+            <Button type="submit">{t('rooms.inviteFriend')}</Button>
+          </form>
+        )}
         <p role="status" className="text-muted-foreground">
           {t('online.lobby.waiting')}
         </p>

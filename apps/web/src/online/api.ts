@@ -37,6 +37,8 @@ export async function apiRequest<T>(
 export interface OnlineIdentity {
   readonly token: string;
   readonly displayName: string;
+  readonly expiresAt?: number;
+  readonly userId?: string;
   readonly kind: 'account' | 'guest';
 }
 
@@ -53,6 +55,15 @@ export interface RoomView {
   readonly gameId: string;
   readonly status: 'open' | 'in_game' | 'closed';
   readonly maxPlayers: number;
-  readonly members: readonly { readonly seat: number; readonly displayName: string }[];
+  readonly isHost: boolean;
+  readonly manualStart: boolean;
+  readonly visibility: 'private' | 'public' | 'invite';
+  readonly members: readonly {
+    readonly seat: number;
+    readonly userId: string;
+    readonly displayName: string;
+    readonly ready: boolean;
+    readonly self: boolean;
+  }[];
   readonly session: { readonly id: string; readonly status: string } | null;
 }

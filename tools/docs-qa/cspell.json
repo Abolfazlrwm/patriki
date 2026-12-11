@@ -9,6 +9,11 @@
     "\\b[0-9a-f]{7,40}\\b"
   ],
   "words": [
+    "freecell",
+    "hostable",
+    "multigame",
+    "reauthentication",
+    "transactionally",
     "acks",
     "anar",
     "anonymization",
