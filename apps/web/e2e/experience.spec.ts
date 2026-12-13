@@ -1,0 +1,217 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+
+test.use({ trace: 'off', locale: 'en-US' });
+
+async function playFour(page: Page) {
+  await page.goto('/#/play/connect-four');
+  await page.getByRole('radio').nth(1).click();
+  await page.getByTestId('start-game').click();
+  await expect(page.getByTestId('game-status')).toBeVisible();
+}
+
+test('music and motion preferences survive reload; system motion wins; active game actions never wait for a transition', async ({
+  page,
+}) => {
+  await page.goto('/#/settings');
+  await page.getByLabel('Background music', { exact: true }).check();
+  const master = page.getByRole('slider', { name: 'Master volume' });
+  await master.press('Home');
+  await master.press('ArrowRight');
+  await page.getByLabel('Mute all audio', { exact: true }).check();
+  await page.getByLabel('Decorative animations', { exact: true }).uncheck();
+  await page.getByRole('radio', { name: 'Ocean', exact: true }).click();
+  await page.reload();
+  await expect(master).toHaveValue('1');
+  await expect(page.getByLabel('Background music', { exact: true })).toBeChecked();
+  await expect(page.getByLabel('Mute all audio', { exact: true })).toBeChecked();
+  await expect(page.locator('html')).toHaveAttribute('data-finish', 'ocean');
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByLabel('Decorative animations', { exact: true }).check();
+  await playFour(page);
+  await page.locator('button[data-column="3"]').click();
+  await expect(page.getByTestId('disc-0-3')).toHaveCount(1);
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+  expect(await page.getByTestId('disc-0-3').evaluate((node) => node.getAnimations().length)).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'on');
+  // Pause only a decorative effect in this context. The game is not allowed to wait for it.
+  await page.evaluate(() => {
+    const native = Element.prototype.animate;
+    Element.prototype.animate = function (...args: Parameters<Element['animate']>) {
+      const animation = native.apply(this, args);
+      if (this.getAttribute('data-testid') === 'disc-0-4') animation.pause();
+      return animation;
+    };
+  });
+  await page.locator('button[data-column="4"]').click();
+  await expect
+    .poll(() =>
+      page
+        .getByTestId('disc-0-4')
+        .evaluate((node) => node.getAnimations().some((a) => a.playState === 'paused')),
+    )
+    .toBe(true);
+  await page.locator('button[data-column="3"]').click();
+  await expect(page.getByTestId('disc-1-3')).toHaveAttribute('data-seat', '0');
+  await expect.poll(() => page.locator('.board-ornament').count()).toBe(0);
+  await expect
+    .poll(() => page.getByTestId('disc-0-4').evaluate((node) => node.getAnimations().length))
+    .toBe(0);
+  await page.getByTestId('exit-game').click();
+  await page.getByTestId('nav-games').click();
+  await expect(page.locator('[data-game-surface]')).toHaveCount(0);
+  await expect(page.locator('.screen-enter')).toHaveCount(1);
+  await expect
+    .poll(() =>
+      page
+        .locator('.screen-enter')
+        .evaluate((node) => node.getAnimations().filter((a) => a.playState === 'running').length),
+    )
+    .toBe(0);
+});
+
+test('Persian compact picker remains visible, restores focus, displays all local art and does not advance the board', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await playFour(page);
+  await page.getByRole('button', { name: 'فارسی', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  const quick = page.getByRole('button', { name: 'واکنش‌های سریع', exact: true });
+  await quick.click();
+  const panel = page.getByRole('dialog');
+  await expect(panel).toBeVisible();
+  const bounds = await panel.boundingBox();
+  expect(bounds).not.toBeNull();
+  if (!bounds) throw new Error('No reaction dialog');
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.y).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(844);
+  await page.keyboard.press('Escape');
+  await expect(quick).toBeFocused();
+  await quick.click();
+  await panel.getByRole('button', { name: 'استیکرهای ناری', exact: true }).click();
+  await expect(panel.locator('svg[data-sticker]')).toHaveCount(28);
+  await panel.getByRole('button', { name: 'بازی خوبی بود', exact: true }).click();
+  await expect(page.locator('.reaction-flash [data-sticker="good-game"]')).toBeVisible();
+  await expect(page.locator('[data-testid^="disc-"]')).toHaveCount(0);
+  await expect(page.locator('.reaction-flash')).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
+    .toBeLessThanOrEqual(0);
+});
+
+test('two accepted friends exchange emoji, stickers and reactions in their own feed and a live room', async ({
+  browser,
+  baseURL,
+}) => {
+  test.skip(process.env['TEST_AUTH_E2E'] !== 'true', 'Requires the live services fixture.');
+  test.setTimeout(100_000);
+  if (!baseURL) throw new Error('Missing loopback preview');
+  const origin = new URL(baseURL).origin;
+  const contexts: BrowserContext[] = [];
+  async function player(displayName: string) {
+    const context = await browser.newContext({ baseURL: origin, locale: 'en-US' });
+    contexts.push(context);
+    const email = `${randomUUID()}@example.invalid`,
+      password = randomUUID();
+    const headers = { 'x-patriki-client': 'web' };
+    const creation = await context.request.post('/api/auth/register', {
+      headers,
+      data: { displayName, email, password },
+    });
+    expect(creation.status()).toBe(202);
+    const page = await context.newPage();
+    await page.goto('/#/account');
+    await page.getByLabel('Email address').fill(email);
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    const response = page.waitForResponse(
+      (r) => r.url().endsWith('/api/auth/login') && r.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    const signed = await response;
+    expect(signed.status()).toBe(200);
+    const identity: unknown = await signed.json();
+    if (
+      !identity ||
+      typeof identity !== 'object' ||
+      !('token' in identity) ||
+      typeof identity.token !== 'string' ||
+      !('userId' in identity) ||
+      typeof identity.userId !== 'string'
+    )
+      throw new Error('No authorized test identity');
+    const authorized = { ...headers, authorization: `Bearer ${identity.token}` };
+    const prefs = await context.request.post('/api/social/me', {
+      headers: authorized,
+      data: { username: `u${randomUUID().slice(0, 9).replace('-', '')}`, discoverable: true },
+    });
+    expect(prefs.status()).toBe(200);
+    return {
+      page,
+      id: identity.userId,
+      friend: async (peer: string, action: 'request' | 'accept') => {
+        const result = await context.request.post('/api/social/friends', {
+          headers: authorized,
+          data: { peer, action },
+        });
+        expect(result.status()).toBe(204);
+      },
+    };
+  }
+  try {
+    const a = await player('Mina'),
+      b = await player('Kian');
+    await a.friend(b.id, 'request');
+    await b.friend(a.id, 'accept');
+    for (const [page, name] of [
+      [a.page, 'Kian'],
+      [b.page, 'Mina'],
+    ] as const) {
+      await page.getByRole('button', { name: 'Profile and friends', exact: true }).click();
+      await page
+        .getByRole('region', { name: 'Chat', exact: true })
+        .getByRole('button', { name, exact: true })
+        .click();
+    }
+    await a.page.getByLabel('Message', { exact: true }).fill('درود ');
+    await a.page.getByRole('button', { name: 'Add emoji or sticker' }).click();
+    await a.page.getByRole('dialog').getByRole('button', { name: 'Smile', exact: true }).click();
+    await a.page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(b.page.locator('.message-feed')).toContainText('درود 😊');
+    await b.page.getByRole('button', { name: 'React to this message' }).click();
+    await b.page.getByRole('dialog').getByRole('button', { name: 'Heart', exact: true }).click();
+    await expect(a.page.locator('.bubble-actions')).toContainText('Heart · 1');
+    await a.page.getByRole('button', { name: 'Add emoji or sticker' }).click();
+    await a.page.getByRole('dialog').getByRole('button', { name: 'Nari stickers' }).click();
+    await a.page.getByRole('dialog').getByRole('button', { name: 'Hello', exact: true }).click();
+    await expect(b.page.locator('.message-feed [data-sticker="hello"]')).toBeVisible();
+    for (const page of [a.page, b.page]) {
+      await page.goto('/#/online/connect-four');
+      await page.getByTestId('online-use-account').click();
+      await expect(page.getByTestId('online-identity')).toBeVisible();
+    }
+    await a.page.getByTestId('rank-board').locator('summary').click();
+    await expect(a.page.getByTestId('rank-board').locator('table,.pavilion-empty')).toBeVisible();
+    await a.page.getByTestId('online-create').click();
+    const code = (await a.page.getByTestId('online-room-code').innerText()).trim();
+    await b.page.getByTestId('online-code').fill(code);
+    await b.page.getByTestId('online-join').click();
+    await expect(a.page.getByTestId('online-connection')).toBeVisible();
+    await a.page.getByRole('button', { name: 'Quick reactions', exact: true }).click();
+    await a.page.getByRole('dialog').getByRole('button', { name: 'Nice move', exact: true }).click();
+    await expect(b.page.getByTestId('room-chat').locator('[data-sticker="nice-move"]')).toBeVisible();
+    for (const page of [a.page, b.page]) await expect(page.locator('[data-testid^="disc-"]')).toHaveCount(0);
+    await a.page.locator('button[data-column="2"]').click();
+    for (const page of [a.page, b.page])
+      await expect(page.getByTestId('disc-0-2')).toHaveAttribute('data-seat', '0');
+    await b.page.getByTestId('online-resign').click();
+    for (const page of [a.page, b.page])
+      await expect(page.getByTestId('result-panel')).toContainText('Result confirmed by the server.');
+  } finally {
+    await Promise.all(contexts.map((c) => c.close()));
+  }
+});
