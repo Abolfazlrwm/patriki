@@ -20,6 +20,7 @@ param(
   [switch]$Shortcuts,
   [switch]$Upgrade,
   [switch]$Reinstall,
+  [switch]$LanPair,
   [switch]$NoLaunch,
   [switch]$AllowInstalledMsi,
   [string]$OldInstaller = '',
@@ -182,6 +183,10 @@ try {
     if (!$NoLaunch) {
       node apps/desktop/scripts/windows-release.mjs installed
       if ($LASTEXITCODE -ne 0) { throw 'Installed WebView checks failed.' }
+      if ($LanPair) {
+        node apps/desktop/scripts/lan-windows.mjs
+        if ($LASTEXITCODE -ne 0) { throw 'Installed LAN two-window UI qualification failed.' }
+      }
     }
     Install-Copy $Installer $version
     Assert-Contents

@@ -34,6 +34,14 @@ if ($Worker) {
     $params.OldInstaller = Join-Path $fixture 'old.exe'
   } else {
     $params.Target = Join-Path $fixture '.cache\fresh install'
+    $params.LanPair = $true
+    # Both installed processes use a private address local to this disposable hosted machine.
+    # Enumerate interface metadata only. No subnet scan or firewall rule modification.
+    $address = Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred | Where-Object {
+      $_.IPAddress -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)'
+    } | Sort-Object InterfaceIndex | Select-Object -First 1 -ExpandProperty IPAddress
+    if (!$address) { throw 'Installed LAN qualification needs a local private IPv4 interface.' }
+    $env:PATRIKI_LAN_HOST_IP = $address
   }
   Write-Output "Required per-user UI suite: medium integrity, interactive=$([Environment]::UserInteractive), session=$((Get-Process -Id $PID).SessionId)"
   & ./tools/release/verify-windows-installer.ps1 @params
@@ -75,7 +83,7 @@ try {
     Add-LocalGroupMember -Group $users.Name -Member $account
   }
   $files = @('tools/release/qualify-nsis-standard-user.ps1','tools/release/verify-windows-installer.ps1',
-    'apps/desktop/src-tauri/tauri.conf.json','apps/desktop/scripts/windows-release.mjs','apps/desktop/scripts/webview2-observation.ps1')
+    'apps/desktop/src-tauri/tauri.conf.json','apps/desktop/scripts/windows-release.mjs','apps/desktop/scripts/lan-windows.mjs','apps/desktop/scripts/webview2-observation.ps1')
   foreach ($relative in $files) {
     $dest = Join-Path $fixture $relative
     New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null

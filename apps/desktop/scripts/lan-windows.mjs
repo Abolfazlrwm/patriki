@@ -10,7 +10,9 @@ import { chromium, expect } from '@playwright/test';
 
 const ip = process.env.PATRIKI_LAN_HOST_IP;
 if (process.platform !== 'win32' || !ip) throw new Error('Choose a private test adapter on Windows');
-const exe = resolve('apps/desktop/src-tauri/target/release/patriki-desktop.exe');
+const exe = process.env.PATRIKI_INSTALL_DIR
+  ? join(process.env.PATRIKI_INSTALL_DIR, 'patriki-desktop.exe')
+  : resolve('apps/desktop/src-tauri/target/release/patriki-desktop.exe');
 if (!existsSync(exe)) throw new Error('Build the desktop executable first');
 mkdirSync(resolve('.cache'), { recursive: true });
 const participants = [];
@@ -72,14 +74,19 @@ async function start(host, guest, qr) {
   const field = host.getByLabel('Local invitation text', { exact: true });
   await expect(field).toBeVisible();
   if (qr) {
+    await expect
+      .poll(async () =>
+        host
+          .locator('canvas[role=img]')
+          .evaluate((canvas) => canvas.width === canvas.height && canvas.width > 100),
+      )
+      .toBe(true);
     const data = await host.locator('canvas[role=img]').evaluate((canvas) => canvas.toDataURL('image/png'));
-    await guest
-      .locator('input[type=file]')
-      .setInputFiles({
-        name: 'room.png',
-        mimeType: 'image/png',
-        buffer: Buffer.from(data.split(',')[1], 'base64'),
-      });
+    await guest.locator('input[type=file]').setInputFiles({
+      name: 'room.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(data.split(',')[1], 'base64'),
+    });
   } else {
     const invitation = (await field.inputValue()).split('/');
     await guest.getByLabel('Host IPv4 address', { exact: true }).fill(invitation[1]);
@@ -120,7 +127,7 @@ async function stop(participant) {
   if (child.exitCode === null && !child.signalCode) {
     const done = once(child, 'exit');
     execFileSync(
-      'powershell.exe',
+      process.env.PATRIKI_QA_PS ?? 'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${child.pid}).CloseMainWindow()`],
       { stdio: 'ignore' },
     );
@@ -132,8 +139,9 @@ async function stop(participant) {
     }
     if (child.signalCode) throw new Error('Test process did not exit normally');
   }
-  rmSync(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 250 });
+  rmSync(profile, { recursive: true, force: true, maxRetries: 6, retryDelay: 400 });
 }
+let cleanupFailed;
 try {
   const host = await launch('Host QA');
   const guest = await launch('Guest QA');
@@ -155,6 +163,8 @@ try {
   );
 } finally {
   const stopped = await Promise.allSettled(participants.map(stop));
-  if (stopped.some((result) => result.status === 'rejected'))
-    throw new Error('Check the private test process/profile cleanup');
+  cleanupFailed = stopped.some((result) => result.status === 'rejected');
+  if (cleanupFailed) console.error('Private test cleanup did not complete');
 }
+
+if (cleanupFailed) throw new Error('Check the private test process/profile cleanup');
