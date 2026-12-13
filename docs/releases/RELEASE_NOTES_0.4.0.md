@@ -27,6 +27,8 @@ The other 13 remain offline/local as appropriate: `breakout`, `crazy-eights`, `f
 
 [Self-hosting and recovery](../deployment/PRODUCTION_DEPLOYMENT.md) · [Security](../security/SECURITY.md) · [Project releases](https://github.com/Abolfazlrwm/patriki/releases)
 
-## Qualification decision
+## Qualification and downloads
 
-**Held, not published.** The original Windows WebView2 gate now passes under the correct user integrity. Real credentialed SMTP/IMAP over TLS delivery and two-client browser gameplay passed on the isolated HTTPS operator. The installed Linux package passes offline play and normal shutdown, but two installed native clients have not completed the online handoff: the required job timed out at the Online play control. No merge, tag, public release or public download is claimed. External Internet mail-provider delivery and physical Android/Windows 10 testing remain unverified. See the [updated qualification report](PATRIKI_0.4.0_FINAL_RELEASE_REPORT.md).
+Two **installed Linux clients** opened the trusted operator, signed in with independently verified mailboxes and completed two Four in a Row matches. Both rendered boards matched after every move. During match two the peer quit and recovered the same seat and board after signing in again. The database stored just one result per match. Separate browser tests covered invalid moves, duplicate commands and server-only ranked changes. Installed Windows NSIS/MSI and the installed macOS offline match also passed.
+
+Use the [0.4.0 pre-release page](https://github.com/Abolfazlrwm/patriki/releases/tag/v0.4.0) and the `SHA256SUMS.txt` attached there for the exact Windows, Linux and macOS downloads. Windows installers are **unsigned**; SmartScreen may warn. There is no hosted public game server. Physical Android, Windows 10, mixed/high DPI, recovery without WebView2 and external Internet mail delivery were not verified. Linux AppImage and RPM were built but not separately installed. See the [qualification and publication report](PATRIKI_0.4.0_FINAL_RELEASE_REPORT.md).

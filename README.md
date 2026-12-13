@@ -21,7 +21,7 @@ The Windows installer includes all 30 games: against the computer (four levels),
 | Progress | Offline favorites and results stay on the device. Signed-in profiles have separate server favorites and verified match history |
 | Accounts | Opt-in verified email, rotating sessions, profile, friends and scoped personal-data export. [Security and operator prerequisites](docs/security/SECURITY.md) |
 | LAN play | Host authority tested in memory only; hidden in the app |
-| Desktop | Tauri 2 build verified on Windows as an installed application (unsigned NSIS and MSI); macOS and Linux bundles are built in CI but not tested on those systems |
+| Desktop | Installed NSIS and MSI tested on Windows. Installed macOS and Linux apps completed offline matches; two installed Linux clients also completed online matches and recovered from a disconnect |
 | Android | Capacitor 9 project; an unsigned debug APK is built in CI. Not installed or tested on a device, not a release target |
 
 ## Quick start
