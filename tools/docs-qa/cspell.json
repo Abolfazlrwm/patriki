@@ -150,6 +150,8 @@
     "HKLM",
     "HKCU",
     "bootstrapper",
-    "INSTALLDIR"
+    "INSTALLDIR",
+    "hotspots",
+    "netns"
   ]
 }
