@@ -1,6 +1,6 @@
 {
   "name": "@patriki/game-reversi",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "license": "Apache-2.0",
   "description": "Reversi (Othello rules): engine, AI, strings and renderer.",
