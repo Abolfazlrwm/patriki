@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { audio } from '../experience/audio';
+import { ExpressComposer, MessageFeed, QuickBar } from '../experience/Expressions';
+import { encodeExpression, parseExpression } from '@patriki/protocol';
+import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../online/api';
 import type { Translate } from '../translate';
 
 type Person = { userId: string; username: string | null; displayName: string; avatar: string };
 type RoomMessage = { id: string; body: string; createdAt: string; sender: { profile: Person | null } };
-
-const field = 'block w-full rounded-ui border border-input bg-surface px-3 py-2';
-const button = 'min-h-11 rounded-ui border border-input px-3 py-2 font-semibold';
-const time = new Intl.DateTimeFormat(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' });
-const clock = (at: string) => time.format(new Date(at));
 
 /**
  * Lobby chat for one room: every current member can read the history and write. The server
@@ -18,7 +16,13 @@ export function RoomChat({
   token,
   roomId,
   t,
+  me,
+  inMatch = false,
+  closed = false,
 }: {
+  readonly me?: string | undefined;
+  readonly inMatch?: boolean;
+  readonly closed?: boolean;
   readonly token: string;
   readonly roomId: string;
   readonly t: Translate;
@@ -27,7 +31,6 @@ export function RoomChat({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
-  const listRef = useRef<HTMLUListElement | null>(null);
   const reload = useCallback(() => setRevision((value) => value + 1), []);
 
   useEffect(() => {
@@ -54,24 +57,16 @@ export function RoomChat({
     };
   }, [token, roomId, revision]);
 
-  // Keep the newest message in view (the API returns newest first).
-  useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [messages]);
-
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const value = new FormData(form).get('body');
-    const body = typeof value === 'string' ? value.trim() : '';
-    if (!body) return;
+  async function send(body: string): Promise<boolean> {
+    if (busy || closed) return false;
     setBusy(true);
     setNotice(null);
     try {
       const result = await apiRequest(`/chat/room/${roomId}`, { token, body: { body } });
       if (result.status === 201) {
-        form.reset();
+        if (parseExpression(body)) audio.play('sticker');
         reload();
+        return true;
       } else
         setNotice(
           result.status === 429
@@ -87,39 +82,32 @@ export function RoomChat({
     } finally {
       setBusy(false);
     }
+    return false;
   }
 
   return (
-    <section
-      className="space-y-2 rounded-ui border border-border p-4"
-      aria-label={t('chat.room')}
-      data-testid="room-chat"
-    >
+    <section className="pavilion-chat space-y-2 p-4" aria-label={t('chat.room')} data-testid="room-chat">
       <h3 className="font-semibold">{t('chat.room')}</h3>
       {notice && <p aria-live="polite">{t(notice)}</p>}
-      <ul ref={listRef} className="max-h-48 space-y-1 overflow-y-auto" aria-live="polite">
-        {[...(messages ?? [])].reverse().map((m) => (
-          <li key={m.id}>
-            <bdi>{m.sender.profile?.displayName ?? '?'}</bdi>{' '}
-            <span className="text-xs text-muted-foreground">{clock(m.createdAt)}</span>
-            <p dir="auto">{m.body}</p>
-          </li>
-        ))}
-      </ul>
-      <form className="flex gap-2" onSubmit={(e) => void send(e)}>
-        <input
-          className={field}
-          name="body"
-          dir="auto"
-          maxLength={480}
-          required
-          placeholder={t('chat.placeholder')}
-          aria-label={t('chat.room')}
-        />
-        <button className={button} disabled={busy}>
-          {t('chat.send')}
-        </button>
-      </form>
+      {inMatch && !closed && (
+        <QuickBar t={t} scope="toRoom" disabled={busy} send={(id) => void send(encodeExpression(id))} />
+      )}
+      {messages?.length === 0 && !closed && <p className="pavilion-empty">{t('pavilion.emptyChat')}</p>}
+      {closed && <p className="text-sm text-muted-foreground">{t('pavilion.readOnly')}</p>}
+      <MessageFeed
+        t={t}
+        send={send}
+        busy={busy || closed}
+        rows={[...(messages ?? [])].reverse().map((m) => ({
+          id: m.id,
+          body: m.body,
+          mine: !!me && m.sender.profile?.userId === me,
+          name: m.sender.profile?.displayName ?? '—',
+          actor: m.sender.profile?.userId ?? null,
+          at: m.createdAt,
+        }))}
+      />
+      {!closed && <ExpressComposer t={t} send={send} busy={busy} label={t('chat.room')} />}
     </section>
   );
 }
