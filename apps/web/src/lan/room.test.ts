@@ -3,7 +3,7 @@ import { randomId } from '@patriki/game-sdk';
 import { LanHostAuthority, MemoryLanNetwork, SessionClient, joinLanSession } from '@patriki/net';
 import { invitationText, manualPairing, parseInvitation, privateAddress } from '@patriki/platform';
 import { LanRoom, networkGames } from './room';
-import { actionPayloadSchema } from '@patriki/protocol';
+import { actionPayloadSchema, parseLanControl, parseLanReaction, type LanReaction } from '@patriki/protocol';
 import type { NativeLan } from '@patriki/platform';
 import type { LanSocket } from '@patriki/net';
 import qr from 'qrcode-generator';
@@ -178,6 +178,37 @@ describe('LAN catalog gameplay', () => {
     });
 });
 
+describe('presentation events are isolated from the authority', () => {
+  it('requires an allowlisted expression, rejects a supplied seat and limits reaction bursts', async () => {
+    const { host, guest } = await setup('connect-four');
+    const seen: LanReaction[] = [];
+    const unsubscribe = host.subscribeReactions((event) => seen.push(event));
+    try {
+      expect(parseLanControl(JSON.stringify({ t: 'lan.react', seat: 0, id: 's.hello' })).success).toBe(false);
+      expect(parseLanControl(JSON.stringify({ t: 'lan.react', id: 's.unknown' })).success).toBe(false);
+      expect(
+        parseLanReaction(JSON.stringify({ t: 'lan.reaction', seat: 2, id: 's.hello', serial: -1 })).success,
+      ).toBe(false);
+      const peer = await guest(1);
+      peer.react('s.hello');
+      peer.ready(true);
+      await next();
+      expect(seen).toHaveLength(0);
+      host.startMatch();
+      const hash = host.host.session.stateHash();
+      for (let index = 0; index < 8; index++) peer.react('s.nice-move');
+      await next();
+      expect(seen.map((event) => event.seat)).toEqual([1, 1, 1]);
+      expect(host.host.session.stateHash()).toBe(hash);
+      expect(host.host.session.actionLog).toHaveLength(0);
+      peer.transport.close();
+    } finally {
+      unsubscribe();
+      host.close();
+    }
+  });
+});
+
 describe('screen room lifetime', () => {
   it('reconnects the same guest automatically, restores the last board and never uses internet identity', async () => {
     const network = new MemoryLanNetwork();
@@ -221,6 +252,16 @@ describe('screen room lifetime', () => {
       alice.dispatch({ type: 'drop', column: 3 });
       await until(() => bob.snapshot().game?.seq === 1);
       const board = bob.snapshot().game?.view;
+      // The reaction sequence is independent from game sequence and never replayed on reconnect.
+      const hostReactions: LanReaction[] = [];
+      const peerReactions: LanReaction[] = [];
+      alice.observeReactions((event) => hostReactions.push(event));
+      bob.observeReactions((event) => peerReactions.push(event));
+      bob.react('s.well-played');
+      await until(() => peerReactions.length === 1);
+      expect(hostReactions).toEqual(peerReactions);
+      expect(hostReactions[0]).toMatchObject({ id: 's.well-played', seat: 1, serial: 1 });
+      expect(alice.snapshot().game?.seq).toBe(1);
       opened[0]?.close();
       await until(() => bob.snapshot().connection === 'recovering');
       // Wait for the real controller backoff, not a manually reconstructed client.
@@ -228,6 +269,11 @@ describe('screen room lifetime', () => {
       await until(() => bob.snapshot().connection === 'connected' && bob.snapshot().game?.phase === 'joined');
       expect(bob.snapshot().seat).toBe(1);
       expect(bob.snapshot().game?.view).toEqual(board);
+      expect(peerReactions).toHaveLength(1);
+      alice.react('e.clap');
+      await until(() => peerReactions.length === 2);
+      expect(peerReactions[1]).toMatchObject({ id: 'e.clap', seat: 0, serial: 2 });
+      expect(bob.snapshot().game?.seq).toBe(1);
       bob.dispatch({ type: 'drop', column: 4 });
       await until(() => alice.snapshot().game?.seq === 2);
       await alice.shutdown();

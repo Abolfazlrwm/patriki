@@ -13,6 +13,8 @@ import {
   actionPayloadSchema,
   type LanDirection,
   type LanLobby,
+  type LanReaction,
+  type ExpressionId,
   type Hello,
 } from '@patriki/protocol';
 import { gameModules } from '../games/registry.generated';
@@ -103,6 +105,29 @@ export class LanRoom {
   #until = 0;
   #attempt = 0;
   #retry: ReturnType<typeof setTimeout> | undefined;
+  #reactionListeners = new Set<(event: LanReaction) => void>();
+  #lastReaction = 0;
+  observeReactions = (fn: (event: LanReaction) => void) => {
+    this.#reactionListeners.add(fn);
+    return () => {
+      this.#reactionListeners.delete(fn);
+    };
+  };
+  #reacted(event: LanReaction) {
+    if (
+      event.serial <= this.#lastReaction ||
+      this.#state.lobby?.phase !== 'playing' ||
+      !this.#state.lobby.members.some((m) => m.seat === event.seat && m.connected)
+    )
+      return;
+    this.#lastReaction = event.serial;
+    for (const observer of this.#reactionListeners) observer(event);
+  }
+  react(id: ExpressionId) {
+    if (this.#state.connection !== 'connected') return;
+    if (this.#authority) this.#authority.react(id);
+    else this.#guest?.react(id);
+  }
   constructor(
     private readonly native: NativeLan,
     private readonly platform: Hello['platform'],
@@ -121,6 +146,7 @@ export class LanRoom {
   }
   async shutdown(reason?: string) {
     ++this.#epoch;
+    this.#lastReaction = 0;
     clearTimeout(this.#retry);
     this.#until = 0;
     const authority = this.#authority,
@@ -153,6 +179,9 @@ export class LanRoom {
       if (epoch !== this.#epoch) return;
       const host = waitingRoom(def, displayNameSchema.parse(name));
       this.#authority = host;
+      host.subscribeReactions((event) => {
+        if (epoch === this.#epoch) this.#reacted(event);
+      });
       host.subscribeLobby((lobby) => {
         if (epoch !== this.#epoch) return;
         if (lobby.phase === 'closed') {
@@ -267,6 +296,9 @@ export class LanRoom {
         platform: this.platform,
         appVersion: this.version,
         ...(this.#resume ? { resumeToken: this.#resume } : target.credential),
+        onReaction: (event) => {
+          if (epoch === this.#epoch && this.#socket === socket) this.#reacted(event);
+        },
         onLobby: (lobby) => {
           if (epoch !== this.#epoch || this.#socket !== socket) return;
           if (lobby.phase === 'closed') {
