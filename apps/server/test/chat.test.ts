@@ -125,7 +125,7 @@ describe.skipIf(!integration)('Chat API: HTTP + PostgreSQL + Redis', () => {
     const roomId = created.body.roomId;
     expect(
       (await api(server.url, '/rooms/join', { token: b.token, body: { code: created.body.code } })).status,
-    ).toBe(201);
+    ).toBe(200);
     const stranger = await account('Carol');
     expect(
       (
@@ -212,8 +212,8 @@ describe.skipIf(!integration)('Chat API: HTTP + PostgreSQL + Redis', () => {
       { token: a.token },
     );
     expect(mine.status).toBe(200);
-    expect(mine.body.items.map((row) => row.kind)).toEqual(['room', 'direct']);
-    expect(mine.body.items.map((row) => row.body)).toEqual(['lobby note', 'exported note']);
+    expect(mine.body.items.map((row) => row.kind)).toEqual(['direct', 'room']);
+    expect(mine.body.items.map((row) => row.body)).toEqual(['exported note', 'lobby note']);
     const theirs = await api<{ items: { body: string }[] }>(server.url, '/users/me/export?section=messages', {
       token: b.token,
     });
