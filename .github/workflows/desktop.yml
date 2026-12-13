@@ -153,6 +153,19 @@ jobs:
           xvfb-run -a dbus-run-session -- /usr/bin/python3 tools/release/verify-installed-linux.py "$exe"
           /usr/bin/python3 -m unittest discover -s tools/release/online-qualification -p 'test_native_controls.py'
           QA_NATIVE_EXE="$exe" bash tools/release/online-qualification/qualify-stack.sh native
+      - name: Exercise the macOS native LAN transport with separate peers on a private test alias
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_OS" = macOS
+          cargo build --locked --manifest-path native/lan/Cargo.toml --example bridge
+          address=192.168.83.10
+          if ifconfig lo0 | grep -Fq "inet $address "; then exit 1; fi
+          sudo -n ifconfig lo0 alias "$address" netmask 255.255.255.0
+          trap 'sudo -n ifconfig lo0 -alias "$address"' EXIT
+          PATRIKI_LAN_HOST_IP="$address" node tools/release/qualify-lan.mjs
       - name: Mount the disk image, install a private copy and verify native startup and quit
         if: runner.os == 'macOS'
         shell: bash

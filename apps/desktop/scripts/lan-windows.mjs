@@ -146,7 +146,10 @@ try {
   const host = await launch('Host QA');
   const guest = await launch('Guest QA');
   await start(host, guest, false);
-  for (const page of [host, guest]) await page.context().setOffline(true);
+  for (const page of [host, guest]) {
+    await page.context().setOffline(true);
+    await expect.poll(() => page.evaluate(() => !navigator.onLine)).toBe(true);
+  }
   await win(host, guest);
   for (const page of [host, guest]) await page.context().setOffline(false);
   await host.getByRole('button', { name: 'Close room for everyone', exact: true }).click();
