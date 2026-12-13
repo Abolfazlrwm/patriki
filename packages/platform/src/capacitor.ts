@@ -2,7 +2,12 @@
 import { Browser } from '@capacitor/browser';
 import { onlineServerUrl } from './server-origin.js';
 import { App } from '@capacitor/app';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { createNativeLan, type LanCommand } from './lan.js';
+
+const lanPlugin = registerPlugin<{ request(options: { command: LanCommand }): Promise<{ value: unknown }> }>(
+  'PatrikiLan',
+);
 import { browserNetwork, localStorageStore } from './browser.js';
 import { unavailableSecureStorage, type Lifecycle, type PlatformServices } from './types.js';
 
@@ -23,7 +28,7 @@ const capacitorLifecycle: Lifecycle = {
 /**
  * Android adapter (Capacitor 9). Phase 1 status: lifecycle and network status are wired. Settings
  * use WebView storage, which Android may clear (S-16); durable storage (SP-05), the Keystore (SP-04)
- * and the native LAN plugin (SP-02) are not implemented yet and report that they are unavailable.
+ * are not implemented. Android LAN uses a narrowly scoped native plugin; it never stores credentials.
  */
 export async function createCapacitorPlatform(): Promise<PlatformServices> {
   const info = await App.getInfo();
@@ -49,14 +54,18 @@ export async function createCapacitorPlatform(): Promise<PlatformServices> {
       reason: 'Push and local notifications are not set up yet (Q-08)',
       notify: () => Promise.resolve(),
     },
-    lan: {
-      host: { available: false, reason: 'The Kotlin LAN host plugin (SP-02) is not implemented yet' },
-      join: {
-        available: false,
-        reason:
-          'ws:// is blocked from https://localhost (mixed content); the native bridge (SP-03) is pending',
-      },
-      discovery: { available: false, reason: 'NSD discovery (SP-02) is not implemented yet' },
-    },
+    lan:
+      Capacitor.getPlatform() === 'android'
+        ? {
+            native: createNativeLan(async (command) => (await lanPlugin.request({ command })).value),
+            host: { available: true },
+            join: { available: true },
+            discovery: { available: true },
+          }
+        : {
+            host: { available: false },
+            join: { available: false },
+            discovery: { available: false },
+          },
   };
 }

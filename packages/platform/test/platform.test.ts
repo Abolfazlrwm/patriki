@@ -11,7 +11,7 @@ describe('platform adapters', () => {
 
   it('reports browser LAN limits instead of pretending', () => {
     expect(browserLan('https:').join.available).toBe(false);
-    expect(browserLan('http:').join.available).toBe(true);
+    expect(browserLan('http:').join.available).toBe(false); // No plaintext downgrade from pinned TLS.
     expect(browserLan('http:').host.available).toBe(false);
   });
 

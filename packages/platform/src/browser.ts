@@ -1,5 +1,4 @@
 /// <reference lib="dom" />
-import type { LanSocket } from '@patriki/net';
 import {
   unavailableSecureStorage,
   type DeviceInfo,
@@ -98,35 +97,12 @@ function browserNotifications(): Notifications {
   };
 }
 
-/** Wraps a standard WebSocket as a LAN text socket. */
-export function webSocketLanSocket(url: string): Promise<LanSocket> {
-  return new Promise((resolve, reject) => {
-    const socket = new WebSocket(url);
-    socket.addEventListener('open', () => {
-      resolve({
-        send: (text) => socket.send(text),
-        close: () => socket.close(),
-        onMessage: (handler) =>
-          socket.addEventListener('message', (event) => {
-            if (typeof event.data === 'string') handler(event.data);
-          }),
-        onClose: (handler) =>
-          socket.addEventListener('close', (event) => handler(event.reason || String(event.code))),
-      });
-    });
-    socket.addEventListener('error', () => reject(new Error(`Could not connect to ${url}`)));
-  });
-}
-
-/** Browsers can join a LAN host over ws:// only from an http: page; https: pages block it (mixed content). */
-export function browserLan(protocol: string): LanServices {
-  const canJoin = protocol === 'http:';
+/** Browsers cannot pin the ephemeral room certificate; never fall back to a plaintext socket. */
+export function browserLan(_protocol: string): LanServices {
   return {
-    host: { available: false, reason: 'Browsers cannot accept incoming connections' },
-    join: canJoin
-      ? { available: true, connect: webSocketLanSocket }
-      : { available: false, reason: 'ws:// is blocked as mixed content on secure pages' },
-    discovery: { available: false, reason: 'Browsers cannot browse mDNS services' },
+    host: { available: false, reason: 'A native local listener is required' },
+    join: { available: false, reason: 'A native certificate-pinned socket is required' },
+    discovery: { available: false, reason: 'Browsers cannot browse DNS-SD' },
   };
 }
 

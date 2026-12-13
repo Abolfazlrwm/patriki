@@ -4,6 +4,19 @@ mod accounts;
 #[cfg(all(windows, feature = "account-lab"))]
 mod credential;
 mod server_window;
+use tauri::Manager;
+
+#[tauri::command]
+async fn lan_exchange(
+    window: tauri::WebviewWindow,
+    hub: tauri::State<'_, patriki_lan::Hub>,
+    command: patriki_lan::Command,
+) -> Result<serde_json::Value, &'static str> {
+    if window.label() != "main" {
+        return Err("lan.unavailable");
+    }
+    hub.execute(command).await
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -26,15 +39,26 @@ pub fn run() {
             bundled || development
         })
         .build();
-    let builder = tauri::Builder::default().plugin(guard);
+    let builder = tauri::Builder::default()
+        .plugin(guard)
+        .manage(patriki_lan::Hub::default())
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                window.state::<patriki_lan::Hub>().shutdown();
+            }
+        });
     #[cfg(all(windows, feature = "account-lab"))]
     let builder = builder.invoke_handler(tauri::generate_handler![
         server_window::open_online,
+        lan_exchange,
         accounts::account_ready,
         accounts::account_request
     ]);
     #[cfg(not(all(windows, feature = "account-lab")))]
-    let builder = builder.invoke_handler(tauri::generate_handler![server_window::open_online]);
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        server_window::open_online,
+        lan_exchange
+    ]);
     builder
         .run(tauri::generate_context!())
         .expect("desktop startup failed");

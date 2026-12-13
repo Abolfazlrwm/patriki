@@ -4,6 +4,7 @@
  * reports `available: false` with a reason instead of pretending to work.
  */
 import type { LanServerDriver, LanSocket, Unsubscribe } from '@patriki/net';
+import type { NativeLan } from './lan.js';
 
 export type Shell = 'browser' | 'tauri' | 'capacitor';
 export type OperatingSystem = 'windows' | 'macos' | 'linux' | 'android' | 'ios' | 'unknown';
@@ -53,6 +54,7 @@ export interface Notifications extends Capability {
 }
 
 export interface LanServices {
+  readonly native?: NativeLan;
   readonly host: Capability & { readonly driver?: LanServerDriver };
   readonly join: Capability & { connect?(url: string): Promise<LanSocket> };
   readonly discovery: Capability;
