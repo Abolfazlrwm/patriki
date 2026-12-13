@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Mastermind renderer: the guess history with black/white score pegs, and a code entry row. Pick a
  * colour from the palette to fill the next empty slot; click a slot to clear it. Colours also have
@@ -55,7 +56,15 @@ export function MastermindBoard({
   seat,
   recent,
   pendingActionId,
+  reducedMotion,
 }: MastermindBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type !== 'guess.scored') return;
+    // The new row slides onto the record, then its score pegs settle.
+    const row = view.guesses.length - 1;
+    paint.effect(`mastermind-row-${row}`, 'lift');
+    paint.effect(`mastermind-score-${row}`, 'settle', 140);
+  });
   const [entry, setEntry] = useState<(number | null)[]>(() => Array.from({ length: view.pegs }, () => null));
   const enabled = canAct && pendingActionId === null && view.phase !== 'over';
   const name = (s: number) => players.find((player) => player.seat === s)?.displayName ?? '';
@@ -81,7 +90,7 @@ export function MastermindBoard({
         : '';
   const showSecret = view.secret !== null && (view.phase === 'over' || seat === view.maker);
   return (
-    <div className="mx-auto w-full max-w-xl space-y-4">
+    <div ref={motion} data-game-surface="mastermind" className="mx-auto w-full max-w-xl space-y-4">
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[#334155] p-3 text-white">
         <span className="font-semibold">{t('mastermind.secret')}</span>
         {Array.from({ length: view.pegs }, (_, index) => (
@@ -95,7 +104,11 @@ export function MastermindBoard({
       </div>
       <ol className="space-y-2" aria-label={t('mastermind.history')} data-testid="mastermind-history">
         {view.guesses.map((row, index) => (
-          <li key={index} className="flex items-center gap-3 rounded-lg bg-[#e2e8f0] p-2 text-[#0f172a]">
+          <li
+            key={index}
+            data-motion={`mastermind-row-${index}`}
+            className="flex items-center gap-3 rounded-lg bg-[#e2e8f0] p-2 text-[#0f172a]"
+          >
             <span className="w-6 text-end text-sm font-bold">{index + 1}</span>
             <span className="flex gap-1">
               {row.code.map((peg, i) => (

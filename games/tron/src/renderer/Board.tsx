@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Light-cycle renderer: a canvas arena, round score and a start/pause button. Space starts or
  * pauses. Arrow keys or WASD steer; with two players on one keyboard, WASD steers the first cycle
@@ -57,7 +58,15 @@ export function TronBoard({
   pendingActionId,
   seat,
   networkSteer,
+  reducedMotion,
 }: TronBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'round.won') {
+      paint.effect(`tron-wins-${event.data.cycle}`, 'score');
+      paint.burst(`tron-wins-${event.data.cycle}`, 100);
+    }
+    if (event.type === 'round.drawn') paint.effect('tron-banner', 'lift');
+  });
   const canvas = useRef<HTMLCanvasElement>(null);
   const [running, setRunning] = useState(false);
   const turns = useRef(new Map<number, Dir>());
@@ -150,6 +159,13 @@ export function TronBoard({
       if (owner === EMPTY) return;
       context.fillStyle = COLORS[owner]?.trail ?? '#94a3b8';
       context.fillRect((cell % view.width) * CELL, Math.floor(cell / view.width) * CELL, CELL, CELL);
+      context.fillStyle = '#fff3';
+      context.fillRect(
+        (cell % view.width) * CELL + 2,
+        Math.floor(cell / view.width) * CELL + 2,
+        CELL - 4,
+        CELL - 4,
+      );
     });
     view.cycles.forEach((cycle, index) => {
       context.fillStyle = cycle.alive ? (COLORS[index]?.head ?? '#fff') : '#ef4444';
@@ -198,7 +214,7 @@ export function TronBoard({
     </div>
   );
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-3">
+    <div ref={motion} data-game-surface="tron" className="mx-auto w-full max-w-4xl space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         {view.cycles.map((_, index) => (
           <span

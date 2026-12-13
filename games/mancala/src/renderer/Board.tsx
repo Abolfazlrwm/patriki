@@ -1,11 +1,14 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Mancala renderer: the opponent's pits on the top row (right to left), yours on the bottom row
  * (left to right) with the stores at the ends, as on a real board. Seed counts are always shown as
  * numbers. Board orientation does not change with the UI language.
  */
+import { useEffect, useRef } from 'react';
 import type { GameRendererProps } from '@patriki/game-sdk/react';
 import { cx, LiveRegion } from '@patriki/ui';
 import {
+  STORE,
   pitIndex,
   type MancalaAction,
   type MancalaEvent,
@@ -24,7 +27,36 @@ export function MancalaBoard({
   seat,
   recent,
   pendingActionId,
+  reducedMotion,
 }: MancalaBoardProps) {
+  // The seed counts this device showed before the newest batch: how many seeds left the pit.
+  const shown = useRef(view.board);
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type !== 'seeds.sown') return;
+    const { seat: sower, pit, lastIndex } = event.data;
+    const skipped = STORE[sower === 0 ? 1 : 0];
+    // Retrace the sowing for display: one seed per hole, counter-clockwise, past the rival store.
+    const path: number[] = [];
+    let index = pitIndex(sower, pit);
+    for (let left = shown.current[index] ?? 0; left > 0 && path.length < 48;) {
+      index = (index + 1) % 14;
+      if (index === skipped) continue;
+      path.push(index);
+      left -= 1;
+    }
+    // If this device cannot retrace it, only the landing hole the authority named is marked.
+    const holes = path.at(-1) === lastIndex ? path.slice(-14) : [lastIndex];
+    paint.ring(`mancala-pit-${sower}-${pit}`, 'gentle');
+    holes.forEach((hole, order) => paint.effect(`mancala-count-${hole}`, 'score', 60 + order * 45));
+    const landed = 80 + holes.length * 45;
+    if (event.data.captured > 0) {
+      paint.burst(`mancala-count-${lastIndex}`, landed);
+      paint.ring(`mancala-store-${sower}`, 'prize', landed + 90);
+    } else if (event.data.extraTurn) paint.ring(`mancala-store-${sower}`, 'prize', landed);
+  });
+  useEffect(() => {
+    shown.current = view.board;
+  }, [view.board]);
   // The local player sits at the bottom; in pass-and-play the player to move does.
   const bottom: Seat = seat === 1 ? 1 : seat === 0 ? 0 : view.turn;
   const top: Seat = bottom === 0 ? 1 : 0;
@@ -50,7 +82,7 @@ export function MancalaBoard({
           view.lastPit === pit && view.turn !== owner ? 'ring-4 ring-accent' : '',
         )}
       >
-        {seeds}
+        <span data-motion={`mancala-count-${index}`}>{seeds}</span>
       </button>
     );
   };
@@ -61,7 +93,7 @@ export function MancalaBoard({
       data-testid={`mancala-store-${owner}`}
       className="row-span-2 flex items-center justify-center rounded-full border-2 border-[#7a4a1f] bg-[#a8713a] text-2xl font-extrabold"
     >
-      {view.board[owner === 0 ? 6 : 13] ?? 0}
+      <span data-motion={`mancala-count-${STORE[owner]}`}>{view.board[STORE[owner]] ?? 0}</span>
     </div>
   );
   const last = recent.at(-1)?.events.find((event) => event.type === 'seeds.sown');
@@ -73,7 +105,7 @@ export function MancalaBoard({
     if (last.data.extraTurn) message += ` ${t('mancala.extra', { player: name(last.data.seat) })}`;
   }
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-3">
+    <div ref={motion} data-game-surface="mancala" className="mx-auto w-full max-w-3xl space-y-3">
       <div
         role="group"
         aria-label={t('mancala.board.label')}

@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Hex renderer: an SVG rhombus of hexagons. Red owns the top and bottom edges, Blue the left and
  * right edges (drawn as coloured borders). One cell is in the tab order; arrow keys move between
@@ -22,7 +23,30 @@ function hexPoints(cx: number, cy: number, r: number): string {
   }).join(' ');
 }
 
-export function HexBoard({ view, canAct, dispatch, t, players, recent, pendingActionId }: HexBoardProps) {
+export function HexBoard({
+  view,
+  canAct,
+  dispatch,
+  t,
+  players,
+  recent,
+  pendingActionId,
+  reducedMotion,
+}: HexBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'stone.placed') {
+      // The claimed cell takes its ink; a completed chain then lights up from edge to edge.
+      paint.fade(`hex-cell-${event.data.cell}`);
+      paint.ring(`hex-cell-${event.data.cell}`, 'gentle', 60);
+      view.chain
+        .slice(0, 10)
+        .forEach((cell, index) => paint.ring(`hex-cell-${cell}`, 'prize', 120 + index * 45));
+    }
+    if (event.type === 'stones.swapped') {
+      paint.fade(`hex-cell-${event.data.cell}`);
+      paint.ring(`hex-cell-${event.data.cell}`, 'prize');
+    }
+  });
   const { size } = view;
   const [focus, setFocus] = useState(Math.floor((size * size) / 2));
   const cells = useRef<(SVGGElement | null)[]>([]);
@@ -80,7 +104,7 @@ export function HexBoard({ view, canAct, dispatch, t, players, recent, pendingAc
   };
   const end = size - 1;
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-3">
+    <div ref={motion} data-game-surface="hex" className="mx-auto w-full max-w-3xl space-y-3">
       <div className="flex flex-wrap items-center gap-4 text-sm font-semibold">
         <span className="flex items-center gap-1">
           <span

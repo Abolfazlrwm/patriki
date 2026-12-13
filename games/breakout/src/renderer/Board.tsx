@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Breakout renderer: a canvas field with score, lives and level. Move the paddle with the mouse,
  * a finger or the arrow keys; click, tap or press Space to launch the ball. The game starts paused
@@ -6,14 +7,36 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { GameRendererProps } from '@patriki/game-sdk/react';
 import { Button, LiveRegion } from '@patriki/ui';
-import type { BreakoutAction, BreakoutEvent, BreakoutView } from '../engine/rules.js';
+import { brickRect, type BreakoutAction, type BreakoutEvent, type BreakoutView } from '../engine/rules.js';
 
 export type BreakoutBoardProps = GameRendererProps<BreakoutView, BreakoutAction, BreakoutEvent>;
 
 const ROW_COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#6366f1'] as const;
 const SCALE = 2;
 
-export function BreakoutBoard({ view, canAct, dispatch, t, recent, pendingActionId }: BreakoutBoardProps) {
+export function BreakoutBoard({
+  view,
+  canAct,
+  dispatch,
+  t,
+  recent,
+  pendingActionId,
+  reducedMotion,
+}: BreakoutBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'brick.hit') {
+      const brick = brickRect(event.data.brick);
+      paint.spot(
+        'breakout-board',
+        (brick.x + brick.width / 2) / view.field.width,
+        (brick.y + brick.height / 2) / view.field.height,
+        'burst',
+      );
+      paint.effect('breakout-score', 'score');
+    }
+    if (event.type === 'ball.lost') paint.ring('breakout-score', 'impact');
+    if (event.type === 'level.cleared') paint.ring('breakout-score', 'prize');
+  });
   const canvas = useRef<HTMLCanvasElement>(null);
   const [running, setRunning] = useState(false);
   const aim = useRef<number | null>(null);
@@ -89,6 +112,8 @@ export function BreakoutBoard({ view, canAct, dispatch, t, recent, pendingAction
     for (const brick of view.bricks) {
       context.fillStyle = ROW_COLORS[brick.row % ROW_COLORS.length] ?? '#64748b';
       context.fillRect(brick.x, brick.y, brick.width, brick.height);
+      context.fillStyle = '#ffffff55';
+      context.fillRect(brick.x, brick.y, brick.width, 1.5);
     }
     context.fillStyle = '#e2e8f0';
     context.fillRect(
@@ -118,7 +143,7 @@ export function BreakoutBoard({ view, canAct, dispatch, t, recent, pendingAction
         ? t('breakout.announce.cleared', { level: last.data.level })
         : '';
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-3">
+    <div ref={motion} data-game-surface="breakout" className="mx-auto w-full max-w-3xl space-y-3">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
         <span data-testid="breakout-score">{t('breakout.score', { score: view.score })}</span>
         <span>{t('breakout.lives', { lives: view.lives })}</span>

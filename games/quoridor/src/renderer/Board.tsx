@@ -1,10 +1,11 @@
+import { useBoardMotion, gridKey } from '@patriki/ui';
 /**
  * Quoridor renderer: the 9 × 9 board (shared accessible grid) with walls drawn on top. Choose a
  * mode: move (highlighted squares are reachable), horizontal wall or vertical wall. In a wall mode,
  * the chosen square is the wall's top-left anchor: a horizontal wall runs under it and its right
  * neighbour, a vertical wall runs right of it and the square below.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GameRendererProps } from '@patriki/game-sdk/react';
 import { cx, GridBoard, LiveRegion, SegmentedControl } from '@patriki/ui';
 import { N, SLOTS, type QuoridorAction, type QuoridorEvent, type QuoridorView } from '../engine/rules.js';
@@ -23,7 +24,30 @@ export function QuoridorBoard({
   recent,
   pendingActionId,
   direction,
+  reducedMotion,
 }: QuoridorBoardProps) {
+  // Where this device showed the pawns before the newest batch: the square a pawn walks in from.
+  const shown = useRef(view.pawns);
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'pawn.moved') {
+      const from = shown.current[event.data.seat];
+      const to = event.data.to;
+      if (from === undefined || from === to) paint.effect(gridKey('quoridor', to, N), 'settle');
+      else {
+        // Two squares in one move is a jump over the other pawn.
+        const leap = Math.abs(Math.floor(from / N) - Math.floor(to / N)) + Math.abs((from % N) - (to % N));
+        paint.travel([gridKey('quoridor', from, N)], gridKey('quoridor', to, N), leap > 1);
+      }
+    }
+    if (event.type === 'wall.placed') {
+      const wall = `quoridor-wall-${event.data.orientation}-${event.data.slot}`;
+      paint.fade(wall);
+      paint.ring(wall, 'impact');
+    }
+  });
+  useEffect(() => {
+    shown.current = view.pawns;
+  }, [view.pawns]);
   const [mode, setMode] = useState<Mode>('move');
   const enabled = canAct && pendingActionId === null && !view.over;
   const name = (seat: number) => players.find((player) => player.seat === seat)?.displayName ?? '';
@@ -61,7 +85,7 @@ export function QuoridorBoard({
         : '';
   const pct = (value: number) => `${(value / N) * 100}%`;
   return (
-    <div className="mx-auto w-full max-w-xl space-y-3">
+    <div ref={motion} data-game-surface="quoridor" className="mx-auto w-full max-w-xl space-y-3">
       <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
         {[0, 1].map((seat) => (
           <span key={seat} className="flex items-center gap-1" data-testid={`quoridor-info-${seat}`}>

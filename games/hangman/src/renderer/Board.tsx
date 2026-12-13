@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Hangman renderer. The setter sees a password-style input to hide the word; the guesser sees the
  * blanks, the gallows drawing and an on-screen keyboard for the word's alphabet. Persian words are
@@ -19,12 +20,12 @@ export type HangmanBoardProps = GameRendererProps<HangmanView, HangmanAction, Ha
 
 function Gallows({ misses }: { readonly misses: number }) {
   const parts = [
-    <circle key="head" cx="150" cy="70" r="20" />,
-    <line key="body" x1="150" y1="90" x2="150" y2="150" />,
-    <line key="arm-l" x1="150" y1="105" x2="125" y2="130" />,
-    <line key="arm-r" x1="150" y1="105" x2="175" y2="130" />,
-    <line key="leg-l" x1="150" y1="150" x2="130" y2="185" />,
-    <line key="leg-r" x1="150" y1="150" x2="170" y2="185" />,
+    <circle key="head" data-motion="hangman-part-0" cx="150" cy="70" r="20" />,
+    <line key="body" data-motion="hangman-part-1" x1="150" y1="90" x2="150" y2="150" />,
+    <line key="arm-l" data-motion="hangman-part-2" x1="150" y1="105" x2="125" y2="130" />,
+    <line key="arm-r" data-motion="hangman-part-3" x1="150" y1="105" x2="175" y2="130" />,
+    <line key="leg-l" data-motion="hangman-part-4" x1="150" y1="150" x2="130" y2="185" />,
+    <line key="leg-r" data-motion="hangman-part-5" x1="150" y1="150" x2="170" y2="185" />,
   ];
   return (
     <svg
@@ -54,7 +55,17 @@ export function HangmanBoard({
   seat,
   recent,
   pendingActionId,
+  reducedMotion,
 }: HangmanBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type !== 'letter.guessed') return;
+    if (event.data.hit) paint.effect('hangman-pattern', 'lift');
+    else {
+      // A miss inks the next stroke of the drawing.
+      paint.draw(`hangman-part-${view.misses - 1}`);
+      paint.effect('hangman-misses', 'shake');
+    }
+  });
   const [word, setWord] = useState('');
   const name = (s: number) => players.find((player) => player.seat === s)?.displayName ?? '';
   const enabled = canAct && pendingActionId === null;
@@ -99,7 +110,7 @@ export function HangmanBoard({
     .join(' ');
   const guess = recent.at(-1)?.events.find((event) => event.type === 'letter.guessed');
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4">
+    <div ref={motion} data-game-surface="hangman" className="mx-auto w-full max-w-2xl space-y-4">
       <Gallows misses={view.misses} />
       <p className="text-center font-semibold" data-testid="hangman-misses">
         {t('hangman.misses', { misses: view.misses, max: view.maxMisses })}

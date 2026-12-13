@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * connect-four renderer: a player legend that marks whose turn it is, an SVG board with one large
  * button per column, and a polite live region announcing each move. The board itself is
@@ -87,8 +88,16 @@ export function ConnectFourBoard({
   players,
   recent,
 }: ConnectFourBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'disc.dropped')
+      paint.gravity(`disc-${event.data.row}-${event.data.column}`, (view.rows - event.data.row) * 100);
+    if (event.type === 'game.won')
+      event.data.line.forEach((i, k) =>
+        paint.ring(`disc-${Math.floor(i / view.columns)}-${i % view.columns}`, 'prize', k * 45),
+      );
+  });
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const { columns, rows, board, winningLine, lastMove } = view;
+  const { columns, rows, board, winningLine } = view;
   const width = columns * CELL;
   const height = rows * CELL;
   const winning = new Set(winningLine ?? []);
@@ -112,10 +121,14 @@ export function ConnectFourBoard({
   };
 
   // The board (7:6) is limited by the width and by the height left for it after the header,
-  // controls and footer (24rem: 22rem overflowed the 1100×800 desktop window by 18–20 px, and the
+  // controls and footer (26rem includes the new player strip, controls and
   // rest is margin for font metrics on other systems), so the whole page fits without scrolling.
   return (
-    <div className="mx-auto w-full max-w-[min(92vw,640px,max(18rem,calc((100dvh_-_24rem)*7/6)))] space-y-3">
+    <div
+      ref={motion}
+      data-game-surface="connect-four"
+      className="mx-auto w-full max-w-[min(92vw,640px,max(18rem,calc((100dvh_-_26rem)*7/6)))] space-y-3"
+    >
       <ul aria-label={t('connect-four.players.label')} className="flex flex-wrap justify-center gap-3">
         {SEATS.map((seat) => {
           const current = !finished && view.turn === seat;
@@ -142,31 +155,39 @@ export function ConnectFourBoard({
         <div role="group" aria-label={t('connect-four.board.label', { columns, rows })} className="relative">
           <svg viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full" aria-hidden="true">
             <rect x="0" y="0" width={width} height={height} rx="28" fill="var(--board)" />
+            <rect
+              x="3"
+              y="3"
+              width={width - 6}
+              height={height - 6}
+              rx="25"
+              fill="none"
+              stroke="#ffffff"
+              strokeOpacity=".22"
+              strokeWidth="5"
+            />
             {Array.from({ length: rows * columns }, (_, index) => {
               const row = Math.floor(index / columns);
               const column = index % columns;
               const cx = column * CELL + CELL / 2;
               const cy = height - (row * CELL + CELL / 2);
               const cell = board[index] ?? 0;
-              const isLast = lastMove !== null && lastMove.row === row && lastMove.column === column;
+
               return (
                 <g key={index}>
                   <circle cx={cx} cy={cy} r={RADIUS} fill="var(--board-hole)" />
                   {cell !== 0 && (
                     <g data-testid={`disc-${row}-${column}`} data-seat={cell - 1}>
-                      {isLast && !reducedMotion && (
-                        <animateTransform
-                          attributeName="transform"
-                          type="translate"
-                          from={`0 ${-cy - RADIUS}`}
-                          to="0 0"
-                          dur="0.35s"
-                          calcMode="spline"
-                          keySplines="0.3 0 0.7 1"
-                          keyTimes="0;1"
-                        />
-                      )}
+                      <circle cx={cx} cy={cy + 2} r={RADIUS - 1} fill="#0e233b" opacity=".26" />
                       <Disc seat={cell - 1} cx={cx} cy={cy} radius={RADIUS} />
+                      <path
+                        d={`M${cx - 23},${cy - 19}q9-12 24-11`}
+                        stroke="white"
+                        strokeOpacity=".52"
+                        strokeWidth="3"
+                        fill="none"
+                        strokeLinecap="round"
+                      />
                       {winning.has(index) && (
                         <circle cx={cx} cy={cy} r={RADIUS + 5} fill="none" stroke="#ffffff" strokeWidth="6" />
                       )}

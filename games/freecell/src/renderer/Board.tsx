@@ -1,10 +1,11 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * FreeCell renderer: four free cells and four foundations on top, eight columns below. Select a card
  * (a free-cell card or any card of a column, which takes the cards below it too), then select a
  * column, an empty free cell or the foundations. "Collect" moves every card that can go up. Every
  * card is a button, so the game works with Tab and Enter.
  */
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import type { GameRendererProps } from '@patriki/game-sdk/react';
 import { cardRank, cardSuit, rankLabel, SUITS } from '@patriki/game-sdk';
 import { Button, CardSlot, LiveRegion, PlayingCard } from '@patriki/ui';
@@ -18,7 +19,49 @@ const COLUMN_PILES: readonly Pile[] = ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6',
 const COLUMN_TARGETS: readonly Target[] = ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'];
 const CELL_PILES: readonly Pile[] = ['r0', 'r1', 'r2', 'r3'];
 
-export function FreecellBoard({ view, canAct, dispatch, t, recent, pendingActionId }: FreecellBoardProps) {
+export function FreecellBoard({
+  view,
+  canAct,
+  dispatch,
+  t,
+  recent,
+  pendingActionId,
+  reducedMotion,
+}: FreecellBoardProps) {
+  const shown = useRef(view);
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    const before = shown.current;
+    const grown = view.foundations.flatMap((count, i) => (count > (before.foundations[i] ?? 0) ? [i] : []));
+    if (event.type === 'cards.moved') {
+      const { from, to, count } = event.data;
+      const index = Number(from.slice(1));
+      const origin = from.startsWith('r')
+        ? `freecell-cell-${index}`
+        : view.cascades[index]?.length
+          ? `freecell-top-${index}`
+          : `freecell-column-${index}`;
+      if (to === 'f') {
+        for (const suit of grown) paint.travel([origin], `freecell-foundation-${suit}`);
+        paint.effect('freecell-score', 'score', 140);
+      } else if (to === 'r') {
+        const filled = view.cells.findIndex((card, i) => card !== null && before.cells[i] === null);
+        if (filled >= 0) paint.travel([origin], `freecell-cell-${filled}`);
+      } else {
+        const col = Number(to.slice(1));
+        const cards = (view.cascades[col] ?? []).slice(-count);
+        cards.forEach((card, i) =>
+          paint.travel([origin], i === cards.length - 1 ? `freecell-top-${col}` : `freecell-card-${card}`),
+        );
+      }
+    }
+    if (event.type === 'cards.collected') {
+      grown.forEach((suit, order) => paint.ring(`freecell-foundation-${suit}`, 'prize', order * 55));
+      paint.effect('freecell-score', 'score');
+    }
+  });
+  useEffect(() => {
+    shown.current = view;
+  }, [view]);
   const [selection, setSelection] = useState<Selection | null>(null);
   const enabled = canAct && pendingActionId === null && !view.over;
   const cardName = (card: number) =>
@@ -40,7 +83,12 @@ export function FreecellBoard({ view, canAct, dispatch, t, recent, pendingAction
         ? t('freecell.announce.collected', { count: last.data.count })
         : '';
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4" data-testid="freecell">
+    <div
+      ref={motion}
+      data-game-surface="freecell"
+      className="mx-auto w-full max-w-4xl space-y-4"
+      data-testid="freecell"
+    >
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-semibold">
         <span data-testid="freecell-score">{t('freecell.score', { score: view.score })}</span>
         <span>{t('freecell.moves', { moves: view.moves })}</span>

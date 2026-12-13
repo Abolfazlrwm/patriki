@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Sudoku renderer: the 9 × 9 grid with box borders, a number pad and pencil notes. Select a square
  * by clicking it or with the arrow keys, then type 1–9, Backspace to clear, or N to switch notes.
@@ -10,7 +11,24 @@ import type { SudokuAction, SudokuEvent, SudokuView } from '../engine/rules.js';
 
 export type SudokuBoardProps = GameRendererProps<SudokuView, SudokuAction, SudokuEvent>;
 
-export function SudokuBoard({ view, canAct, dispatch, t, recent, pendingActionId }: SudokuBoardProps) {
+export function SudokuBoard({
+  view,
+  canAct,
+  dispatch,
+  t,
+  recent,
+  pendingActionId,
+  reducedMotion,
+}: SudokuBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'digit.placed') {
+      // A digit that clashes with its row, column or box is shaken, not celebrated.
+      const clash = view.conflicts.includes(event.data.cell);
+      paint.effect(`sudoku-cell-${event.data.cell}`, clash ? 'shake' : 'settle');
+      if (clash) paint.ring(`sudoku-cell-${event.data.cell}`, 'impact');
+    }
+    if (event.type === 'digit.cleared') paint.ring(`sudoku-cell-${event.data.cell}`, 'gentle');
+  });
   const [selected, setSelected] = useState(() =>
     Math.max(
       0,
@@ -83,7 +101,11 @@ export function SudokuBoard({ view, canAct, dispatch, t, recent, pendingActionId
         ? t('sudoku.announce.cleared')
         : '';
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4 md:flex-row md:items-start">
+    <div
+      ref={motion}
+      data-game-surface="sudoku"
+      className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4 md:flex-row md:items-start"
+    >
       <div
         role="grid"
         aria-label={t('sudoku.board')}
@@ -144,7 +166,9 @@ export function SudokuBoard({ view, canAct, dispatch, t, recent, pendingActionId
               )}
             >
               {digit !== 0 ? (
-                digit
+                <span aria-hidden="true" data-motion-ink="">
+                  {digit}
+                </span>
               ) : cellNotes.length > 0 ? (
                 <span
                   aria-hidden="true"

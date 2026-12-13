@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Snake renderer: a canvas board with score chips. The game starts paused; Space (or the button)
  * starts and pauses it. Arrow keys or WASD steer; with two players on one keyboard, WASD steers the
@@ -50,7 +51,20 @@ export function SnakeBoard({
   pendingActionId,
   seat,
   networkSteer,
+  reducedMotion,
 }: SnakeBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    const head = view.snakes[event.data.snake]?.body[0];
+    if (head !== undefined)
+      paint.spot(
+        'snake-board',
+        ((head % view.size) + 0.5) / view.size,
+        (Math.floor(head / view.size) + 0.5) / view.size,
+        event.type === 'apple.eaten' ? 'burst' : 'impact',
+      );
+    if (event.type === 'apple.eaten') paint.effect(`snake-score-${event.data.snake}`, 'score');
+    if (event.type === 'snake.crashed') paint.ring(`snake-score-${event.data.snake}`, 'impact');
+  });
   const canvas = useRef<HTMLCanvasElement>(null);
   const [running, setRunning] = useState(false);
   const turns = useRef(new Map<number, Dir>());
@@ -188,7 +202,7 @@ export function SnakeBoard({
     </div>
   );
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-3">
+    <div ref={motion} data-game-surface="snake" className="mx-auto w-full max-w-3xl space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         {view.snakes.map((snake, index) => (
           <span

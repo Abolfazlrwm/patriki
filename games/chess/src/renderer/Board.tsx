@@ -1,3 +1,4 @@
+import { useBoardMotion, gridKey } from '@patriki/ui';
 /**
  * Chess renderer: an 8×8 board (flipped for black), Unicode piece glyphs with spoken names, legal
  * destinations highlighted from the engine's legal-move list, a promotion picker and the move list.
@@ -36,7 +37,32 @@ export function ChessBoard({
   seat,
   recent,
   pendingActionId,
+  reducedMotion,
 }: ChessBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    const key = (cell: number) => gridKey('chess', cell, 8, seat === 1);
+    // After a move the side to move is the one that may be in check or mated.
+    const threatened = key(view.board.indexOf(view.turn === 0 ? 6 : 14));
+    if (event.type === 'piece.moved') {
+      const { from, to } = event.data;
+      paint.travel([key(from)], key(to));
+      // Castling: the king steps two files and its rook crosses to the square beside it.
+      const piece = view.board[to] ?? 0;
+      if ((piece === 6 || piece === 14) && Math.abs(to - from) === 2) {
+        if (to > from) paint.travel([key(to + 1)], key(to - 1));
+        else paint.travel([key(to - 2)], key(to + 1));
+      }
+      if (event.data.capture) {
+        paint.ring(key(to), 'impact');
+        paint.burst(key(to), 90);
+      }
+      if (event.data.check) paint.ring(threatened, 'impact', 150);
+    }
+    if (event.type === 'game.over' && event.data.ending === 'checkmate') {
+      paint.ring(threatened, 'prize', 220);
+      paint.burst(threatened, 300);
+    }
+  });
   const [from, setFrom] = useState<number | null>(null);
   const [promotion, setPromotion] = useState<{ from: number; to: number } | null>(null);
   const flip = seat === 1;
@@ -68,7 +94,11 @@ export function ChessBoard({
       : '';
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-4 md:grid-cols-[minmax(0,1fr)_12rem]">
+    <div
+      ref={motion}
+      data-game-surface="chess"
+      className="mx-auto grid w-full max-w-4xl gap-4 md:grid-cols-[minmax(0,1fr)_12rem]"
+    >
       <div className="mx-auto w-full max-w-[min(92vw,36rem,calc(100dvh_-_20rem))] space-y-2">
         <p className="text-sm text-muted-foreground">
           {view.inCheck && !view.ending ? t('chess.check') : t('chess.help')}

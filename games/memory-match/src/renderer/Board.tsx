@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Memory Match renderer: a grid of cards (each a button with a spoken description). After a miss
  * the two cards stay visible for a moment, then turn back automatically (or press Continue).
@@ -42,6 +43,22 @@ export function MemoryMatchBoard({
   pendingActionId,
   reducedMotion,
 }: MemoryMatchBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'card.flipped') paint.effect(`memory-match-card-${event.data.card}`, 'flip');
+    if (event.type === 'pair.found') {
+      // Both cards of the pair are face up now: they are the ones showing this symbol.
+      view.cards.forEach((card, index) => {
+        if (card.symbol !== event.data.symbol) return;
+        paint.ring(`memory-match-card-${index}`, 'prize', 150);
+        paint.burst(`memory-match-card-${index}`, 190);
+      });
+      paint.effect(`memory-match-score-${event.data.seat}`, 'score', 150);
+    }
+    if (event.type === 'pair.missed')
+      view.cards.forEach((card, index) => {
+        if (card.state === 'up') paint.effect(`memory-match-card-${index}`, 'shake', 220);
+      });
+  });
   const enabled = canAct && pendingActionId === null;
   const name = (seat: number) => players.find((player) => player.seat === seat)?.displayName ?? '';
   const reviewing = view.phase === 'review' && enabled;
@@ -68,7 +85,11 @@ export function MemoryMatchBoard({
           ? t('memory-match.announce.flipped', { symbol: symbolName(flipped.data.symbol) })
           : '';
   return (
-    <div className={cx('mx-auto w-full space-y-3', view.pairs === 8 ? 'max-w-md' : 'max-w-2xl')}>
+    <div
+      ref={motion}
+      data-game-surface="memory-match"
+      className={cx('mx-auto w-full space-y-3', view.pairs === 8 ? 'max-w-md' : 'max-w-2xl')}
+    >
       <div className="flex flex-wrap gap-3 text-sm font-semibold">
         {view.scores.map((score, seat) => (
           <span key={seat} data-testid={`memory-match-score-${seat}`} className="flex items-center gap-1">

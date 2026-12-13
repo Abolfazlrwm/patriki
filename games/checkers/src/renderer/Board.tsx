@@ -1,3 +1,4 @@
+import { useBoardMotion, gridKey } from '@patriki/ui';
 /**
  * Checkers renderer. The engine sends every complete legal move in the view, so the renderer only
  * filters them while the player selects a piece and then each landing square; it never computes
@@ -22,7 +23,19 @@ export function CheckersBoard({
   recent,
   seat,
   pendingActionId,
+  reducedMotion,
 }: CheckersBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'piece.moved') {
+      const path = event.data.path.map((cell) => gridKey('checkers', cell, 8, seat === 1));
+      const to = path.at(-1);
+      if (to) {
+        paint.travel(path.slice(0, -1), to, event.data.captured.length > 0);
+        if (event.data.crowned) paint.ring(to, 'prize', 160);
+      }
+      event.data.captured.forEach((cell, i) => paint.burst(gridKey('checkers', cell, 8, seat === 1), i * 40));
+    }
+  });
   const [partial, setPartial] = useState<readonly number[]>([]);
   const flip = seat === 1;
   const enabled = canAct && pendingActionId === null;
@@ -73,7 +86,11 @@ export function CheckersBoard({
   }
   const last = new Set(view.lastPath ?? []);
   return (
-    <div className="mx-auto w-full max-w-[min(92vw,34rem,calc(100dvh_-_22rem))] space-y-2">
+    <div
+      ref={motion}
+      data-game-surface="checkers"
+      className="mx-auto w-full max-w-[min(92vw,34rem,calc(100dvh_-_22rem))] space-y-2"
+    >
       <p className="text-sm text-muted-foreground">
         {enabled && capturing ? t('checkers.must-capture') : t('checkers.help')}
       </p>

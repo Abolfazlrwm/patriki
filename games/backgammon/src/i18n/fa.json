@@ -30,5 +30,6 @@
   "backgammon.from.bar": "بار",
   "backgammon.to.off": "بیرون صفحه",
   "backgammon.result.limit": "سقف حرکت‌ها رسید. بازیکنی که قدم کمتری باقی دارد برنده است.",
-  "backgammon.result.limit-draw": "سقف حرکت‌ها با قدم‌های برابر رسید. بازی مساوی شد."
+  "backgammon.result.limit-draw": "سقف حرکت‌ها با قدم‌های برابر رسید. بازی مساوی شد.",
+  "backgammon.empty-point": "خالی"
 }
