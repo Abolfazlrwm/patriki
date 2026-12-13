@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { gameModules } from '../games/registry.generated';
 import { apiRequest } from '../online/api';
 import type { Translate } from '../translate';
+import { ChatPanel } from './ChatPanel';
 
 type Person = { userId: string; username: string | null; displayName: string; avatar: string };
 type Profile = Person & { bio: string; favorites: string[]; sharePresence: boolean; discoverable: boolean };
@@ -234,6 +235,7 @@ export function SocialPanel({ token, t }: { readonly token: string; readonly t: 
               </li>
             ))}
           </ul>
+          <ChatPanel token={token} me={profile.userId} t={t} />
           {data.contacts.blocks.length > 0 && (
             <>
               <h2>{t('social.blocked')}</h2>

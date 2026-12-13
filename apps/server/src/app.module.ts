@@ -6,6 +6,8 @@ import type { AppConfig } from './config/config.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
+import { ChatController } from './modules/chat/chat.controller.js';
+import { ChatService } from './modules/chat/chat.service.js';
 import { LeaderboardsModule } from './modules/leaderboards/leaderboards.module.js';
 import { SessionsModule } from './modules/sessions/sessions.module.js';
 import { RedisModule } from './redis/redis.module.js';
@@ -29,8 +31,13 @@ export class AppModule {
         SessionsModule,
         LeaderboardsModule,
       ],
-      controllers: [HealthController, UsersController, SocialController],
-      providers: [ExportService, SocialService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+      controllers: [HealthController, UsersController, SocialController, ChatController],
+      providers: [
+        ExportService,
+        SocialService,
+        ChatService,
+        { provide: APP_GUARD, useClass: ThrottlerGuard },
+      ],
     };
   }
 }

@@ -75,6 +75,9 @@ model User {
   blockedBy         UserBlock[]      @relation("Blocked")
   notifications     Notification[]   @relation("Recipient")
   sentNotifications Notification[]   @relation("Actor")
+  sentDirectMessages   DirectMessage[] @relation("DirectMessageSender")
+  receivedDirectMessages DirectMessage[] @relation("DirectMessageRecipient")
+  roomMessages      RoomMessage[]
 
   @@index([status])
   @@map("users")
@@ -197,6 +200,7 @@ model Room {
   game         Game             @relation(fields: [gameId], references: [id])
   host         User             @relation(fields: [hostUserId], references: [id])
   members      RoomMember[]
+  messages     RoomMessage[]
   sessions     GameSession[]
 
   @@index([visibility, status, gameId])
@@ -447,6 +451,40 @@ model Friendship {
   @@id([lowId, highId])
   @@index([highId])
   @@map("friendships")
+}
+
+/// A private message between two accepted friends. Append-only; the recipient reads it.
+model DirectMessage {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  senderId    String    @map("sender_id") @db.Uuid
+  recipientId String    @map("recipient_id") @db.Uuid
+  /// Validated chat text (at most 480 characters, no control or direction-changing characters).
+  body        String    @db.VarChar(480)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt      DateTime? @map("read_at") @db.Timestamptz(3)
+
+  sender    User @relation("DirectMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User @relation("DirectMessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, id(sort: Desc)])
+  @@index([senderId, id(sort: Desc)])
+  @@map("direct_messages")
+}
+
+/// A lobby message visible to every current member of the room. Append-only.
+model RoomMessage {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  roomId    String   @map("room_id") @db.Uuid
+  senderId  String   @map("sender_id") @db.Uuid
+  /// Validated chat text (at most 480 characters, no control or direction-changing characters).
+  body      String   @db.VarChar(480)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  room   Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender User @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, id(sort: Desc)])
+  @@map("room_messages")
 }
 
 model UserBlock {

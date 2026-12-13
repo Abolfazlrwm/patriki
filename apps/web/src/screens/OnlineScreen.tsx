@@ -4,6 +4,7 @@ import type { Direction } from '@patriki/i18n';
 import { Badge, Button, Card, Spinner } from '@patriki/ui';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { gameModules } from '../games/registry.generated';
+import { RoomChat } from './RoomChat';
 import { WatchPanel } from './WatchPanel';
 import { useGameModule } from '../games/useGameModule';
 import { apiRequest, type OnlineIdentity, type RoomJoin, type RoomView } from '../online/api';
@@ -706,7 +707,14 @@ function RoomScreen(
   if (sessionId) {
     const module = gameModules.find((candidate) => candidate.metadata.id === (view?.gameId ?? null));
     return (
-      <OnlineGame {...props} sessionId={sessionId} module={module ?? null} onLeave={leave} onDone={onLeave} />
+      <OnlineGame
+        {...props}
+        sessionId={sessionId}
+        roomId={room.roomId}
+        module={module ?? null}
+        onLeave={leave}
+        onDone={onLeave}
+      />
     );
   }
 
@@ -811,6 +819,7 @@ function RoomScreen(
           {t('online.leave')}
         </Button>
       </Card>
+      <RoomChat token={identity.token} roomId={room.roomId} t={t} />
       {message && (
         <p role="alert" className="text-destructive">
           {t(message)}
@@ -836,12 +845,14 @@ function OnlineGame({
   reducedMotion,
   identity,
   sessionId,
+  roomId,
   module,
   onLeave,
   onDone,
 }: OnlineScreenProps & {
   readonly identity: OnlineIdentity;
   readonly sessionId: string;
+  readonly roomId: string;
   readonly module: GameModule | null;
   readonly onLeave: () => Promise<void>;
   readonly onDone: () => void;
@@ -851,6 +862,8 @@ function OnlineGame({
   return (
     <LoadedOnlineGame
       {...{ t, locale, direction, theme, reducedMotion, module, status, state, dispatch, onLeave, onDone }}
+      roomId={roomId}
+      token={identity.token}
     />
   );
 }
@@ -867,6 +880,8 @@ function LoadedOnlineGame({
   dispatch,
   onLeave,
   onDone,
+  roomId,
+  token,
 }: {
   readonly t: Translate;
   readonly locale: Locale;
@@ -879,6 +894,8 @@ function LoadedOnlineGame({
   readonly dispatch: ReturnType<typeof useOnlineSession>['dispatch'];
   readonly onLeave: () => Promise<void>;
   readonly onDone: () => void;
+  readonly roomId: string;
+  readonly token: string;
 }) {
   const { game, retry } = useGameModule(module);
   const { metadata } = module;
@@ -969,7 +986,9 @@ function LoadedOnlineGame({
             {t('online.leaveGame')}
           </Button>
         </div>
-      ) : (
+      ) : null}
+      <RoomChat token={token} roomId={roomId} t={t} />
+      {!active ? (
         <Card className="space-y-3 border-primary" data-testid="result-panel">
           <h2 className="text-2xl font-extrabold">{headline}</h2>
           {reasonText(state, t, metadata.id) && (
@@ -982,7 +1001,7 @@ function LoadedOnlineGame({
             {t('online.backToLobby')}
           </Button>
         </Card>
-      )}
+      ) : null}
     </div>
   );
 }

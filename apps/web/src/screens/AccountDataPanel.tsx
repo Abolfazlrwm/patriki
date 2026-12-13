@@ -11,6 +11,7 @@ const sections = [
   'contacts',
   'blocks',
   'notifications',
+  'messages',
   'rooms',
   'ratings',
   'rating-history',

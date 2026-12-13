@@ -9,6 +9,7 @@ export const exportSections = [
   'contacts',
   'blocks',
   'notifications',
+  'messages',
   'rooms',
   'ratings',
   'rating-history',
@@ -61,6 +62,26 @@ export class ExportService {
           }),
           (row) => row.id,
         );
+      case 'messages': {
+        const direct = await this.db.directMessage.findMany({
+          ...batch,
+          where: { OR: [{ senderId: userId }, { recipientId: userId }], ...idRange },
+          select: { id: true, senderId: true, recipientId: true, body: true, createdAt: true, readAt: true },
+        });
+        const rooms = await this.db.roomMessage.findMany({
+          take: limit + 1,
+          orderBy: { id: 'asc' },
+          where: { senderId: userId, ...(range ? { id: range } : {}) },
+          select: { id: true, roomId: true, body: true, createdAt: true },
+        });
+        const rows = [
+          ...direct.map((row) => ({ ...row, kind: 'direct' as const })),
+          ...rooms.map((row) => ({ ...row, kind: 'room' as const })),
+        ]
+          .sort((a, b) => (a.id < b.id ? -1 : 1))
+          .filter((row) => !after || row.id > after);
+        return page(rows, (row) => row.id);
+      }
       case 'matches':
         return page(
           await this.db.gamePlayer.findMany({
