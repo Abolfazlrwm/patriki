@@ -51,6 +51,8 @@
     "@patriki/protocol": "workspace:*",
     "@patriki/ui": "workspace:*",
     "i18next": "27.2.11",
+    "jsqr": "1.4.0",
+    "qrcode-generator": "2.0.4",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-i18next": "18.0.3",

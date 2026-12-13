@@ -5,6 +5,7 @@ export type Route =
   | { readonly name: 'games' }
   | { readonly name: 'play'; readonly gameId: string }
   | { readonly name: 'online'; readonly gameId: string | null }
+  | { readonly name: 'lan' }
   | { readonly name: 'about' }
   | { readonly name: 'account' }
   | { readonly name: 'settings' };
@@ -16,6 +17,7 @@ export function parseRoute(hash: string): Route {
   const online = /^\/online(?:\/([a-z0-9-]+))?$/.exec(path);
   if (online) return { name: 'online', gameId: online[1] ?? null };
   if (path === '/games') return { name: 'games' };
+  if (path === '/lan') return { name: 'lan' };
   if (path === '/about') return { name: 'about' };
   if (path === '/account') return { name: 'account' };
   if (path === '/settings') return { name: 'settings' };
@@ -31,6 +33,7 @@ export function hrefOf(route: Route): string {
     case 'online':
       return route.gameId ? `#/online/${route.gameId}` : '#/online';
     case 'games':
+    case 'lan':
     case 'about':
     case 'account':
     case 'settings':
