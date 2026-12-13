@@ -119,7 +119,7 @@ describe.skipIf(!integration)('Chat API: HTTP + PostgreSQL + Redis', () => {
     const [a, b] = await Promise.all([account('Alice'), account('Bob')]);
     const created = await api<{ roomId: string; code: string }>(server.url, '/rooms', {
       token: a.token,
-      body: { gameId: 'connect-four' },
+      body: { gameId: 'connect-four', manualStart: true },
     });
     expect(created.status).toBe(201);
     const roomId = created.body.roomId;
@@ -179,7 +179,7 @@ describe.skipIf(!integration)('Chat API: HTTP + PostgreSQL + Redis', () => {
     const g = await guest(server.url, 'Visitor');
     const rejoined = await api<{ roomId: string; code: string }>(server.url, '/rooms', {
       token: b.token,
-      body: { gameId: 'connect-four' },
+      body: { gameId: 'connect-four', manualStart: true },
     });
     await api(server.url, '/rooms/join', { token: g.token, body: { code: rejoined.body.code } });
     expect(
