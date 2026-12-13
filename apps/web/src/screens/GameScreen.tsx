@@ -1,3 +1,6 @@
+import { GameArt, Medallion, shelfFor } from '@patriki/ui';
+import { QuickBar } from '../experience/Expressions';
+import { useMatchSound, OutcomeHeading } from '../experience/MatchFeedback';
 import {
   DIFFICULTIES,
   type AnyGameDefinition,
@@ -10,7 +13,7 @@ import {
 import type { AnyReactGameRenderer, GameModule } from '@patriki/game-sdk/react';
 import type { Direction } from '@patriki/i18n';
 import type { SessionClientState } from '@patriki/net';
-import { Badge, Button, Card, cx, SegmentedControl, Spinner } from '@patriki/ui';
+import { Button, Card, cx, SegmentedControl, Spinner } from '@patriki/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Translate } from '../translate';
 import { createWorkerAIRunner } from '../ai/worker-runner';
@@ -143,14 +146,18 @@ function LoadedGameScreen({ module, ...props }: GameScreenProps & { readonly mod
   const onlineHere = metadata.modes.online && availability.online;
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <a href={hrefOf({ name: 'games' })} className="text-sm text-primary underline">
-          {t('nav.allGames')}
-        </a>
-        <h1 className="text-3xl font-extrabold">{t(metadata.nameKey)}</h1>
-        <p className="text-muted-foreground">
-          {playerCountLabel(metadata, t)} · {minutesLabel(metadata, t)}
-        </p>
+      <div className="game-dossier" data-shelf={shelfFor(metadata.id)}>
+        <GameArt id={metadata.id} />
+        <div className="space-y-1">
+          <div className="eyebrow">{t('pavilion.detail')}</div>
+          <a href={hrefOf({ name: 'games' })} className="text-sm text-primary underline">
+            {t('nav.allGames')}
+          </a>
+          <h1 className="text-3xl font-extrabold">{t(metadata.nameKey)}</h1>
+          <p className="text-muted-foreground">
+            {playerCountLabel(metadata, t)} · {minutesLabel(metadata, t)}
+          </p>
+        </div>
       </div>
       <Card className="space-y-5">
         <h2 className="text-xl font-bold">{t('game.mode.title')}</h2>
@@ -373,11 +380,12 @@ export function PlayerStrip({
             key={seat}
             aria-current={isActive ? 'true' : undefined}
             className={cx(
-              'flex min-h-10 items-center gap-2 rounded-full border px-4 font-semibold',
+              'progress-player flex min-h-10 items-center gap-2 rounded-full border px-3 font-semibold',
               isActive ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-surface',
             )}
           >
-            <span>{name}</span>
+            <Medallion kind={['sun', 'moon', 'leaf', 'star'][seat % 4] ?? 'sun'} />
+            <bdi>{name}</bdi>
             {isActive && <span className="text-sm">· {t('game.turn.short')}</span>}
             {disconnected.includes(seat) && (
               <span className="text-sm">· {t('online.player.disconnected')}</span>
@@ -447,6 +455,7 @@ function PlayScreen({
   };
   const names = players.map((player) => nameOf(player.seat));
 
+  useMatchSound(metadata.id, state, setup.mode === 'ai' ? 0 : null, !seatViews || shownSeat !== null);
   if (!state?.view) return <Spinner label={t('status.loading')} />;
 
   const humanSeats = players.filter((player) => player.kind === 'human').map((player) => player.seat);
@@ -472,13 +481,16 @@ function PlayScreen({
   else status = t('game.turn.player', { player: nameOf(activeHuman) });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="match-table space-y-4" data-shelf={shelfFor(metadata.id)}>
+      <div className="game-face flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-extrabold">{t(metadata.nameKey)}</h1>
         <div className="me-auto">
           {players.length > 1 && <PlayerStrip names={names} active={state.activeSeats} t={t} />}
         </div>
-        <Badge>{t('game.badge.offline')}</Badge>
+        <span className="mode-chip" data-mode={setup.mode}>
+          {t(`catalog.mode.${setup.mode === 'solo' ? 'solo' : setup.mode}`)}
+        </span>
+        <QuickBar t={t} />
       </div>
       <p data-testid="game-status" className="text-lg font-semibold" aria-live="polite">
         {status}
@@ -526,8 +538,9 @@ function PlayScreen({
       )}
       {finished && (
         <div ref={resultRef} tabIndex={-1} data-testid="result-panel">
-          <Card className="space-y-3 border-primary">
-            <h2 className="text-2xl font-extrabold">{status}</h2>
+          <Card className="match-result space-y-3 border-primary">
+            <OutcomeHeading state={state} seat={setup.mode === 'ai' ? 0 : null} title={status} t={t} />
+            <QuickBar t={t} />
             {reasonText(state, t, metadata.id) && (
               <p className="text-muted-foreground">{reasonText(state, t, metadata.id)}</p>
             )}

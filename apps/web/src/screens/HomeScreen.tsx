@@ -1,4 +1,4 @@
-import { Card } from '@patriki/ui';
+import { Card, PavilionScene, Medallion } from '@patriki/ui';
 import { FEATURED, type ModeAvailability } from '../games/catalog';
 import { gameModules } from '../games/registry.generated';
 import type { ProgressHook } from '../progress';
@@ -43,43 +43,71 @@ export function HomeScreen({
   const onlineGames = gameModules.filter((module) => module.metadata.modes.online).length;
   return (
     <div className="space-y-8">
-      <section
-        className="rounded-ui bg-primary px-6 py-8 text-primary-foreground"
-        aria-labelledby="home-title"
-      >
-        <h1 id="home-title" className="text-4xl font-extrabold">
-          {t('app.name')}
-        </h1>
-        <p className="mt-2 max-w-2xl text-lg">{t('home.hero', { count: gameModules.length })}</p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          <a
-            href={hrefOf({ name: 'games' })}
-            className={`${link} bg-surface text-foreground`}
-            data-testid="home-browse"
-          >
-            {t('home.browse')}
-          </a>
-          <a
-            href={hrefOf({ name: 'play', gameId: 'connect-four' })}
-            className={`${link} border border-primary-foreground`}
-            data-testid="home-quick-play"
-          >
-            {t('home.quickPlay')}
-          </a>
+      <section className="pavilion-hero" aria-labelledby="home-title">
+        <div className="hero-copy">
+          <div className="eyebrow hero-caption">{t('pavilion.series')}</div>
+          <h1 id="home-title" className="pavilion-heading mt-3 text-[length:var(--display)] font-extrabold">
+            {t('pavilion.title')}
+          </h1>
+          <p className="mt-2 max-w-2xl text-lg">{t('home.hero', { count: gameModules.length })}</p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <a
+              href={hrefOf({ name: 'games' })}
+              className={`${link} pavilion-link hero-primary`}
+              data-testid="home-browse"
+            >
+              {t('home.browse')}
+            </a>
+            <a
+              href={hrefOf({ name: 'play', gameId: 'connect-four' })}
+              className={`${link} pavilion-link hero-alt`}
+              data-testid="home-quick-play"
+            >
+              {t('home.quickPlay')}
+            </a>
+          </div>
         </div>
+        <PavilionScene />
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2" aria-label={t('home.status')}>
+      <section className="pavilion-tools" aria-label={t('home.status')}>
         <Card className="space-y-2" data-testid="home-connection">
-          <h2 className="text-lg font-bold">{t('home.connection.title')}</h2>
+          <div className="flex items-center gap-3">
+            <Medallion kind="leaf" />
+            <div>
+              <div className="eyebrow text-muted-foreground">{t('pavilion.local')}</div>
+              <h2 className="text-lg font-bold">{t('home.connection.title')}</h2>
+            </div>
+          </div>
           <p className="text-muted-foreground">
             {online ? t('home.connection.online') : t('home.connection.offline')}
           </p>
           <p className="text-sm text-muted-foreground">{t('home.offlineGames')}</p>
         </Card>
+        {availability.lan && (
+          <Card className="space-y-2" data-testid="home-nearby">
+            <div className="flex items-center gap-3">
+              <Medallion kind="star" />
+              <div>
+                <div className="eyebrow text-muted-foreground">{t('pavilion.native')}</div>
+                <h2 className="text-lg font-bold">{t('lan.title')}</h2>
+              </div>
+            </div>
+            <p className="text-muted-foreground">{t('pavilion.localPlay')}</p>
+            <a className={`${link} bg-primary text-primary-foreground`} href={hrefOf({ name: 'lan' })}>
+              {t('pavilion.roomEntry')}
+            </a>
+          </Card>
+        )}
         {availability.online ? (
           <Card className="space-y-2" data-testid="home-online">
-            <h2 className="text-lg font-bold">{t('online.title')}</h2>
+            <div className="flex items-center gap-3">
+              <Medallion kind="moon" />
+              <div>
+                <div className="eyebrow text-muted-foreground">{t('pavilion.network')}</div>
+                <h2 className="text-lg font-bold">{t('online.title')}</h2>
+              </div>
+            </div>
             <p className="text-muted-foreground">
               {operatorRequired ? t('home.online.operator') : t('home.online.ready', { count: onlineGames })}
             </p>
@@ -92,7 +120,13 @@ export function HomeScreen({
           </Card>
         ) : (
           <Card className="space-y-2" data-testid="home-online">
-            <h2 className="text-lg font-bold">{t('online.title')}</h2>
+            <div className="flex items-center gap-3">
+              <Medallion kind="moon" />
+              <div>
+                <div className="eyebrow text-muted-foreground">{t('pavilion.network')}</div>
+                <h2 className="text-lg font-bold">{t('online.title')}</h2>
+              </div>
+            </div>
             <p className="text-muted-foreground">{t('home.online.unavailable')}</p>
           </Card>
         )}
@@ -166,6 +200,7 @@ export function HomeScreen({
       )}
 
       <section className="space-y-3" aria-labelledby="home-featured">
+        <div className="eyebrow text-muted-foreground">{t('pavilion.feature')}</div>
         <div className="flex flex-wrap items-baseline gap-3">
           <h2 id="home-featured" className="me-auto text-2xl font-bold">
             {t('home.featured')}

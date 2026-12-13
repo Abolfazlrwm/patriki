@@ -1,7 +1,11 @@
+import { useMatchSound, OutcomeHeading } from '../experience/MatchFeedback';
+import { QuickBar } from '../experience/Expressions';
+import { audio } from '../experience/audio';
 import type { Locale } from '@patriki/game-sdk';
 import type { GameModule } from '@patriki/game-sdk/react';
 import type { Direction } from '@patriki/i18n';
-import { Badge, Button, Card, Spinner } from '@patriki/ui';
+import { TableRanks } from '../experience/Standings';
+import { Badge, Button, Card, Spinner, Medallion } from '@patriki/ui';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { gameModules } from '../games/registry.generated';
 import { RoomChat } from './RoomChat';
@@ -84,7 +88,8 @@ export function OnlineScreen(props: OnlineScreenProps) {
 
 function Header({ t, identity }: { readonly t: Translate; readonly identity?: OnlineIdentity }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="pavilion-shell-intro flex-wrap" data-shelf="strategy">
+      <Medallion kind="moon" />
       <h1 className="me-auto text-3xl font-extrabold">{t('online.title')}</h1>
       {identity && (
         <Badge data-testid="online-identity">
@@ -291,8 +296,10 @@ function Lobby({
           spectators: visibility === 'public' && selected === 'connect-four' && watchConsent,
         },
       });
-      if (result.body) onRoom(result.body);
-      else setMessage(errorKey(result.error));
+      if (result.body) {
+        audio.play('join');
+        onRoom(result.body);
+      } else setMessage(errorKey(result.error));
     } catch {
       setMessage('online.error.unreachable');
     } finally {
@@ -312,8 +319,10 @@ function Lobby({
         token: identity.token,
         body: { code, spectators: fields.has('watchConsent') },
       });
-      if (result.body) onRoom(result.body);
-      else setMessage(errorKey(result.error));
+      if (result.body) {
+        audio.play('join');
+        onRoom(result.body);
+      } else setMessage(errorKey(result.error));
     } catch {
       setMessage('online.error.unreachable');
     } finally {
@@ -430,6 +439,7 @@ function Lobby({
           reducedMotion={reducedMotion}
         />
       )}
+      {identity.kind === 'account' && selected === 'connect-four' && <TableRanks t={t} />}
       <RoomBrowser key={selected} t={t} token={identity.token} gameId={selected} onRoom={onRoom} />
       <Button variant="ghost" onClick={onSignOut}>
         {t('online.signOut')}
@@ -495,11 +505,11 @@ function QueuePanel({
     }
   }
   return (
-    <Card className="space-y-2">
+    <Card className="queue-panel space-y-3" data-seeking={waiting}>
       <h2 className="text-xl font-bold">{t('queue.title')}</h2>
       {waiting ? (
         <>
-          <p>{t('queue.waiting')}</p>
+          <p className="connection-stamp">{t('queue.waiting')}</p>
           <Button disabled={busy} onClick={() => void command(false, true)}>
             {t('queue.cancel')}
           </Button>
@@ -580,8 +590,10 @@ function RoomBrowser({
   async function join(code: string, spectators = false) {
     try {
       const result = await apiRequest<RoomJoin>('/rooms/join', { token, body: { code, spectators } });
-      if (result.body) onRoom(result.body);
-      else setProblem(true);
+      if (result.body) {
+        audio.play('join');
+        onRoom(result.body);
+      } else setProblem(true);
     } catch {
       setProblem(true);
     }
@@ -721,7 +733,7 @@ function RoomScreen(
   return (
     <div className="space-y-5">
       <Header t={t} identity={identity} />
-      <Card className="space-y-4" data-testid="online-lobby">
+      <Card className="space-y-4" data-testid="online-lobby" data-pavilion-room="online">
         <h2 className="text-xl font-bold">
           {view ? t('online.lobby.title', { game: t(`${view.gameId}.name`) }) : t('status.loading')}
         </h2>
@@ -746,9 +758,10 @@ function RoomScreen(
         <h3 className="font-semibold">
           {t('online.lobby.players', { count: view?.members.length ?? 1, max: view?.maxPlayers ?? 2 })}
         </h3>
-        <ul className="space-y-1" data-testid="online-members">
+        <ul className="pavilion-roster" data-testid="online-members">
           {(view?.members ?? []).map((member) => (
-            <li key={member.seat}>
+            <li key={member.seat} data-ready={member.ready}>
+              <Medallion kind={member.seat === 0 ? 'sun' : 'moon'} />
               <bdi>{member.displayName}</bdi>{' '}
               {view?.manualStart && t(member.ready ? 'rooms.ready' : 'rooms.notReady')}
               {view?.isHost && !member.self && (
@@ -819,7 +832,7 @@ function RoomScreen(
           {t('online.leave')}
         </Button>
       </Card>
-      <RoomChat token={identity.token} roomId={room.roomId} t={t} />
+      <RoomChat token={identity.token} roomId={room.roomId} me={identity.userId} t={t} />
       {message && (
         <p role="alert" className="text-destructive">
           {t(message)}
@@ -864,6 +877,7 @@ function OnlineGame({
       {...{ t, locale, direction, theme, reducedMotion, module, status, state, dispatch, onLeave, onDone }}
       roomId={roomId}
       token={identity.token}
+      me={identity.userId}
     />
   );
 }
@@ -882,7 +896,9 @@ function LoadedOnlineGame({
   onDone,
   roomId,
   token,
+  me,
 }: {
+  readonly me: string | undefined;
   readonly t: Translate;
   readonly locale: Locale;
   readonly direction: Direction;
@@ -899,6 +915,7 @@ function LoadedOnlineGame({
 }) {
   const { game, retry } = useGameModule(module);
   const { metadata } = module;
+  useMatchSound(metadata.id, state, state?.yourSeat ?? null);
   if (game.status === 'error') return <Problem t={t} message={t('error.loadGame')} onRetry={retry} />;
   if (game.status === 'loading' || !state?.view) {
     return (
@@ -927,7 +944,7 @@ function LoadedOnlineGame({
     : resultText(state, t, nameOf, you);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="game-face flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-extrabold">{t(metadata.nameKey)}</h1>
         <div className="me-auto">
           <PlayerStrip
@@ -937,7 +954,9 @@ function LoadedOnlineGame({
             t={t}
           />
         </div>
-        <Badge data-testid="online-connection">{t(CONNECTION_KEYS[status])}</Badge>
+        <Badge className="connection-stamp" data-connection={status} data-testid="online-connection">
+          {t(CONNECTION_KEYS[status])}
+        </Badge>
       </div>
       <p data-testid="game-status" className="text-lg font-semibold" aria-live="polite">
         {headline}
@@ -987,10 +1006,11 @@ function LoadedOnlineGame({
           </Button>
         </div>
       ) : null}
-      <RoomChat token={token} roomId={roomId} t={t} />
+      <RoomChat token={token} roomId={roomId} me={me} t={t} inMatch closed={!active} />
       {!active ? (
-        <Card className="space-y-3 border-primary" data-testid="result-panel">
-          <h2 className="text-2xl font-extrabold">{headline}</h2>
+        <Card className="match-result space-y-3 border-primary" data-testid="result-panel">
+          <OutcomeHeading state={state} seat={you} title={headline} t={t} />
+          <QuickBar t={t} />
           {reasonText(state, t, metadata.id) && (
             <p className="text-muted-foreground">{reasonText(state, t, metadata.id)}</p>
           )}

@@ -36,9 +36,12 @@ export function CatalogScreen({
   ];
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-extrabold">{t('catalog.title')}</h1>
-        <p className="text-muted-foreground">{t('catalog.subtitle', { count: gameModules.length })}</p>
+      <div className="shelf-heading" data-shelf={tag}>
+        <div>
+          <div className="eyebrow">{t('pavilion.library')}</div>
+          <h1 className="text-3xl font-extrabold">{t('catalog.title')}</h1>
+          <p className="text-muted-foreground">{t('catalog.subtitle', { count: gameModules.length })}</p>
+        </div>
       </div>
       <div className="space-y-3">
         <label htmlFor={searchId} className="block font-semibold">
