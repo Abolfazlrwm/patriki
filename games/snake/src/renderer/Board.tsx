@@ -40,7 +40,17 @@ const PAD_CLASS: Readonly<Record<Dir, string>> = {
 };
 const ICONS: Readonly<Record<Dir, string>> = { up: '↑', down: '↓', left: '←', right: '→' };
 
-export function SnakeBoard({ view, canAct, dispatch, t, players, recent, pendingActionId }: SnakeBoardProps) {
+export function SnakeBoard({
+  view,
+  canAct,
+  dispatch,
+  t,
+  players,
+  recent,
+  pendingActionId,
+  seat,
+  networkSteer,
+}: SnakeBoardProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [running, setRunning] = useState(false);
   const turns = useRef(new Map<number, Dir>());
@@ -55,17 +65,24 @@ export function SnakeBoard({ view, canAct, dispatch, t, players, recent, pending
   const name = (seat: number) => players.find((player) => player.seat === seat)?.displayName ?? '';
   const humans = view.snakes.flatMap((snake, index) => (snake.bot ? [] : [index]));
 
-  const steer = useCallback((snake: number, dir: Dir) => {
-    const current = latest.current.snakes[snake];
-    if (!current || current.bot || !current.alive || dir === opposite(current.dir) || dir === current.dir) {
-      if (current && dir === current.dir) turns.current.delete(snake);
-      return;
-    }
-    turns.current.set(snake, dir);
-  }, []);
+  const steer = useCallback(
+    (snake: number, dir: Dir) => {
+      if (networkSteer) {
+        if (canAct && snake === seat) networkSteer(dir);
+        return;
+      }
+      const current = latest.current.snakes[snake];
+      if (!current || current.bot || !current.alive || dir === opposite(current.dir) || dir === current.dir) {
+        if (current && dir === current.dir) turns.current.delete(snake);
+        return;
+      }
+      turns.current.set(snake, dir);
+    },
+    [networkSteer, canAct, seat],
+  );
 
   useEffect(() => {
-    if (!running || !live) return;
+    if (networkSteer || !running || !live) return;
     const id = window.setInterval(() => {
       if (pending.current !== null) return;
       const batch = [...turns.current].map(([snake, dir]) => ({ snake, dir }));
@@ -73,7 +90,7 @@ export function SnakeBoard({ view, canAct, dispatch, t, players, recent, pending
       dispatch({ type: 'tick', turns: batch });
     }, view.tickMs);
     return () => window.clearInterval(id);
-  }, [running, live, view.tickMs, dispatch]);
+  }, [running, live, view.tickMs, dispatch, networkSteer]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -82,6 +99,14 @@ export function SnakeBoard({ view, canAct, dispatch, t, players, recent, pending
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)
       )
         return;
+      if (networkSteer) {
+        const direction = ARROWS[event.key] ?? WASD[event.key];
+        if (direction && seat !== null) {
+          event.preventDefault();
+          steer(seat, direction);
+        }
+        return;
+      }
       if (event.key === ' ') {
         event.preventDefault();
         if (!latest.current.over) setRunning((value) => !value);
@@ -97,7 +122,7 @@ export function SnakeBoard({ view, canAct, dispatch, t, players, recent, pending
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [steer]);
+  }, [steer, networkSteer, seat]);
 
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
@@ -180,20 +205,22 @@ export function SnakeBoard({ view, canAct, dispatch, t, players, recent, pending
             {!snake.alive && <span className="text-destructive">· {t('snake.crashed')}</span>}
           </span>
         ))}
-        <Button
-          variant={running ? 'secondary' : 'primary'}
-          disabled={view.over}
-          onClick={() => setRunning((value) => !value)}
-          data-testid="snake-start"
-        >
-          {running ? t('snake.pause') : t('snake.start')}
-        </Button>
+        {!networkSteer && (
+          <Button
+            variant={running ? 'secondary' : 'primary'}
+            disabled={view.over}
+            onClick={() => setRunning((value) => !value)}
+            data-testid="snake-start"
+          >
+            {running ? t('snake.pause') : t('snake.start')}
+          </Button>
+        )}
       </div>
       <p className="text-sm text-muted-foreground">
-        {view.shared ? t('snake.help.shared') : t('snake.help')}
+        {networkSteer ? t('lan.steerHelp') : view.shared ? t('snake.help.shared') : t('snake.help')}
       </p>
       <div className="flex flex-wrap items-center justify-center gap-4">
-        {view.shared && pad(0)}
+        {!networkSteer && view.shared && pad(0)}
         <canvas
           ref={canvas}
           width={view.size * CELL}
@@ -203,7 +230,7 @@ export function SnakeBoard({ view, canAct, dispatch, t, players, recent, pending
           aria-label={t('snake.board', { score: view.snakes[0]?.score ?? 0 })}
           data-testid="snake-board"
         />
-        {pad(view.shared ? 1 : (humans[0] ?? 0))}
+        {networkSteer ? seat !== null && pad(seat) : pad(view.shared ? 1 : (humans[0] ?? 0))}
       </div>
       <LiveRegion message={message} />
     </div>
