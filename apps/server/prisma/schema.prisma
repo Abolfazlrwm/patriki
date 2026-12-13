@@ -58,15 +58,23 @@ model User {
   lastSeenAt DateTime?  @map("last_seen_at") @db.Timestamptz(3)
   deletedAt  DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  credential   EmailCredential?
-  sessions     AuthSession[]
-  profile      UserProfile?
-  hostedRooms  Room[]
-  roomMembers  RoomMember[]
-  gamePlayers  GamePlayer[]
-  ratings      Rating[]
-  ratingEvents RatingHistory[]
-  auditEvents  AuditLog[]
+  credential        EmailCredential?
+  sessions          AuthSession[]
+  profile           UserProfile?
+  hostedRooms       Room[]
+  queueTicket       QueueTicket?
+  roomPermissions   RoomPermission[]
+  roomMembers       RoomMember[]
+  gamePlayers       GamePlayer[]
+  ratings           Rating[]
+  ratingEvents      RatingHistory[]
+  auditEvents       AuditLog[]
+  lowFriendships    Friendship[]     @relation("LowFriend")
+  highFriendships   Friendship[]     @relation("HighFriend")
+  blockedUsers      UserBlock[]      @relation("Blocker")
+  blockedBy         UserBlock[]      @relation("Blocked")
+  notifications     Notification[]   @relation("Recipient")
+  sentNotifications Notification[]   @relation("Actor")
 
   @@index([status])
   @@map("users")
@@ -74,25 +82,28 @@ model User {
 
 /// One current recovery secret per credential. Only the digest is persisted.
 model EmailCredential {
-  userId          String    @id @map("user_id") @db.Uuid
-  email           String    @unique @db.VarChar(254)
-  passwordHash    String    @map("password_hash") @db.VarChar(160)
-  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(3)
-  resetHash       String?   @unique @map("reset_hash") @db.Char(64)
-  resetExpiresAt  DateTime? @map("reset_expires_at") @db.Timestamptz(3)
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  userId                String    @id @map("user_id") @db.Uuid
+  email                 String    @unique @db.VarChar(254)
+  passwordHash          String    @map("password_hash") @db.VarChar(160)
+  emailVerifiedAt       DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  verificationHash      String?   @unique @map("verification_hash") @db.Char(64)
+  verificationExpiresAt DateTime? @map("verification_expires_at") @db.Timestamptz(3)
+  resetHash             String?   @unique @map("reset_hash") @db.Char(64)
+  resetExpiresAt        DateTime? @map("reset_expires_at") @db.Timestamptz(3)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@map("email_credentials")
 }
 
 model AuthSession {
-  id        String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId    String         @map("user_id") @db.Uuid
-  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  expiresAt DateTime       @map("expires_at") @db.Timestamptz(3)
-  revokedAt DateTime?      @map("revoked_at") @db.Timestamptz(3)
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  tokens    RefreshGrant[]
+  id           String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId       String         @map("user_id") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt    DateTime       @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime?      @map("revoked_at") @db.Timestamptz(3)
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tokens       RefreshGrant[]
+  queueTickets QueueTicket[]
 
   @@index([userId, revokedAt])
   @@map("auth_sessions")
@@ -116,7 +127,13 @@ model UserProfile {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  username      String?  @unique @db.VarChar(24)
+  avatar        String   @default("sun") @db.VarChar(16)
+  bio           String   @default("") @db.VarChar(160)
+  favorites     String[] @default([])
+  discoverable  Boolean  @default(false)
+  sharePresence Boolean  @default(false) @map("share_presence")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_profiles")
 }
@@ -135,8 +152,9 @@ model Game {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  rooms    Room[]
-  sessions GameSession[]
+  queueTickets QueueTicket[]
+  rooms        Room[]
+  sessions     GameSession[]
 
   @@map("games")
 }
@@ -144,6 +162,7 @@ model Game {
 enum RoomVisibility {
   private
   public
+  invite
 
   @@map("room_visibility")
 }
@@ -171,12 +190,17 @@ model Room {
   updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
   closedAt   DateTime?      @map("closed_at") @db.Timestamptz(3)
 
-  game     Game          @relation(fields: [gameId], references: [id])
-  host     User          @relation(fields: [hostUserId], references: [id])
-  members  RoomMember[]
-  sessions GameSession[]
+  manualStart  Boolean          @default(false) @map("manual_start")
+  expiresAt    DateTime         @default(dbgenerated("(now() + '01:00:00'::interval)")) @map("expires_at") @db.Timestamptz(3)
+  queueTickets QueueTicket[]
+  permissions  RoomPermission[]
+  game         Game             @relation(fields: [gameId], references: [id])
+  host         User             @relation(fields: [hostUserId], references: [id])
+  members      RoomMember[]
+  sessions     GameSession[]
 
   @@index([visibility, status, gameId])
+  @@index([status, expiresAt])
   @@map("rooms")
 }
 
@@ -184,6 +208,7 @@ model RoomMember {
   roomId   String    @map("room_id") @db.Uuid
   userId   String    @map("user_id") @db.Uuid
   seat     Int       @db.SmallInt
+  ready    Boolean   @default(false)
   joinedAt DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
   leftAt   DateTime? @map("left_at") @db.Timestamptz(3)
 
@@ -231,6 +256,8 @@ model GameSession {
   rated          Boolean       @default(false)
   status         SessionStatus @default(active)
   config         Json
+  /// Durable resolution claim: null until expiry; -1 means all seats expired, otherwise the forfeiting seat.
+  timeoutSeat    Int?          @map("timeout_seat") @db.SmallInt
   /// Public from the start (ADR-0009).
   seedCommitment String        @map("seed_commitment") @db.VarChar(128)
   /// Revealed only after the end (ADR-0009).
@@ -272,16 +299,17 @@ enum PlayerOutcome {
 }
 
 model GamePlayer {
-  sessionId   String         @map("session_id") @db.Uuid
-  seat        Int            @db.SmallInt
-  userId      String?        @map("user_id") @db.Uuid
-  kind        PlayerKind
+  sessionId      String         @map("session_id") @db.Uuid
+  seat           Int            @db.SmallInt
+  userId         String?        @map("user_id") @db.Uuid
+  kind           PlayerKind
   /// Display name at the start of the session (shown in replays even after a rename).
-  displayName String         @map("display_name") @db.VarChar(32)
-  rank        Int?           @db.SmallInt
-  outcome     PlayerOutcome?
-  joinedAt    DateTime       @default(now()) @map("joined_at") @db.Timestamptz(3)
-  leftAt      DateTime?      @map("left_at") @db.Timestamptz(3)
+  displayName    String         @map("display_name") @db.VarChar(32)
+  rank           Int?           @db.SmallInt
+  outcome        PlayerOutcome?
+  reconnectUntil DateTime?      @map("reconnect_until") @db.Timestamptz(3)
+  joinedAt       DateTime       @default(now()) @map("joined_at") @db.Timestamptz(3)
+  leftAt         DateTime?      @map("left_at") @db.Timestamptz(3)
 
   session GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   user    User?       @relation(fields: [userId], references: [id])
@@ -289,6 +317,7 @@ model GamePlayer {
   @@id([sessionId, seat])
   @@unique([sessionId, userId])
   @@index([userId, sessionId])
+  @@index([reconnectUntil])
   @@map("game_players")
 }
 
@@ -403,4 +432,79 @@ model AuditLog {
   @@index([actorUserId, createdAt(sort: Desc)])
   @@index([action, createdAt(sort: Desc)])
   @@map("audit_log")
+}
+
+/// One ordered pair for both request and accepted relationship; requester must be a party.
+model Friendship {
+  lowId       String    @map("low_id") @db.Uuid
+  highId      String    @map("high_id") @db.Uuid
+  requesterId String    @map("requester_id") @db.Uuid
+  acceptedAt  DateTime? @map("accepted_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  low         User      @relation("LowFriend", fields: [lowId], references: [id], onDelete: Cascade)
+  high        User      @relation("HighFriend", fields: [highId], references: [id], onDelete: Cascade)
+
+  @@id([lowId, highId])
+  @@index([highId])
+  @@map("friendships")
+}
+
+model UserBlock {
+  blockerId String @map("blocker_id") @db.Uuid
+  blockedId String @map("blocked_id") @db.Uuid
+  blocker   User   @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User   @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
+}
+
+model Notification {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  ownerId   String    @map("owner_id") @db.Uuid
+  actorId   String?   @map("actor_id") @db.Uuid
+  kind      String    @db.VarChar(32)
+  subjectId String?   @map("subject_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  owner     User      @relation("Recipient", fields: [ownerId], references: [id], onDelete: Cascade)
+  actor     User?     @relation("Actor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, id(sort: Desc)])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+/// An invitation or removal scoped to this room. Expiry is checked on consumption, not just by a sweeper.
+model RoomPermission {
+  roomId    String   @map("room_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  invited   Boolean
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, userId])
+  @@index([userId, expiresAt])
+  @@map("room_permissions")
+}
+
+/// A temporary queue receipt. Redis orders live tickets; PostgreSQL serializes admission and handoff.
+model QueueTicket {
+  userId    String      @id @map("user_id") @db.Uuid
+  id        String      @unique @default(dbgenerated("uuidv7()")) @db.Uuid
+  sessionId String      @map("session_id") @db.Uuid
+  gameId    String      @map("game_id") @db.VarChar(64)
+  rated     Boolean
+  roomId    String?     @map("room_id") @db.Uuid
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime    @map("expires_at") @db.Timestamptz(3)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session   AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  game      Game        @relation(fields: [gameId], references: [id], onDelete: NoAction)
+  room      Room?       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("queue_tickets")
 }

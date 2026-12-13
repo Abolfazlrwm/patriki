@@ -202,14 +202,28 @@ export class PlayGateway implements OnModuleDestroy, OnGatewayInit<Namespace>, O
       violations: 0,
     };
     connections.set(socket, state);
+    // Engine.IO disconnects peers that stop answering transport pings. Only an authenticated,
+    // still-connected socket can extend its already joined seats; a second device cannot shorten a lease.
+    let renewing = false;
+    const renew = setInterval(() => {
+      if (renewing || !socket.connected || !state.sessions.size) return;
+      renewing = true;
+      void this.tokens
+        .verify(token)
+        .then(() => this.authority.heartbeat(userId, [...state.sessions]))
+        .catch(() => socket.disconnect(true))
+        .finally(() => {
+          renewing = false;
+        });
+    }, 25_000);
+    renew.unref();
+    socket.conn.once('close', () => clearInterval(renew));
   }
 
   #violation(socket: Socket, state: ConnectionState): void {
     state.violations += 1;
     if (state.violations > MAX_VIOLATIONS) {
-      this.#logger.warn(
-        `Disconnecting ${socket.id} (user ${state.userId}) after repeated protocol or rate-limit violations`,
-      );
+      this.#logger.warn('Disconnecting a connection after repeated protocol or rate-limit violations');
       socket.disconnect(true);
     }
   }

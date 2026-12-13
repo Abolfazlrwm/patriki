@@ -65,3 +65,55 @@ test('an empty 204 with a JSON header is a successful password reset', async ({ 
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('main [role=status]')).toContainText('Password changed');
 });
+
+test('profile preferences persist and the exact-name search respects privacy in two browser contexts', async ({
+  browser,
+  page,
+}) => {
+  test.skip(process.env['TEST_AUTH_E2E'] !== 'true', 'Requires the live account server');
+  const peer = await browser.newContext({ locale: 'en-US' });
+  try {
+    const other = await peer.newPage();
+    async function signIn(client: typeof page, displayName: string) {
+      const email = `${randomUUID()}@example.invalid`;
+      const password = randomUUID();
+      await client.goto('/#/account');
+      const languageToggle = client.getByRole('navigation').locator('button[lang]');
+      await expect(languageToggle).toBeVisible();
+      if ((await languageToggle.getAttribute('lang')) === 'en') await languageToggle.click();
+      await expect(client.locator('html')).toHaveAttribute('lang', 'en');
+      await client.getByRole('button', { name: 'Create account', exact: true }).click();
+      await client.getByLabel('Email address').fill(email);
+      await client.getByLabel('Display name').fill(displayName);
+      await client.getByLabel('Password', { exact: true }).fill(password);
+      await client.getByRole('button', { name: 'Continue', exact: true }).click();
+      await expect(client.getByRole('status')).toContainText('Registration request processed');
+      await client.getByLabel('Email address').fill(email);
+      await client.getByLabel('Password', { exact: true }).fill(password);
+      await client.getByRole('button', { name: 'Continue', exact: true }).click();
+      await client.getByRole('button', { name: 'Profile and friends' }).click();
+    }
+    await signIn(page, 'Player A');
+    await signIn(other, 'Player B');
+    const handle = `p${randomUUID().slice(0, 8)}`;
+    await page.locator('[name=username]').fill(handle);
+    await page.getByLabel('About me').fill('درود');
+    await page.getByRole('button', { name: 'Save profile' }).click();
+    await expect(page.getByText('Profile saved.')).toBeVisible();
+    await other.locator('[name=handle]').fill(handle);
+    await other.getByRole('button', { name: 'Find player' }).click();
+    await expect(other.getByText('Player unavailable or not discoverable.')).toBeVisible();
+    await page.getByLabel('Allow others to find my profile by username').check();
+    await page.getByRole('button', { name: 'Save profile' }).click();
+    await expect(page.getByRole('button', { name: 'Save profile' })).toBeEnabled();
+    await other.getByRole('button', { name: 'Find player' }).click();
+    await expect(other.getByText('درود')).toBeVisible();
+    await other.getByRole('button', { name: 'Send friend request' }).click();
+    await expect(other.getByText('Sent request', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await page.getByRole('button', { name: 'Accept', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Remove friend' })).toBeVisible();
+  } finally {
+    await peer.close();
+  }
+});

@@ -1,0 +1,12 @@
+CREATE TABLE queue_tickets (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  id UUID NOT NULL DEFAULT uuidv7(),
+  session_id UUID NOT NULL REFERENCES auth_sessions(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  game_id VARCHAR(64) NOT NULL REFERENCES games(id) ON UPDATE CASCADE,
+  rated BOOLEAN NOT NULL,
+  room_id UUID REFERENCES rooms(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  created_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at TIMESTAMPTZ(3) NOT NULL
+);
+CREATE UNIQUE INDEX queue_tickets_id_key ON queue_tickets(id);
+CREATE INDEX queue_tickets_expires_at_idx ON queue_tickets(expires_at);

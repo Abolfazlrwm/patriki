@@ -1,5 +1,7 @@
 # Testing guide
 
+> For current account, room, queue, database and socket behavior, see the [0.4.0 online contract](ONLINE_PLATFORM.md) and [qualification report](releases/PATRIKI_0.4.0_FINAL_RELEASE_REPORT.md). The earlier phase descriptions below are historical.
+
 What runs, where it runs and how to run it. The strategy behind it is in [TESTING_STRATEGY.md](TESTING_STRATEGY.md); this guide describes the suites that exist after Phase 1.
 
 ## 1. Rules
@@ -58,3 +60,9 @@ For the live browser flow, build the web and server packages (`pnpm build`), mig
 ## Windows release checkpoint
 
 The Windows test driver distinguishes a bundle launched after actual NSIS installation from a controlled, unbundled native account executable. It uses disposable WebView profiles, current-user test credentials and an in-memory test mail capture, never a real inbox. [Reproduce the Windows runs](release/RELEASE_EVIDENCE.md).
+
+## 0.4.0 online qualification
+
+Use the frozen lockfile, `pnpm services:up`, `TEST_REQUIRE_SERVICES=true` and the disposable test database. Run `pnpm verify`, `pnpm audit`, `pnpm docs:qa`, and `pnpm --filter @patriki/server db:check-migrations --from v0.3.1`. Build `@patriki/server` and `@patriki/web` before running the live Playwright suite; set `TEST_AUTH_E2E=true`, and choose an unused `PATRIKI_PREVIEW_PORT` rather than ending an unrelated process. On Windows, `PLAYWRIGHT_CHANNEL=msedge` selects the installed browser for isolated test contexts.
+
+After migrating and building, set loopback `TEST_DATABASE_URL` (database name ending in `_test`) and `TEST_REDIS_URL` and run `node apps/server/scripts/measure-online.mjs`. It starts two short-lived instances on OS-assigned ports and measures sixteen normal games, four at a time. The workload checks committed action IDs, sequences and results. The default spike's separate experiments are not run. Keep measured latency and environment together; do not extrapolate to public capacity.

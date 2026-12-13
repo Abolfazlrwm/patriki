@@ -2,6 +2,7 @@
  * Server configuration from environment variables, validated once at start-up. Invalid or missing
  * values stop the server with a message that names the variable but never echoes its value.
  */
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
@@ -34,12 +35,19 @@ export const envSchema = z
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(200).default(20),
     DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\/\S+$/, 'must be a postgresql:// URL'),
     REDIS_URL: z.string().regex(/^rediss?:\/\/\S+$/, 'must be a redis:// or rediss:// URL'),
+    TRUSTED_PROXY_IPS: z
+      .string()
+      .default('')
+      .transform(list)
+      .pipe(z.array(z.string().refine((ip) => isIP(ip) !== 0, 'must be a proxy IP literal')).max(8)),
     CORS_ORIGINS: z.string().default('').transform(list).pipe(z.array(origin).max(32)),
     AUTH_JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
     AUTH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3_600),
     AUTH_DEV_GUEST_ENABLED: flag.default(false),
     // Q-11 is not a product default: only enabled explicitly in a non-production environment.
     AUTH_TEST_PASSWORD_MIN: z.coerce.number().int().min(1).max(128).optional(),
+    AUTH_VERIFIED_ACCOUNTS_ENABLED: flag.default(false),
+    AUTH_LOCAL_TEST_MAILBOX: flag.default(false),
     AUTH_SENDMAIL_PATH: z
       .string()
       .regex(/^\/[A-Za-z0-9/_.-]+$/)
@@ -55,6 +63,27 @@ export const envSchema = z
         code: 'custom',
         path: ['AUTH_SENDMAIL_PATH'],
         message: 'set both mail transport settings or neither',
+      });
+    }
+    if (env.AUTH_VERIFIED_ACCOUNTS_ENABLED && env.AUTH_TEST_PASSWORD_MIN !== undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AUTH_TEST_PASSWORD_MIN'],
+        message: 'choose verified accounts or the legacy sandbox, not both',
+      });
+    }
+    if (env.AUTH_VERIFIED_ACCOUNTS_ENABLED && !env.AUTH_SENDMAIL_PATH && !env.AUTH_LOCAL_TEST_MAILBOX) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AUTH_SENDMAIL_PATH'],
+        message: 'verified accounts require a configured mail provider',
+      });
+    }
+    if (env.AUTH_LOCAL_TEST_MAILBOX && (env.NODE_ENV === 'production' || env.AUTH_SENDMAIL_PATH)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AUTH_LOCAL_TEST_MAILBOX'],
+        message: 'test mailbox is non-production only and cannot replace a configured MTA',
       });
     }
     if (env.NODE_ENV === 'production' && env.AUTH_TEST_PASSWORD_MIN !== undefined) {
@@ -80,6 +109,7 @@ export interface AppConfig {
   readonly databaseUrl: string;
   readonly databasePoolMax: number;
   readonly redisUrl: string;
+  readonly trustedProxyIps: readonly string[];
   readonly corsOrigins: readonly string[];
   readonly httpRateLimitPerMinute: number;
   readonly auth: {
@@ -88,6 +118,8 @@ export interface AppConfig {
     readonly devGuestEnabled: boolean;
     readonly guestBurst: number;
     readonly sandboxMin: number | undefined;
+    readonly verifiedAccounts: boolean;
+    readonly localMailbox: boolean;
     readonly sendmail: string | undefined;
     readonly mailFrom: string | undefined;
   };
@@ -113,6 +145,7 @@ export function loadConfig(source: Readonly<Record<string, string | undefined>>)
     databaseUrl: env.DATABASE_URL,
     databasePoolMax: env.DATABASE_POOL_MAX,
     redisUrl: env.REDIS_URL,
+    trustedProxyIps: env.TRUSTED_PROXY_IPS,
     corsOrigins: env.CORS_ORIGINS,
     httpRateLimitPerMinute: env.HTTP_RATE_LIMIT_PER_MINUTE,
     auth: {
@@ -121,6 +154,8 @@ export function loadConfig(source: Readonly<Record<string, string | undefined>>)
       devGuestEnabled: env.AUTH_DEV_GUEST_ENABLED,
       guestBurst: env.AUTH_GUEST_BURST,
       sandboxMin: env.AUTH_TEST_PASSWORD_MIN,
+      verifiedAccounts: env.AUTH_VERIFIED_ACCOUNTS_ENABLED,
+      localMailbox: env.AUTH_LOCAL_TEST_MAILBOX,
       sendmail: env.AUTH_SENDMAIL_PATH,
       mailFrom: env.AUTH_MAIL_FROM,
     },

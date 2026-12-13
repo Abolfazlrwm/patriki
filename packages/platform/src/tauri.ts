@@ -30,6 +30,7 @@ export async function createTauriPlatform(): Promise<PlatformServices> {
           },
         }
       : {}),
+    openOnlineServer: (origin, game) => invoke<void>('open_online', { origin, game }),
     device: { shell: 'tauri', os: detectOs(navigator.userAgent), appVersion },
     storage: localStorageStore(),
     secureStorage: unavailableSecureStorage('Raw secret access is not granted to the WebView'),

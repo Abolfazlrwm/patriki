@@ -1,13 +1,19 @@
 import type { AccountBridge } from '@patriki/platform';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { Translate } from '../translate';
 
-type FormMode = 'login' | 'register' | 'forgot' | 'reset';
+import { AccountDataPanel } from './AccountDataPanel';
+import { SocialPanel } from './SocialPanel';
+import { apiRequest } from '../online/api';
+
+type FormMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify' | 'resend';
 const routes = {
   login: 'login',
   register: 'register',
   forgot: 'password/forgot',
   reset: 'password/reset',
+  verify: 'email/verify',
+  resend: 'email/request',
 } as const;
 type Operation = FormMode | 'resume' | 'logout' | 'revokeAll';
 const sessionRoutes = {
@@ -38,6 +44,18 @@ export function AccountScreen({
   const [busy, setBusy] = useState(false);
   // Access is volatile; refresh is an opaque, HttpOnly cookie. Nothing goes in settings/storage.
   const [access, setAccess] = useState<string | null>(null);
+  const [showData, setShowData] = useState(false);
+  const [social, setSocial] = useState(false);
+  useEffect(() => {
+    if (!access || bridge) return;
+    const beat = () => {
+      if (document.visibilityState === 'visible')
+        void apiRequest('/social/heartbeat', { token: access, body: {} }).catch(() => undefined);
+    };
+    beat();
+    const timer = window.setInterval(beat, 30_000);
+    return () => window.clearInterval(timer);
+  }, [access, bridge]);
   async function request(op: Operation, body?: Record<string, string>) {
     setBusy(true);
     setMessage('');
@@ -87,11 +105,12 @@ export function AccountScreen({
         setMessage('account.signedIn');
       } else {
         // Do not mistake a static host's HTML fallback for a successful API response.
-        const expected = op === 'register' || op === 'forgot' ? 202 : 204;
+        const expected = op === 'register' || op === 'forgot' || op === 'resend' ? 202 : 204;
         if (response.status !== expected) throw new Error();
         setMessage(`account.done.${op}`);
         if (op === 'logout' || op === 'revokeAll' || op === 'reset') setAccess(null);
-        if (op === 'register' || op === 'reset') setMode('login');
+        if (op === 'register' || op === 'reset' || op === 'verify') setMode('login');
+        if (op === 'resend') setMode('verify');
         if (op === 'forgot') setMode('reset');
       }
     } catch {
@@ -132,6 +151,28 @@ export function AccountScreen({
               {t(`account.${op}`)}
             </button>
           ))}
+          {!bridge && (
+            <button className={button} aria-expanded={social} onClick={() => setSocial(!social)}>
+              {t('social.title')}
+            </button>
+          )}
+          {!bridge && (
+            <button className={button} aria-expanded={showData} onClick={() => setShowData(!showData)}>
+              {t('data.title')}
+            </button>
+          )}
+          {!bridge && showData && (
+            <AccountDataPanel
+              token={access}
+              t={t}
+              onDeleted={() => {
+                setShowData(false);
+                setAccess(null);
+                setMessage('data.deleted');
+              }}
+            />
+          )}
+          {!bridge && social && <SocialPanel key={access} token={access} t={t} />}
         </div>
       ) : (
         <>
@@ -158,7 +199,7 @@ export function AccountScreen({
             className="space-y-3 rounded-ui border border-border bg-surface p-4"
           >
             <h2 className="text-xl font-bold">{t(`account.${mode}`)}</h2>
-            {mode !== 'reset' && (
+            {mode !== 'reset' && mode !== 'verify' && (
               <label className="block">
                 {t('account.email')}
                 <input
@@ -185,9 +226,9 @@ export function AccountScreen({
                 />
               </label>
             )}
-            {mode === 'reset' && (
+            {(mode === 'reset' || mode === 'verify') && (
               <label className="block">
-                {t('account.code')}
+                {t(mode === 'verify' ? 'account.verificationCode' : 'account.code')}
                 <input
                   dir="ltr"
                   required
@@ -198,7 +239,7 @@ export function AccountScreen({
                 />
               </label>
             )}
-            {mode !== 'forgot' && (
+            {mode !== 'forgot' && mode !== 'resend' && (
               <label className="block">
                 {t('account.password')}
                 <input

@@ -1,6 +1,6 @@
 {
   "name": "@patriki/game-quoridor",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "license": "Apache-2.0",
   "description": "Quoridor race-and-wall game: engine, AI, strings and renderer.",

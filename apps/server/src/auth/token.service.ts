@@ -68,7 +68,7 @@ export class TokenService {
         return { userId: payload.sub, expiresAt: payload.exp * 1000 };
       const sid = payload['sid'];
       if (
-        this.config.auth.sandboxMin === undefined ||
+        (!this.config.auth.verifiedAccounts && this.config.auth.sandboxMin === undefined) ||
         payload['kind'] !== 'account' ||
         typeof sid !== 'string' ||
         !UUID_PATTERN.test(sid)
@@ -81,7 +81,13 @@ export class TokenService {
             userId: payload.sub,
             revokedAt: null,
             expiresAt: { gt: new Date() },
-            user: { status: 'active', deletedAt: null },
+            user: {
+              status: 'active',
+              deletedAt: null,
+              ...(this.config.auth.verifiedAccounts
+                ? { credential: { emailVerifiedAt: { not: null } } }
+                : {}),
+            },
           },
           select: { id: true },
         }))

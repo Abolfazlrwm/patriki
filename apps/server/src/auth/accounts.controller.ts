@@ -3,6 +3,7 @@ import {
   Controller,
   Headers,
   HttpCode,
+  Param,
   Post,
   Req,
   Res,
@@ -122,6 +123,45 @@ export class AccountsController {
   async revokeAll(@CurrentUser() user: AuthenticatedUser, @Res({ passthrough: true }) res: Response) {
     await this.accounts.revokeAll(user.id);
     cookie(res, '');
+  }
+  @Post('session/:id/revoke')
+  @UseGuards(AuthGuard)
+  @HttpCode(204)
+  async revokeDevice(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodPipe(z.uuid())) id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!user.sessionId) throw new ApiError(403, 'forbidden');
+    await this.accounts.revokeDevice(user.id, id);
+    if (id === user.sessionId) cookie(res, '');
+  }
+  @Post('account/delete')
+  @UseGuards(AuthGuard)
+  @HttpCode(204)
+  async erase(
+    @Req() req: { ip?: string },
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodPipe(z.object({ password, confirm: z.literal(true) }).strict()))
+    body: { password: string; confirm: true },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!user.sessionId) throw new ApiError(403, 'forbidden');
+    await this.accounts.erase(clientAddress(req), user.id, body.password);
+    cookie(res, '');
+  }
+  @Post('email/request')
+  @HttpCode(202)
+  async requestVerification(
+    @Req() req: { ip?: string },
+    @Body(new ZodPipe(forgot)) body: z.output<typeof forgot>,
+  ) {
+    await this.accounts.requestVerification(clientAddress(req), body.email);
+  }
+  @Post('email/verify')
+  @HttpCode(204)
+  async verifyEmail(@Req() req: { ip?: string }, @Body(new ZodPipe(reset)) body: z.output<typeof reset>) {
+    await this.accounts.verifyEmail(clientAddress(req), body.code, body.password);
   }
   @Post('password/forgot')
   @HttpCode(202)

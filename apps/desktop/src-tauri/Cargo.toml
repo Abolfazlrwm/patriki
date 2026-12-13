@@ -1,6 +1,6 @@
 [package]
 name = "patriki-desktop"
-version = "0.3.1"
+version = "0.4.0"
 description = "patriki desktop shell: the apps/web build in the system WebView"
 authors = ["patriki contributors"]
 license = "Apache-2.0"

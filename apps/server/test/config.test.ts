@@ -41,3 +41,13 @@ describe('server configuration', () => {
     }
   });
 });
+
+it('trusts no forwarding proxy by default and accepts only explicit IP literals', () => {
+  expect(loadConfig(valid).trustedProxyIps).toEqual([]);
+  expect(loadConfig({ ...valid, TRUSTED_PROXY_IPS: '127.0.0.2,::1' }).trustedProxyIps).toEqual([
+    '127.0.0.2',
+    '::1',
+  ]);
+  for (const value of ['true', '*', '1', '10.0.0.0/8'])
+    expect(() => loadConfig({ ...valid, TRUSTED_PROXY_IPS: value })).toThrow(/TRUSTED_PROXY_IPS/);
+});

@@ -98,8 +98,17 @@ function Launch-Check([string]$label) {
   Start-Sleep -Seconds 6
   $alive = -not $app.HasExited
   Check $alive "${label}: installed app starts and keeps running"
-  if ($alive) { $null = $app.CloseMainWindow(); if (-not $app.WaitForExit(10000)) { Stop-Process -Id $app.Id -Force } }
-  Check ($app.HasExited) "${label}: app closes"
+  if ($alive) {
+    $null = $app.CloseMainWindow()
+    $closed = $app.WaitForExit(10000)
+    Check $closed "${label}: normal window shutdown"
+    if (!$closed) {
+      # Cleanup is separate from the test verdict; forced termination is not a passing shutdown.
+      Stop-Process -Id $app.Id -Force
+      $null = $app.WaitForExit(5000)
+    }
+  }
+  Check ($app.HasExited) "${label}: tested process is no longer running"
 }
 try {
   # 1. Fresh install, launch, uninstall

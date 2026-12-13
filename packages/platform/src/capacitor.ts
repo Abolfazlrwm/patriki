@@ -1,4 +1,6 @@
 /// <reference lib="dom" />
+import { Browser } from '@capacitor/browser';
+import { onlineServerUrl } from './server-origin.js';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { browserNetwork, localStorageStore } from './browser.js';
@@ -26,6 +28,12 @@ const capacitorLifecycle: Lifecycle = {
 export async function createCapacitorPlatform(): Promise<PlatformServices> {
   const info = await App.getInfo();
   return {
+    ...(Capacitor.getPlatform() === 'android'
+      ? {
+          openOnlineServer: (origin: string, game: string | null) =>
+            Browser.open({ url: onlineServerUrl(origin, game) }),
+        }
+      : {}),
     device: {
       shell: 'capacitor',
       os: Capacitor.getPlatform() === 'ios' ? 'ios' : 'android',

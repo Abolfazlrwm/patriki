@@ -12,12 +12,18 @@ on:
       - tools/release/**
       - .github/workflows/desktop.yml
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      unix_only:
+        description: Release workflow builds and signs Windows separately
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.ref }}
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-22.04]
+        os: ${{ fromJSON(inputs.unix_only && '["macos-latest","ubuntu-22.04"]' || '["windows-latest","macos-latest","ubuntu-22.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -37,7 +43,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb xauth dbus-x11 python3-xlib python3-pil openbox wmctrl python3-pyatspi gir1.2-atspi-2.0 at-spi2-core libatk-adaptor xdotool libnss3-tools
       - name: Rust stable
         shell: bash
         run: |
@@ -53,12 +59,17 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
       - uses: ./.github/actions/setup
+      - name: Isolate any previously cached bundler outputs before building
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle=apps/desktop/src-tauri/target/release/bundle
+          if [[ -d "$bundle" ]]; then
+            mv -- "$bundle" "$RUNNER_TEMP/prior-patriki-bundle"
+          fi
       - name: Build the web app and the unsigned desktop bundles
+        id: bundle
         run: pnpm run build:desktop
-      - name: Install, reinstall and uninstall the NSIS build (silent; the app is not launched)
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: ./tools/release/verify-windows-installer.ps1 -NoLaunch -Reinstall -Shortcuts -Target "$env:RUNNER_TEMP\patriki install check"
       - name: Stage the Windows installers with verified SHA-256 checksums
         if: runner.os == 'Windows'
         shell: powershell
@@ -70,15 +81,100 @@ jobs:
           path: ${{ runner.temp }}/windows-installers
           if-no-files-found: error
           retention-days: 7
-      - name: SHA-256 checksums of the bundles
+      - name: Verify the Windows runner has the Evergreen WebView2 runtime
+        id: webview
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tools/release/ensure-webview2-ci.ps1
+      - name: Verify the fresh NSIS install, launch, offline library, reinstall and uninstall
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tools/release/qualify-nsis-standard-user.ps1
+      - name: Verify upgrade from the published NSIS and MSI, registry and path isolation
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.bundle.outcome == 'success' && steps.webview.outcome == 'success' }}
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/release/qualify-windows-040.ps1 -Root (Resolve-Path .).Path
+      - name: Stage only the current-version Linux or macOS installers, never bundler helpers
         if: runner.os != 'Windows'
-        working-directory: apps/desktop/src-tauri/target/release/bundle
         shell: bash
         run: |
-          find . -type f \( -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -print0 \
-            | sort -z | xargs -0 shasum -a 256 | tee SHA256SUMS.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          bundle=apps/desktop/src-tauri/target/release/bundle
+          out="$RUNNER_TEMP/patriki-native-release"
+          mkdir "$out"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            test "$(uname -m)" = x86_64
+            wanted=("appimage/patriki_${version}_amd64.AppImage" "deb/patriki_${version}_amd64.deb" "rpm/patriki-${version}-1.x86_64.rpm")
+          else
+            case "$(uname -m)" in
+              arm64) arch=aarch64 ;;
+              x86_64) arch=x86_64 ;;
+              *) exit 2 ;;
+            esac
+            wanted=("dmg/patriki_${version}_${arch}.dmg")
+          fi
+          names=()
+          for path in "${wanted[@]}"; do
+            test -f "$bundle/$path" && test -s "$bundle/$path" && test ! -L "$bundle/$path"
+            cp "$bundle/$path" "$out/"
+            names+=("${path##*/}")
+          done
+          cd "$out"
+          shasum -a 256 "${names[@]}" > SHA256SUMS.txt
+          shasum -a 256 -c SHA256SUMS.txt
+      - if: runner.os != 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.os }}
-          path: apps/desktop/src-tauri/target/release/bundle
+          path: ${{ runner.temp }}/patriki-native-release
+          if-no-files-found: error
           retention-days: 7
+      - name: Install the Debian package and play a complete match in its native WebView
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          package="$RUNNER_TEMP/patriki-native-release/patriki_${version}_amd64.deb"
+          name=$(dpkg-deb --field "$package" Package)
+          test "$(dpkg-deb --field "$package" Version)" = "$version"
+          test "$(dpkg-deb --field "$package" Architecture)" = amd64
+          if dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null | grep -qx installed; then exit 1; fi
+          sudo apt-get install -y --no-install-recommends "$package"
+          trap 'sudo apt-get remove -y "$name"' EXIT
+          exe=$(dpkg-query -L "$name" | grep -E '^/usr/bin/[^/]+$')
+          test -x "$exe"
+          export XDG_DATA_HOME="$RUNNER_TEMP/patriki-linux-user/data" XDG_CONFIG_HOME="$RUNNER_TEMP/patriki-linux-user/config" XDG_CACHE_HOME="$RUNNER_TEMP/patriki-linux-user/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          xvfb-run -a dbus-run-session -- /usr/bin/python3 tools/release/verify-installed-linux.py "$exe"
+          /usr/bin/python3 -m unittest discover -s tools/release/online-qualification -p 'test_native_controls.py'
+          QA_NATIVE_EXE="$exe" bash tools/release/online-qualification/qualify-stack.sh native
+      - name: Mount the disk image, install a private copy and verify native startup and quit
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          images=("$RUNNER_TEMP"/patriki-native-release/*.dmg)
+          test "${#images[@]}" = 1
+          mount="$RUNNER_TEMP/patriki-mounted"
+          dest="$RUNNER_TEMP/patriki-installed/patriki.app"
+          mkdir -p "$mount" "${dest%/*}"
+          hdiutil verify "${images[0]}"
+          # The project DMG embeds the project's own reviewed Apache license. Supply one
+          # answer to that license only; never suppress Gatekeeper or accept arbitrary external installers.
+          test "$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').bundle.license")" = 'Apache-2.0'
+          test "$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').bundle.licenseFile")" = '../../../LICENSE'
+          printf 'Y\n' | hdiutil attach -nobrowse -readonly -mountpoint "$mount" "${images[0]}"
+          trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true' EXIT
+          apps=("$mount"/*.app)
+          test "${#apps[@]}" = 1 && test -d "${apps[0]}"
+          ditto "${apps[0]}" "$dest"
+          hdiutil detach "$mount"
+          trap - EXIT
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$dest/Contents/Info.plist")" = 'io.github.abolfazlrwm.patriki'
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$dest/Contents/Info.plist")" = "$version"
+          swift tools/release/verify-installed-macos.swift "$dest"

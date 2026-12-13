@@ -1,5 +1,7 @@
 # Hybrid Networking — Online, LAN and Offline Execution Modes
 
+> For current account, room, queue, database and socket behavior, see the [0.4.0 online contract](ONLINE_PLATFORM.md) and [qualification report](releases/PATRIKI_0.4.0_FINAL_RELEASE_REPORT.md). The earlier phase descriptions below are historical.
+
 | | |
 |---|---|
 | **Status** | Phase 0 design; platform behavior to be validated by Phase 1 spikes SP-01, SP-02, SP-03, SP-06 and SP-07 |

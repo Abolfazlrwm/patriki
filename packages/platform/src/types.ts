@@ -58,7 +58,8 @@ export interface LanServices {
   readonly discovery: Capability;
 }
 
-export type AccountOperation = 'login' | 'register' | 'forgot' | 'reset' | 'resume' | 'logout' | 'revokeAll';
+export type AccountOperation =
+  'login' | 'register' | 'forgot' | 'reset' | 'resume' | 'logout' | 'revokeAll' | 'verify' | 'resend';
 /** Narrow native account operations: no arbitrary URL/headers, secret read or generic vault access. */
 export interface AccountBridge {
   request(
@@ -68,6 +69,7 @@ export interface AccountBridge {
   ): Promise<Response>;
 }
 export interface PlatformServices {
+  readonly openOnlineServer?: (origin: string, game: string | null) => Promise<void>;
   readonly accounts?: AccountBridge;
   readonly device: DeviceInfo;
   readonly storage: KeyValueStore;

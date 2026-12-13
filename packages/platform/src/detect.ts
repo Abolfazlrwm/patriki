@@ -7,7 +7,12 @@ import type { PlatformServices } from './types.js';
  * build never downloads Tauri or Capacitor code it cannot use.
  */
 export async function createPlatform(appVersion: string): Promise<PlatformServices> {
-  if ('__TAURI_INTERNALS__' in window) {
+  // A remote online WebView runs the *browser* client, not a native adapter. Its label has no IPC grants.
+  const origin = window.location?.origin;
+  const bundled =
+    ['https://tauri.localhost', 'http://tauri.localhost', 'http://127.0.0.1:5317'].includes(origin) ||
+    (window.location?.protocol === 'tauri:' && window.location.hostname === 'localhost');
+  if ('__TAURI_INTERNALS__' in window && bundled) {
     const { createTauriPlatform } = await import('./tauri.js');
     return createTauriPlatform();
   }

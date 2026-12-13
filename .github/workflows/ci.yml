@@ -95,12 +95,33 @@ jobs:
         working-directory: apps/server
         run: pnpm exec prisma validate
       - name: Previous release tag (the upgrade starts from its migrations)
-        run: git fetch --no-tags --depth=1 origin refs/tags/v0.3.0:refs/tags/v0.3.0
+        run: git fetch --no-tags --depth=1 origin refs/tags/v0.3.0:refs/tags/v0.3.0 refs/tags/v0.3.1:refs/tags/v0.3.1
       - name: Fresh install and upgrade from v0.3.0 keep records and match the schema
         working-directory: apps/server
         env:
           ADMIN_DATABASE_URL: postgresql://patriki:patriki-ci-only@127.0.0.1:55418/postgres
-        run: pnpm run db:check-migrations --from v0.3.0
+        run: |
+          pnpm run db:check-migrations --from v0.3.0
+          pnpm run db:check-migrations --from v0.3.1
+
+  self-host:
+    name: Self-host images, database roles and readiness
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install client tools for the isolated TLS and mailbox test
+        working-directory: apps/web
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnss3-tools
+          pnpm exec playwright install --with-deps chromium
+      - name: Exercise the production image targets on a disposable, loopback-only stack
+        shell: bash
+        run: bash tools/release/online-qualification/qualify-stack.sh browser
 
   build:
     name: Build packages, web and server
@@ -171,6 +192,8 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - working-directory: apps/web
         run: pnpm exec playwright test
+      - name: Bounded normal gameplay workload on two isolated local servers
+        run: node apps/server/scripts/measure-online.mjs
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

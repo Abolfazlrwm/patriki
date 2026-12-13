@@ -11,12 +11,13 @@ on:
       - games/**
       - .github/workflows/android.yml
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -32,6 +33,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            apps/mobile/android/**/*.gradle
+            apps/mobile/android/**/gradle-wrapper.properties
       - uses: ./.github/actions/setup
       - name: Build the web app and sync it into the Android project
         run: pnpm run mobile:sync
