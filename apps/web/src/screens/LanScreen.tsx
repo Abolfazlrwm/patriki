@@ -55,25 +55,32 @@ function ShareQr({ text, label }: { text: string; label: string }) {
   return <canvas ref={canvas} role="img" aria-label={label} className="max-w-full rounded-ui" />;
 }
 async function readPhoto(file: File) {
-  if (!file.type.startsWith('image/') || file.size > 8 * 1024 * 1024) throw new Error('lan.badQr');
-  const image = new Image();
-  const url = URL.createObjectURL(file);
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) {
+    return null;
+  }
+  // Decode directly from the chosen bytes. Do not navigate to a blob URL or relax img-src.
+  // The bounded raster is discarded after scanning and the invitation stays in memory only.
+  let bitmap: ImageBitmap | undefined;
   try {
-    image.src = url;
-    await image.decode();
-    const scale = Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight));
+    bitmap = await createImageBitmap(file);
+    if (bitmap.width <= 0 || bitmap.height <= 0 || bitmap.width * bitmap.height > 50_000_000) {
+      return null;
+    }
+    const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(scale * image.naturalWidth));
-    canvas.height = Math.max(1, Math.round(scale * image.naturalHeight));
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) throw new Error('lan.badQr');
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const decoder = (await import('jsqr')).default;
-    const found = decoder(pixels.data, pixels.width, pixels.height);
-    return found && parseInvitation(found.data);
+    canvas.width = Math.max(1, Math.round(scale * bitmap.width));
+    canvas.height = Math.max(1, Math.round(scale * bitmap.height));
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return null;
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+    const decode = (await import('jsqr')).default;
+    const found = decode(pixels.data, pixels.width, pixels.height);
+    return found ? parseInvitation(found.data) : null;
+  } catch {
+    return null;
   } finally {
-    URL.revokeObjectURL(url);
+    bitmap?.close();
   }
 }
 function BoardView({
@@ -292,6 +299,7 @@ export function LanScreen(props: Props) {
               <select
                 className={field}
                 dir="ltr"
+                aria-label={t('lan.adapter')}
                 value={local}
                 onChange={(e) => {
                   setLocal(e.target.value);

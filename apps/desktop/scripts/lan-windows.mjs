@@ -66,7 +66,15 @@ async function launch(name) {
     await page.getByRole('button', { name: 'English', exact: true }).click();
   await page.getByRole('link', { name: 'Local Network', exact: true }).click();
   await page.getByLabel('Player name', { exact: true }).fill(name);
-  await page.getByLabel('Wi-Fi or hotspot interface', { exact: true }).selectOption(ip);
+  // WebView label text can include a wrapped select's options. Scope to the named
+  // combobox and prove that the specific interface really exists and is selected.
+  const adapter = page.getByRole('combobox', { name: /^Wi-Fi or hotspot interface/ });
+  await expect(adapter).toBeVisible();
+  await expect
+    .poll(() => adapter.locator('option').evaluateAll((nodes) => nodes.map((node) => node.value)))
+    .toContain(ip);
+  await adapter.selectOption(ip);
+  await expect(adapter).toHaveValue(ip);
   return page;
 }
 async function start(host, guest, qr) {
