@@ -2,11 +2,36 @@
 
 RELEASE_DECISION: READY_FOR_PRERELEASE
 
-## Source and release status
+## Publication receipt
 
-[PR 6](https://github.com/Abolfazlrwm/patriki/pull/6) targets `main` from `release/0.4.0-online-platform`. Starting main: `0fedfacf373b5e0785b4dcff03a5a2ba49ceb353`. The 0.3.1 pre-release still points to `af8e95777cc6ad1e261317f2a22e536322170cdb`. Last tested implementation: `4d87aa0ea71bc280956bc0867d71dcba846c9892`. Pull request builds test GitHub's temporary merge tree; they are **not** published release binaries. The single publishing workflow rebuilds from the exact annotated tag on `main`, verifies all platform manifests, and downloads the public assets for comparison.
+**[Patriki 0.4.0](https://github.com/Abolfazlrwm/patriki/releases/tag/v0.4.0) was published as a GitHub pre-release on 2026-12-13T06:53:01Z**, not as latest stable. [PR 6](https://github.com/Abolfazlrwm/patriki/pull/6) was merged normally. The final working tree at tagging was clean. Only the tag workflow published: no manual release, asset replacement or tag movement.
 
-All twelve review jobs passed on the named implementation. This decision approves a **pre-release**, not a stable release or a public online service. Publication is complete only after the tagged workflow and anonymous download verification pass. Use the [release page](https://github.com/Abolfazlrwm/patriki/releases/tag/v0.4.0) for the published manifest, never a historical review hash.
+| Source identity | Verified value |
+|---|---|
+| Starting `main` | `0fedfacf373b5e0785b4dcff03a5a2ba49ceb353` |
+| Tested Linux driver implementation | `4d87aa0ea71bc280956bc0867d71dcba846c9892` |
+| PR branch and reviewed head | `release/0.4.0-online-platform` at `055ee0c7ea5a6dbef7d514588e03e3b50a6aed34`; all twelve checks passed |
+| Merged `main` and exact binary source | `af97a632745a61e4c43917e8714b779cea6e336b` |
+| Annotated `v0.4.0` tag object | `fd2947e56199d76195a5f75560c99b10b52f9887`, pointing to the binary source above |
+| Exact merged-source qualification | [Non-publishing release run](https://github.com/Abolfazlrwm/patriki/actions/runs/49076882564); all required jobs passed. The six dry-run binaries were downloaded and independently checked against their own manifests. They were **not** substituted for the tagged build. |
+| Actual publication | [Tag run](https://github.com/Abolfazlrwm/patriki/actions/runs/49078058147); all 14 jobs passed, including installed Linux, Windows and macOS qualification. |
+| Historical release | `v0.3.1` remains at `af8e95777cc6ad1e261317f2a22e536322170cdb`. Its annotated tag object and all three original GitHub asset digests were checked and are unchanged. |
+
+### Public downloads
+
+All six installer downloads and the [published checksum file](https://github.com/Abolfazlrwm/patriki/releases/download/v0.4.0/SHA256SUMS.txt) were retrieved again **without authentication**. A separate Python reader counted the streamed bytes and computed SHA-256 independently of the publisher. Every file matched its manifest entry and the digest and size returned by the public GitHub API. The Windows tag job reported `NotSigned` for both installers; SmartScreen may warn.
+
+| Public asset | Bytes | SHA-256 |
+|---|---:|---|
+| `patriki-0.4.0-1.x86_64.rpm` | 2,113,952 | `521313773fe3928988daa6b79302be03d807e77c86a97b4660484c09f3e51d08` |
+| `patriki_0.4.0_aarch64.dmg` | 2,083,330 | `e9fa75d5c6d0839863df1c1fee0dfc342ee53aa0126086dd6a18816e6f97fee5` |
+| `patriki_0.4.0_amd64.AppImage` | 80,644,600 | `b6734a6c1db5e204bf84b170ffbb7fb4aaeb61e84be4c9b6d02718ef9ab72cfd` |
+| `patriki_0.4.0_amd64.deb` | 2,109,366 | `41a69ba0bf8002b01907796697e05cb719b8e0ef957b58c1ace4acafd028af5d` |
+| `patriki_0.4.0_x64-setup.exe` | 1,662,230 | `e2ac03645d2e0a8d50361ad9ce583785ef869768bf279aa4eba74400b68605d1` |
+| `patriki_0.4.0_x64_en-US.msi` | 2,199,552 | `a71e71df073c46ee3a9a626ef4acdbedaf430adcf0976c8a884de2a12fef5531` |
+| `SHA256SUMS.txt` | 558 | `9ba56900512379242ca1cc05051e70a146eb9a73013c21cdeee9c9ad4fcf9ec9` |
+
+The [Linux tag job](https://github.com/Abolfazlrwm/patriki/actions/runs/49078058147/job/150966576327) installed the Debian package and ran the offline and two-client online scenarios described below. [Windows](https://github.com/Abolfazlrwm/patriki/actions/runs/49078058147/job/150967493072) exercised both installer families and their upgrades from 0.3.1. [Workspace tests](https://github.com/Abolfazlrwm/patriki/actions/runs/49078058147/job/150966576478): 422 across 37 package summaries. [Standard browser](https://github.com/Abolfazlrwm/patriki/actions/runs/49078058147/job/150966576320): 37 passed, plus [one independent real-mail HTTPS scenario](https://github.com/Abolfazlrwm/patriki/actions/runs/49078058147/job/150966576371). These tests are distinct from the native installed pair and its four driver regression tests.
 
 ## Linux installed-client investigation
 
