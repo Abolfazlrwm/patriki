@@ -72,6 +72,67 @@ test('music and motion preferences survive reload; system motion wins; active ga
     .toBe(0);
 });
 
+test('real Web Audio starts after a gesture, switches loops once and stops on game end', async ({ page }) => {
+  // Observe actual scheduled sources, not the director's desired state. No substitute audio device.
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    const stop = AudioBufferSourceNode.prototype.stop;
+    const scheduled = new Set<AudioBufferSourceNode>();
+    let lastStop = 0;
+    let loops = 0;
+    AudioBufferSourceNode.prototype.start = function (when = 0, offset = 0, duration?: number) {
+      start.call(this, when, offset, duration);
+      if (!this.loop || !this.buffer) return;
+      const evidence = document.documentElement.dataset;
+      if (scheduled.size > 0 || when < lastStop) evidence['overlap'] = 'yes';
+      scheduled.add(this);
+      const samples = this.buffer.getChannelData(0);
+      let peak = 0;
+      for (const point of samples) peak = Math.max(peak, Math.abs(point));
+      if (!(peak > 0.01 && peak < 1) || samples[0] !== 0 || samples.at(-1) !== 0)
+        evidence['invalidLoop'] = 'yes';
+      evidence['trackSeconds'] = String(Math.round(this.buffer.duration));
+      evidence['started'] = String(++loops);
+    };
+    AudioBufferSourceNode.prototype.stop = function (when = 0) {
+      stop.call(this, when);
+      if (!scheduled.delete(this)) return;
+      lastStop = when;
+      document.documentElement.dataset['stopped'] = String(loops);
+    };
+  });
+  await page.goto('/#/settings');
+  const music = page.getByLabel('Background music', { exact: true });
+  await music.check();
+  const doc = page.locator('html');
+  await expect(doc).toHaveAttribute('data-started', '1');
+  await page.reload();
+  await expect(music).toBeChecked();
+  await expect(doc).not.toHaveAttribute('data-started');
+  await page.getByRole('button', { name: 'Preview sound' }).click();
+  await expect(doc).toHaveAttribute('data-started', '1');
+  const theme = await doc.getAttribute('data-track-seconds');
+  await playFour(page);
+  await expect(doc).toHaveAttribute('data-stopped', '1');
+  await expect(doc).toHaveAttribute('data-started', '2');
+  expect(await doc.getAttribute('data-track-seconds')).not.toEqual(theme);
+  await page.locator('button[data-column="2"]').click();
+  await expect(page.getByTestId('disc-0-2')).toBeVisible();
+  await page.getByTestId('resign').click();
+  await expect(page.getByTestId('result-panel')).toBeVisible();
+  await expect(doc).toHaveAttribute('data-stopped', '2');
+  await page.getByTestId('play-again').click();
+  await expect(doc).toHaveAttribute('data-started', '3');
+  await expect(doc).not.toHaveAttribute('data-invalid-loop');
+  await expect(doc).not.toHaveAttribute('data-overlap');
+  await expect(page.getByTestId('game-status')).toHaveText("Player 1's turn");
+  await page.getByTestId('exit-game').click();
+  await expect(page.getByTestId('game-record')).toContainText('1 game, 0 won, 0 lost, 0 drawn');
+  await expect(doc).toHaveAttribute('data-started', '4');
+  await expect(doc).toHaveAttribute('data-track-seconds', theme ?? '');
+  await expect(doc).not.toHaveAttribute('data-overlap');
+});
+
 test('Persian compact picker remains visible, restores focus, displays all local art and does not advance the board', async ({
   page,
 }) => {
@@ -97,6 +158,7 @@ test('Persian compact picker remains visible, restores focus, displays all local
   await expect(panel.locator('svg[data-sticker]')).toHaveCount(28);
   await panel.getByRole('button', { name: 'بازی خوبی بود', exact: true }).click();
   await expect(page.locator('.reaction-flash [data-sticker="good-game"]')).toBeVisible();
+  await expect(page.locator('.reaction-flash')).toBeInViewport({ ratio: 0.99 });
   await expect(page.locator('[data-testid^="disc-"]')).toHaveCount(0);
   await expect(page.locator('.reaction-flash')).toHaveCount(0);
   await expect
@@ -201,6 +263,8 @@ test('two accepted friends exchange emoji, stickers and reactions in their own f
     await b.page.getByTestId('online-code').fill(code);
     await b.page.getByTestId('online-join').click();
     await expect(a.page.getByTestId('online-connection')).toBeVisible();
+    await b.page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(b.page.locator('html')).toHaveAttribute('data-motion', 'off');
     await a.page.getByRole('button', { name: 'Quick reactions', exact: true }).click();
     await a.page.getByRole('dialog').getByRole('button', { name: 'Nice move', exact: true }).click();
     await expect(b.page.getByTestId('room-chat').locator('[data-sticker="nice-move"]')).toBeVisible();
@@ -208,6 +272,7 @@ test('two accepted friends exchange emoji, stickers and reactions in their own f
     await a.page.locator('button[data-column="2"]').click();
     for (const page of [a.page, b.page])
       await expect(page.getByTestId('disc-0-2')).toHaveAttribute('data-seat', '0');
+    expect(await b.page.getByTestId('disc-0-2').evaluate((node) => node.getAnimations().length)).toBe(0);
     await b.page.getByTestId('online-resign').click();
     for (const page of [a.page, b.page])
       await expect(page.getByTestId('result-panel')).toContainText('Result confirmed by the server.');

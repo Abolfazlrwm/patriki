@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
@@ -147,7 +148,20 @@ async function stop(participant) {
     }
     if (child.signalCode) throw new Error('Test process did not exit normally');
   }
-  rmSync(profile, { recursive: true, force: true, maxRetries: 6, retryDelay: 400 });
+  assert.equal(child.exitCode, 0, 'Native client did not exit cleanly');
+  // WebView2 processes can still hold their own cache after the app has exited.
+  // Retry only sharing failures, on this exact mkdtemp directory, without blocking
+  // shutdown of the other client or following paths supplied by the application.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await rm(profile, { recursive: true, force: true });
+      break;
+    } catch (error) {
+      if (attempt >= 7 || !['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY'].includes(error.code)) throw error;
+      await sleep(200 * (attempt + 1));
+    }
+  }
+  assert.equal(existsSync(profile), false, 'Temporary profile was not removed');
 }
 let cleanupFailed;
 try {
@@ -158,6 +172,18 @@ try {
     await page.context().setOffline(true);
     await expect.poll(() => page.evaluate(() => !navigator.onLine)).toBe(true);
   }
+  // This is not a turn. Verify a guest can cheer while the host is to move without
+  // changing either board. The next seven moves must still agree in both WebViews.
+  await guest.getByRole('button', { name: 'Quick reactions', exact: true }).click();
+  await guest.getByRole('dialog').getByRole('button', { name: 'Nice move', exact: true }).click();
+  const received = host.getByTestId('lan-reaction');
+  await expect(received.locator('[data-sticker="nice-move"]')).toBeVisible();
+  await expect(received).toContainText('Guest QA');
+  await expect(received).toBeInViewport({ ratio: 0.99 });
+  for (const page of [host, guest]) {
+    await expect(page.locator('[data-testid^="disc-"]')).toHaveCount(0);
+  }
+  console.log('PASS guest sticker reached the host without advancing the LAN board');
   await win(host, guest);
   for (const page of [host, guest]) await page.context().setOffline(false);
   await host.getByRole('button', { name: 'Close room for everyone', exact: true }).click();
@@ -175,7 +201,10 @@ try {
 } finally {
   const stopped = await Promise.allSettled(participants.map(stop));
   cleanupFailed = stopped.some((result) => result.status === 'rejected');
-  if (cleanupFailed) console.error('Private test cleanup did not complete');
+  for (const result of stopped) {
+    if (result.status === 'rejected')
+      console.error('Private test cleanup failed:', result.reason?.code ?? result.reason?.name);
+  }
 }
 
 if (cleanupFailed) throw new Error('Check the private test process/profile cleanup');

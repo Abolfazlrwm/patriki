@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   emoji,
   stickers,
@@ -131,6 +132,29 @@ export function ExpressionPicker({
     </dialog>
   );
 }
+/** A route transition may establish its own containing block. Keep transient reactions
+ * in the viewport, even when the room is taller than the WebView or the page scrolls. */
+export function ReactionFlash({
+  id,
+  t,
+  from,
+}: {
+  id: ExpressionId;
+  t: Translate;
+  from?: string | undefined;
+}) {
+  return createPortal(
+    <span
+      className="reaction-flash"
+      aria-live="polite"
+      data-testid={from === undefined ? undefined : 'lan-reaction'}
+    >
+      {from && <bdi>{from}</bdi>}
+      <ExpressionArt id={id} t={t} />
+    </span>,
+    document.body,
+  );
+}
 export function QuickBar({
   t,
   send,
@@ -241,11 +265,7 @@ export function QuickBar({
           }}
         />
       )}
-      {flash && (
-        <span key={flash.serial} className="reaction-flash" aria-live="polite">
-          <ExpressionArt id={flash.id} t={t} />
-        </span>
-      )}
+      {flash && <ReactionFlash key={flash.serial} id={flash.id} t={t} />}
     </div>
   );
 }

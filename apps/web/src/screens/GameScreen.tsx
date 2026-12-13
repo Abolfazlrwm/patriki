@@ -435,14 +435,15 @@ function PlayScreen({
   useEffect(() => {
     if (finished) resultRef.current?.focus();
   }, [finished]);
-  // Count each finished game once in the local statistics.
-  const recordedKey = useRef<number | null>(null);
+  // A rematch changes the React key before the next authority has published a view.
+  // Do not credit the previous terminal snapshot to this in-flight round.
+  const recordedSession = useRef<string | null>(null);
   useEffect(() => {
-    if (!finished || !state || recordedKey.current === gameKey) return;
-    recordedKey.current = gameKey;
+    if (!finished || !state || recordedSession.current === state.sessionId) return;
+    recordedSession.current = state.sessionId;
     const counted = localOutcome(state, setup.mode);
     if (counted) onResult?.({ gameId: metadata.id, mode: setup.mode, ...counted, at: Date.now() });
-  }, [finished, state, gameKey, setup.mode, metadata.id, onResult]);
+  }, [finished, state, setup.mode, metadata.id, onResult]);
 
   const computers = players.filter((player) => player.kind === 'ai').length;
   const nameOf = (seat: number) => {

@@ -1,5 +1,5 @@
 import { useMatchSound, OutcomeHeading } from '../experience/MatchFeedback';
-import { QuickBar, ExpressionArt } from '../experience/Expressions';
+import { QuickBar, ReactionFlash } from '../experience/Expressions';
 import { audio } from '../experience/audio';
 import type { LanReaction } from '@patriki/protocol';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -111,10 +111,12 @@ function LocalCheers({ room, t, state }: { room: LanRoom; t: Translate; state: R
         disabled={state.connection !== 'connected'}
       />
       {reaction && (
-        <span className="reaction-flash" aria-live="polite" data-testid="lan-reaction">
-          <bdi>{state.lobby?.members.find((m) => m.seat === reaction.seat)?.name}</bdi>
-          <ExpressionArt t={t} id={reaction.id} />
-        </span>
+        <ReactionFlash
+          key={reaction.serial}
+          id={reaction.id}
+          t={t}
+          from={state.lobby?.members.find((m) => m.seat === reaction.seat)?.name ?? '—'}
+        />
       )}
     </div>
   );
@@ -324,11 +326,11 @@ export function LanScreen(props: Props) {
   const self = lobby?.members.find((m) => m.seat === state.seat);
   const problem = issue ?? state.issue;
   return (
-    <section className="mx-auto max-w-4xl space-y-4" data-testid="local-network">
+    <section className="mx-auto max-w-4xl space-y-4" data-testid="local-network" data-phase={lobby?.phase}>
       <div className="pavilion-shell-intro" data-shelf="arcade">
         <Medallion kind="leaf" />
         <div>
-          <div className="eyebrow text-muted-foreground">{t('pavilion.network')}</div>
+          <div className="eyebrow text-muted-foreground">{t('pavilion.native')}</div>
           <h1 className="text-3xl font-extrabold">{t('lan.title')}</h1>
           <p>{t('lan.intro')}</p>
         </div>

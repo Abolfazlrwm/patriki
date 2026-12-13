@@ -796,6 +796,7 @@ function RoomScreen(
         )}
         {view?.isHost && identity.kind === 'account' && (
           <form
+            className="room-invite"
             onSubmit={(event) => {
               event.preventDefault();
               void (async () => {
@@ -954,6 +955,9 @@ function LoadedOnlineGame({
             t={t}
           />
         </div>
+        <span data-mode="online" className="mode-chip">
+          {t('catalog.mode.online')}
+        </span>
         <Badge className="connection-stamp" data-connection={status} data-testid="online-connection">
           {t(CONNECTION_KEYS[status])}
         </Badge>
