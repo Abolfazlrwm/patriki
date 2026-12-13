@@ -57,7 +57,9 @@ def lanSource = new File(rootProject.projectDir, '../../../native/lan').canonica
 def lanOutput = layout.buildDirectory.dir('generated/lan/jniLibs')
 def lanNdk = '27.2.12479018'
 android.ndkVersion = lanNdk
-android.sourceSets.main.jniLibs.srcDir(lanOutput)
+// AGP 9 SourceSet accepts a concrete directory, not a Gradle Provider.
+android.sourceSets.main.jniLibs.srcDir(lanOutput.get().asFile)
+def lanSdk = androidComponents.sdkComponents.sdkDirectory
 def lanTargets = [
     'arm64-v8a': ['aarch64-linux-android', 'aarch64-linux-android'],
     'armeabi-v7a': ['armv7-linux-androideabi', 'armv7a-linux-androideabi'],
@@ -73,7 +75,7 @@ lanTargets.each { abi, tuple ->
         outputs.file(out)
         def os = System.getProperty('os.name').toLowerCase(Locale.ROOT)
         def tag = os.contains('windows') ? 'windows-x86_64' : os.contains('mac') ? 'darwin-x86_64' : 'linux-x86_64'
-        def bin = new File(android.sdkDirectory, "ndk/${lanNdk}/toolchains/llvm/prebuilt/${tag}/bin")
+        def bin = new File(lanSdk.get().asFile, "ndk/${lanNdk}/toolchains/llvm/prebuilt/${tag}/bin")
         def cc = new File(bin, "${tuple[1]}26-clang" + (os.contains('windows') ? '.cmd' : ''))
         def ar = new File(bin, 'llvm-ar' + (os.contains('windows') ? '.exe' : ''))
         environment "CARGO_TARGET_${target.toUpperCase(Locale.ROOT).replace('-', '_')}_LINKER", cc.absolutePath
@@ -86,7 +88,10 @@ lanTargets.each { abi, tuple ->
         commandLine 'cargo', 'build', '--locked', '--release', '--lib', '--target', target
         doFirst { if (!cc.exists()) throw new GradleException("Install Android NDK ${lanNdk} and rustup target add ${target}") }
         doLast {
-            copy { from new File(lanSource,"target/${target}/release/libpatriki_lan.so"); into out.get().asFile.parentFile }
+            def library = new File(lanSource, "target/${target}/release/libpatriki_lan.so").toPath()
+            def packaged = out.get().asFile.toPath()
+            java.nio.file.Files.createDirectories(packaged.parent)
+            java.nio.file.Files.copy(library, packaged, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         }
     }
     tasks.named('preBuild').configure { dependsOn task }
