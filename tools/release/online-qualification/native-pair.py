@@ -49,7 +49,9 @@ def initialize():
                "tools/release/online-qualification/compose.qualification.yml", "-p", "patriki-ci-online"]
     for who in ("alice", "bob"):
         address = who + "@patriki-qa.test"
-        password = secrets.token_urlsafe(30)
+        # An unmodified US keyboard can type these 256 random bits without modifier
+        # synthesis. Production password rules and the separate multilingual tests still apply.
+        password = secrets.token_hex(32)
         post('/auth/register', {"email": address, "password": secrets.token_urlsafe(28), "displayName": who.title()})
         # No test inbox HTTP API and no reading application data. Private pipe only.
         proof = subprocess.run(compose + ['exec','-T','inbox-'+who,'python3','/qualification/read-mailbox.py',who],
@@ -225,12 +227,25 @@ def worker(who):
                 continue
         stage('picker observation: ' + json.dumps(observations, ensure_ascii=False))
 
-    def type_field(element, value):
+    def type_field(element, value, verify_email=False):
         element.queryComponent().grabFocus()
         wait('editable field has native keyboard focus', lambda: element.getState().contains(a11y.STATE_FOCUSED))
         subprocess.run(['xdotool','key','--clearmodifiers','ctrl+a'], check=True)
         # Secrets enter only this dedicated X server via stdin. Not a process argument or log line.
-        subprocess.run(['xdotool','type','--clearmodifiers','--file','-'], input=value.encode(), check=True)
+        subprocess.run(['xdotool', 'type', '--clearmodifiers', '--file', '-'], input=value.encode(), check=True)
+        # Compare only the known test mailbox address. Never read a password or
+        # serialize any field value; accessibility actions and real key events are asynchronous.
+        if verify_email:
+            text_interface = element.queryText()
+            wait('public test mailbox typed into the intended control',
+                 lambda: text_interface.getText(0, -1) == value)
+        else:
+            try:
+                text_interface = element.queryText()
+            except NotImplementedError:
+                return
+            wait('keyboard input reached the control at the expected length',
+                 lambda: text_interface.characterCount == len(value))
 
     def normalize(parent):
         nodes_ready = lambda: find(parent,'English',True) or find(parent,'فارسی',True)
@@ -274,22 +289,51 @@ def worker(who):
         finally:
             inspect_picker(main_frame)
         type_field(entry,ORIGIN)
-        press(main_frame,'Open server window')
+        def owned_windows():
+            rows = subprocess.check_output(['wmctrl', '-lp'], text=True).splitlines()
+            return {int(parts[0], 16) for row in rows if len(parts := row.split()) >= 3
+                    and parts[2] == str(proc.pid)}
+
+        bundled_windows = owned_windows()
+        if len(bundled_windows) != 1:
+            raise RuntimeError('Expected exactly one managed bundled window before the handoff')
+        press(main_frame, 'Open server window')
         remote = wait(f'{who} origin-pinned native server window', lambda: frame(True))
-        active = subprocess.check_output(['xdotool', 'getactivewindow'], text=True).strip()
-        if int(subprocess.check_output(['xdotool', 'getwindowpid', active], text=True)) != proc.pid:
-            raise RuntimeError('The foreground operator window is not owned by this installed process')
-        remote_xid = int(active)
+        def new_operator_window():
+            created = owned_windows() - bundled_windows
+            return next(iter(created)) if len(created) == 1 else None
+
+        remote_xid = wait('new managed operator window belonging to this process', new_operator_window)
         subprocess.run(['wmctrl', '-ir', hex(remote_xid), '-b', 'add,maximized_vert,maximized_horz'], check=True)
+        subprocess.run(['wmctrl', '-ia', hex(remote_xid)], check=True)
+        wait('operator window actually has X keyboard focus', lambda: int(subprocess.check_output(
+            ['xdotool', 'getactivewindow'], text=True)) == remote_xid)
         stage('separate operator window identified')
         normalize(remote)
         press(remote,'Online account')
         email_field = wait(f'{who} email field', lambda: input_named(remote, 'Email address'))
         password_field = wait(f'{who} password field', lambda: input_named(remote, 'Password'))
-        type_field(email_field, user['address'])
+        type_field(email_field, user['address'], verify_email=True)
         type_field(password_field, user['password'])
         press(remote,'Continue')
-        wait(f'{who} authenticated profile', lambda: find(remote,'You are signed in.'))
+        def sign_in_outcome():
+            if find(remote, 'You are signed in.'):
+                return True
+            # Emit only a fixed category; never log remote forms, mailbox addresses,
+            # response bodies or credential text, even when a real sign-in fails.
+            errors = {
+                'invalid': 'The credentials or recovery code are invalid, or the session has expired.',
+                'unavailable': 'The account service is unavailable. Offline games still work.',
+                'busy': 'The server is busy. Try again shortly.',
+                'input': 'Check the information and try again.',
+                'limited': 'Too many attempts. Wait before trying again.',
+            }
+            for category, caption in errors.items():
+                if find(remote, caption):
+                    raise RuntimeError(f'Installed sign-in refused: {category}')
+            return False
+
+        wait(f'{who} authenticated profile', sign_in_outcome)
         stage('signed in through the operator UI')
         press(remote,'Online play')
         press(remote,'Continue with my account')
@@ -329,7 +373,22 @@ def worker(who):
                 except (GLib.Error, NotImplementedError, LookupError):
                     continue
             return None
-        wait(f'{who} keyboard selection for {label}', focused_control)
+        try:
+            wait(f'{who} keyboard selection for {label}', focused_control)
+        except RuntimeError:
+            for node in tree(remote):
+                try:
+                    state = node.getState()
+                    name = (node.name or '').strip()
+                    if (state.contains(a11y.STATE_FOCUSABLE) or name in ('Game', 'Room visibility')):
+                        allowed = ('Game', 'Room visibility', 'Four in a Row', 'Public', 'Private', 'Room code')
+                        stage('lobby control: ' + json.dumps({
+                            'label': next((s for s in allowed if name == s or name.startswith(s + ' ')), '[other]'),
+                            'role': node.getRoleName(), 'focusable': state.contains(a11y.STATE_FOCUSABLE),
+                        }))
+                except (GLib.Error, LookupError):
+                    continue
+            raise
         subprocess.run(['xdotool', 'key', '--clearmodifiers', 'alt+Down', 'Home', key, 'Return'], check=True)
 
     def rendered_board():
@@ -391,7 +450,14 @@ def worker(who):
                     listing = post('/rooms?gameId=connect-four&limit=10', None, reader_token)['rooms']
                     rooms = [room for room in listing if room['roomId'] not in seen_rooms]
                     return rooms[0] if len(rooms) == 1 else None
-                room = wait('native-created public Four in a Row room is discoverable', public_listing)
+                try:
+                    room = wait('native-created public Four in a Row room is discoverable', public_listing)
+                except Exception:
+                    own = post('/rooms/mine', None, reader_token)['rooms']
+                    listed = post('/rooms?limit=10', None, reader_token)['rooms']
+                    stage('Room selection: own game IDs=' + str([r['gameId'] for r in own])
+                          + '; public game IDs=' + str([r['gameId'] for r in listed]))
+                    raise
                 room_id = str(uuid.UUID(room['roomId']))
                 code = room['code']
                 wait('room code is rendered in the installed host lobby', lambda: find(remote, code))
