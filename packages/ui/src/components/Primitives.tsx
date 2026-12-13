@@ -4,7 +4,7 @@ import { cx } from '../cx.js';
 export function Card({ className, ...props }: HTMLAttributes<HTMLElement>) {
   return (
     <section
-      className={cx('rounded-ui border border-border bg-surface p-5 shadow-sm', className)}
+      className={cx('pavilion-card rounded-ui border border-border bg-surface p-5', className)}
       {...props}
     />
   );
@@ -39,10 +39,11 @@ export function LiveRegion({ message }: { readonly message: string }) {
 export function Spinner({ label }: { readonly label: string }) {
   return (
     <span role="status" className="inline-flex items-center gap-2 text-muted-foreground">
-      <span
-        aria-hidden="true"
-        className="size-4 animate-spin rounded-full border-2 border-input border-t-primary"
-      />
+      <span className="pavilion-spinner" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
       {label}
     </span>
   );

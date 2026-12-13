@@ -81,18 +81,22 @@ export function PlayingCard({
     </>
   );
   const classes = cx(
-    'relative inline-flex shrink-0 select-none items-center justify-center rounded-lg border shadow-sm transition',
-    SIZE[size],
+    'ink-card absolute inset-0 inline-flex select-none items-center justify-center rounded-lg border shadow-sm transition',
     faceDown ? 'border-teal-900 bg-teal-700' : 'border-slate-300 bg-white',
     red ? 'text-red-700' : 'text-slate-900',
     selected && '-translate-y-2 ring-4 ring-amber-400',
     playable && !selected && 'ring-2 ring-primary',
-    className,
   );
+  const face = (
+    <span aria-hidden="true" className={classes} data-motion-ink="">
+      {body}
+    </span>
+  );
+  const slot = cx('relative inline-flex shrink-0 select-none rounded-lg', SIZE[size], className);
   if (!onClick) {
     return (
-      <span role="img" aria-label={label} className={classes} style={style} data-testid={testId} dir="ltr">
-        {body}
+      <span role="img" aria-label={label} className={slot} style={style} data-testid={testId} dir="ltr">
+        {face}
       </span>
     );
   }
@@ -104,15 +108,15 @@ export function PlayingCard({
       disabled={disabled}
       onClick={onClick}
       className={cx(
-        classes,
+        slot,
         'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary',
-        disabled ? 'cursor-default' : 'cursor-pointer hover:-translate-y-1',
+        disabled ? 'cursor-default' : 'cursor-pointer card-hot',
       )}
       style={style}
       data-testid={testId}
       dir="ltr"
     >
-      {body}
+      {face}
     </button>
   );
 }

@@ -15,3 +15,13 @@ export {
   type PlayingCardSize,
 } from './components/PlayingCard.js';
 export { cx } from './cx.js';
+export {
+  GameArt,
+  PavilionMark,
+  PavilionScene,
+  Medallion,
+  ResultSeal,
+  shelfFor,
+  type Shelf,
+} from './components/Pavilion.js';
+export { useBoardMotion, gridKey, BoardPaint, type MotionKind } from './components/BoardMotion.js';
