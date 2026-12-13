@@ -164,13 +164,13 @@ describe.skipIf(!integration)('Chat API: HTTP + PostgreSQL + Redis', () => {
         .status,
     ).toBe(400);
     // The host leaving hands the room to the remaining member; the lobby chat stays usable.
-    expect((await api(server.url, `/rooms/${roomId}/leave`, { token: a.token, body: {} })).status).toBe(204);
+    expect((await api(server.url, `/rooms/${roomId}/leave`, { token: a.token, body: {} })).status).toBe(200);
     expect(
       (await api(server.url, `/chat/room/${roomId}`, { token: b.token, body: { body: 'still here' } }))
         .status,
     ).toBe(201);
     // The last member leaving closes and empties the room: no more writes, no member reads.
-    expect((await api(server.url, `/rooms/${roomId}/leave`, { token: b.token, body: {} })).status).toBe(204);
+    expect((await api(server.url, `/rooms/${roomId}/leave`, { token: b.token, body: {} })).status).toBe(200);
     expect(
       (await api(server.url, `/chat/room/${roomId}`, { token: b.token, body: { body: 'anyone?' } })).status,
     ).toBe(404);
