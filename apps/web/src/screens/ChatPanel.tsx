@@ -163,12 +163,12 @@ export function ChatPanel({
                     </span>
                   </button>
                   {c.unread > 0 && (
-                    <output
+                    <span
                       aria-label={t('chat.unread', { count: c.unread })}
                       className="rounded-full bg-primary px-2 py-0.5 font-bold text-surface"
                     >
                       {c.unread}
-                    </output>
+                    </span>
                   )}
                 </li>
               ))}
