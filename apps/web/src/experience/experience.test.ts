@@ -23,12 +23,15 @@ import { projectFeed, type FeedRow } from './Expressions';
 import { StickerArt } from './StickerArt';
 import { cueFor } from './MatchFeedback';
 import { createSettingsStore, loadSettings } from '../settings';
+import { localMilestones, readStandings } from './Standings';
+import { EMPTY_STATS } from '../progress';
 
 function rig() {
   let now = 0;
   const tracks: (Score | null)[] = [];
   const effects: Sound[] = [];
   const output: SoundDevice = {
+    running: vi.fn(() => true),
     resume: vi.fn(() => Promise.resolve(true)),
     suspend: vi.fn(),
     dispose: vi.fn(),
@@ -88,6 +91,35 @@ describe('Pavilion audio lifecycle', () => {
     expect(tracks).toEqual(['pavilion', null, 'pavilion', null, 'pavilion']);
     expect(effects).toEqual(['move']);
     expect(output.levels).toHaveBeenLastCalledWith(prefs.master, prefs.music, 0);
+  });
+  it('does not let a late resume from before a hide/show suspend the new owner', async () => {
+    const { director, output, tracks } = rig();
+    let resolvePrevious!: (value: boolean) => void;
+    const previous = new Promise<boolean>((resolve) => {
+      resolvePrevious = resolve;
+    });
+    vi.mocked(output.resume).mockReturnValueOnce(previous);
+    director.configure({ ...defaultAudio, musicEnabled: true });
+    const pending = director.unlock();
+    director.background(true);
+    director.background(false);
+    expect(await director.unlock()).toBe(true);
+    resolvePrevious(true);
+    expect(await pending).toBe(false);
+    expect(output.suspend).toHaveBeenCalledTimes(1);
+    expect(output.resume).toHaveBeenCalledTimes(2);
+    expect(tracks).toEqual(['pavilion']);
+  });
+  it('recovers the right score after an OS interruption without a visibility event', async () => {
+    const { director, output, tracks } = rig();
+    director.configure({ ...defaultAudio, musicEnabled: true });
+    director.match('ludo', 'room', false);
+    await director.unlock();
+    vi.mocked(output.running).mockReturnValueOnce(false);
+    await director.unlock();
+    await director.unlock();
+    expect(output.resume).toHaveBeenCalledTimes(2);
+    expect(tracks).toEqual(['dice', null, 'dice']);
   });
   it('never replays a snapshot, duplicate, gap or terminal sound twice', async () => {
     const { director, effects, advance } = rig();
@@ -222,5 +254,29 @@ describe('Expressions on the existing authorized text channel', () => {
     ]);
     expect(projected.reactions.get(original)?.get('e.heart')?.size).toBe(2);
     expect(projected.conversation.map((item) => item.id)).toEqual([original, 'r4']);
+  });
+});
+
+describe('Progress surfaces', () => {
+  it('counts distinct played titles and device wins independently, without empty records', () => {
+    const stats = {
+      chess: { ...EMPTY_STATS, played: 4, won: 2 },
+      go: { ...EMPTY_STATS, played: 1, won: 1 },
+      nim: EMPTY_STATS,
+    };
+    expect(localMilestones(stats).map(({ name, value }) => [name, value])).toEqual([
+      ['first', 5],
+      ['explore', 2],
+      ['wins', 3],
+    ]);
+  });
+  it('presents the server order and rejects malformed or unrelated rating tables', () => {
+    const first = { rank: 1, displayName: 'نیلوفر', rating: 1600, rd: 180, gamesPlayed: 6 };
+    const rows = [first, { ...first, displayName: 'Ali', rank: 2, rating: 1602 }];
+    const response = { pool: 'connect-four', entries: rows };
+    expect(readStandings(response)).toEqual(rows);
+    expect(readStandings({ ...response, pool: 'other' })).toBeNull();
+    expect(readStandings({ ...response, entries: [first, { ...first, rd: NaN }] })).toBeNull();
+    expect(readStandings({ ...response, entries: Array.from({ length: 51 }, () => first) })).toBeNull();
   });
 });

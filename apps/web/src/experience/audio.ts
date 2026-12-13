@@ -1,28 +1,7 @@
 import { shelfFor } from '@patriki/ui';
-export type Score =
-  'pavilion' | 'table' | 'strategy' | 'cards' | 'arcade' | 'puzzle' | 'party' | 'gravity' | 'dice';
-export type Sound =
-  | 'tap'
-  | 'open'
-  | 'join'
-  | 'notice'
-  | 'sticker'
-  | 'move'
-  | 'drop'
-  | 'capture'
-  | 'check'
-  | 'flip'
-  | 'roll'
-  | 'deal'
-  | 'card'
-  | 'score'
-  | 'impact'
-  | 'puzzle'
-  | 'reject'
-  | 'begin'
-  | 'win'
-  | 'lose'
-  | 'draw';
+import type { Score, Sound } from './instruments';
+
+export type { Score, Sound } from './instruments';
 export interface AudioPrefs {
   readonly master: number;
   readonly music: number;
@@ -71,6 +50,7 @@ export function readAudio(raw: unknown): AudioPrefs {
   };
 }
 export interface SoundDevice {
+  running(): boolean;
   resume(): Promise<boolean>;
   suspend(): void;
   levels(master: number, music: number, sfx: number): void;
@@ -112,7 +92,12 @@ export class AudioDirector {
   async unlock(): Promise<boolean> {
     if (this.#hidden || this.#prefs.muted || (!this.#prefs.musicEnabled && !this.#prefs.sfxEnabled))
       return false;
-    if (this.#awake) return true;
+    if (this.#awake) {
+      if (this.#device?.running()) return true;
+      // The system can independently suspend audio without hiding the WebView.
+      this.#awake = false;
+      this.#sync();
+    }
     if (this.#opening) return this.#opening;
     try {
       this.#device ??= this.create();
@@ -123,7 +108,8 @@ export class AudioDirector {
         .resume()
         .then((ok) => {
           if (generation !== this.#generation || this.#hidden || this.#device !== device) {
-            device.suspend();
+            // A newer foreground resume might already own this very same context.
+            if (this.#hidden && this.#device === device) device.suspend();
             return false;
           }
           this.#awake = ok;
@@ -146,6 +132,7 @@ export class AudioDirector {
     this.#hidden = hidden;
     if (hidden) {
       this.#generation++;
+      this.#opening = null;
       this.#awake = false;
       this.#sync();
       this.#device?.suspend();
@@ -240,12 +227,14 @@ class BrowserSound implements SoundDevice {
   private notBefore = 0;
   private fxVoices = 0;
   private cache = new Map<Score, Promise<AudioBuffer>>();
-  private readonly synthesis = import('./instruments');
   constructor() {
     this.music.connect(this.master);
     this.fx.connect(this.master);
     this.master.connect(this.context.destination);
     this.master.gain.value = 0;
+  }
+  running() {
+    return this.context.state === 'running';
   }
   async resume() {
     await this.context.resume();
@@ -283,7 +272,7 @@ class BrowserSound implements SoundDevice {
         const oldest = this.cache.keys().next().value;
         if (oldest) this.cache.delete(oldest);
       }
-      buffer = this.synthesis.then((module) => module.renderScore(score));
+      buffer = import('./instruments').then((module) => module.renderScore(score));
       this.cache.set(score, buffer);
     }
     void buffer
@@ -313,7 +302,7 @@ class BrowserSound implements SoundDevice {
   effect(sound: Sound) {
     if (this.fxVoices >= 5) return;
     this.fxVoices++;
-    void this.synthesis
+    void import('./instruments')
       .then((module) => {
         if (this.context.state !== 'running') {
           this.fxVoices--;

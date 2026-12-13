@@ -1,10 +1,35 @@
-import type { Score, Sound } from './audio';
+export type Score =
+  'pavilion' | 'table' | 'strategy' | 'cards' | 'arcade' | 'puzzle' | 'party' | 'gravity' | 'dice';
+export type Sound =
+  | 'tap'
+  | 'open'
+  | 'join'
+  | 'notice'
+  | 'sticker'
+  | 'move'
+  | 'drop'
+  | 'capture'
+  | 'check'
+  | 'flip'
+  | 'roll'
+  | 'deal'
+  | 'card'
+  | 'score'
+  | 'impact'
+  | 'puzzle'
+  | 'reject'
+  | 'begin'
+  | 'win'
+  | 'lose'
+  | 'draw';
 
-/** Original two-bar scores (eight quarter-note beats). Each row has its own motif, bass and meter accent. */
+/** Original eight-bar arrangements. The answer, bridge and return share the opening pulse. */
 interface Arrangement {
   tempo: number;
   root: number;
   lead: readonly number[];
+  answer: readonly number[];
+  bridge: readonly [number, number, number, number];
   bass: readonly number[];
   steps: readonly number[];
   color: OscillatorType;
@@ -14,6 +39,8 @@ const arrangements: Record<Score, Arrangement> = {
     tempo: 88,
     root: 62,
     lead: [0, 3, 7, 10, 7, 5, 3, 0, 2, 5, 7, 3],
+    answer: [7, 10, 14, 12, 7, 5, 2, 5, 9, 7, 5, 2],
+    bridge: [-4, -7, -2, -5],
     steps: [0, 0.75, 1.5, 2, 2.75, 3.5, 4, 4.75, 5.5, 6, 6.75, 7.5],
     bass: [0, -5, -2, -7],
     color: 'triangle',
@@ -22,6 +49,8 @@ const arrangements: Record<Score, Arrangement> = {
     tempo: 76,
     root: 57,
     lead: [0, 7, 4, 2, 0, 5, 9, 7],
+    answer: [4, 9, 7, 4, 5, 2, 0, 2],
+    bridge: [-3, -8, -7, -5],
     steps: [0, 1.25, 2, 3.25, 4, 5, 6.25, 7.25],
     bass: [0, -5, -7, -5],
     color: 'sine',
@@ -30,6 +59,8 @@ const arrangements: Record<Score, Arrangement> = {
     tempo: 68,
     root: 58,
     lead: [0, 2, 7, 5, 10, 7, 3],
+    answer: [7, 5, 3, 0, 5, 3, 2],
+    bridge: [-4, -2, -7, -5],
     steps: [0, 1.5, 2.25, 3.5, 4, 5.75, 7],
     bass: [0, -7, -5, -2],
     color: 'sine',
@@ -38,6 +69,8 @@ const arrangements: Record<Score, Arrangement> = {
     tempo: 103,
     root: 60,
     lead: [3, 7, 10, 7, 5, 2, 5, 9, 5, 3],
+    answer: [7, 9, 12, 9, 7, 5, 9, 12, 10, 7],
+    bridge: [-3, -7, -2, -5],
     steps: [0.5, 1, 1.65, 2.7, 3.5, 4.5, 5, 5.65, 6.7, 7.5],
     bass: [0, -5, -2, -7],
     color: 'triangle',
@@ -46,6 +79,8 @@ const arrangements: Record<Score, Arrangement> = {
     tempo: 116,
     root: 57,
     lead: [0, 7, 12, 10, 7, 3, 5, 7, 10, 12, 7, 5, 3, 2],
+    answer: [7, 10, 15, 12, 10, 7, 5, 3, 5, 10, 7, 3, 2, 0],
+    bridge: [-4, -2, -7, -5],
     steps: [0, 0.5, 1, 1.5, 2, 2.75, 3.5, 4, 4.5, 5, 5.5, 6.25, 7, 7.5],
     bass: [0, 0, -5, -2],
     color: 'triangle',
@@ -54,6 +89,8 @@ const arrangements: Record<Score, Arrangement> = {
     tempo: 72,
     root: 64,
     lead: [0, 5, 9, 7, 2, 5, 0],
+    answer: [4, 9, 7, 4, 2, 0, 2],
+    bridge: [-3, -8, -7, -5],
     steps: [0, 1, 2.5, 3.5, 4.5, 5.75, 7],
     bass: [0, -3, -5, -7],
     color: 'sine',
@@ -62,6 +99,8 @@ const arrangements: Record<Score, Arrangement> = {
     tempo: 98,
     root: 60,
     lead: [7, 4, 0, 2, 5, 9, 7, 4, 2, 0],
+    answer: [9, 7, 4, 5, 9, 12, 9, 7, 4, 2],
+    bridge: [-3, -5, -8, -5],
     steps: [0, 0.75, 1.5, 2.5, 3.25, 4, 4.75, 5.5, 6.5, 7.5],
     bass: [0, -7, -5, -7],
     color: 'triangle',
@@ -70,6 +109,8 @@ const arrangements: Record<Score, Arrangement> = {
     tempo: 84,
     root: 62,
     lead: [12, 7, 3, 0, 7, 5, 2, 0],
+    answer: [15, 12, 7, 3, 10, 7, 5, 2],
+    bridge: [-4, -2, -7, -5],
     steps: [0, 0.75, 1.5, 2.75, 4, 4.75, 5.5, 7],
     bass: [0, -5, -2, -7],
     color: 'triangle',
@@ -78,6 +119,8 @@ const arrangements: Record<Score, Arrangement> = {
     tempo: 100,
     root: 59,
     lead: [0, 4, 7, 9, 7, 2, 5, 9, 7, 4, 0],
+    answer: [4, 7, 9, 12, 9, 7, 4, 7, 5, 2, 0],
+    bridge: [-3, -8, -7, -5],
     steps: [0, 0.5, 1.25, 2.5, 3.25, 4, 4.75, 5.5, 6.25, 7, 7.5],
     bass: [0, -7, -5, -7],
     color: 'triangle',
@@ -117,7 +160,7 @@ function tone(
 export async function renderScore(id: Score): Promise<AudioBuffer> {
   const track = arrangements[id],
     beat = 60 / track.tempo,
-    duration = 8 * beat,
+    duration = 32 * beat,
     rate = 22050;
   const ctx = new OfflineAudioContext(1, Math.ceil(rate * duration), rate);
   const bus = ctx.createBiquadFilter();
@@ -125,25 +168,47 @@ export async function renderScore(id: Score): Promise<AudioBuffer> {
   bus.frequency.value = id === 'arcade' ? 2900 : 2300;
   bus.Q.value = 0.5;
   bus.connect(ctx.destination);
-  track.lead.forEach((note, index) => {
-    const at = (track.steps[index] ?? 0) * beat + 0.015;
-    const span = Math.min(beat * 0.83, duration - at - 0.025);
-    const f = hz(track.root + 12 + note);
-    tone(ctx, bus, at, span, f, f, 0.22, track.color);
-    // A quiet sympathetic octave gives the plucked voice its wooden resonance.
-    tone(ctx, bus, at + 0.004, span * 0.45, f * 2.002, f * 2, 0.042, 'sine');
-    if (index % 3 === 1 && at + beat * 0.65 < duration - 0.1)
-      tone(ctx, bus, at + beat * 0.45, beat * 0.19, f, f, 0.035, 'sine');
-  });
-  track.bass.forEach((note, index) => {
-    const at = 2 * index * beat + 0.012,
-      f = hz(track.root - 12 + note);
-    tone(ctx, bus, at, beat * 1.45, f, f, 0.16, 'sine');
-    tone(ctx, bus, at + beat * 0.5, beat * 0.6, f * 1.5, f * 1.5, 0.06, 'triangle');
-  });
-  for (let i = 0; i < 8; i++) {
-    const at = (i + (id === 'cards' ? 0.32 : 0)) * beat + 0.01;
-    tone(ctx, bus, at, 0.065, i % 2 ? 780 : 150, i % 2 ? 390 : 63, i % 2 ? 0.024 : 0.09, 'sine');
+  for (const section of [0, 1, 2, 3]) {
+    const start = section * 8 * beat;
+    const bridge = section === 2;
+    const bass = bridge ? track.bridge : track.bass;
+    const lead = section === 1 ? track.answer : track.lead;
+    lead.forEach((note, index) => {
+      const step = track.steps[index];
+      if (step === undefined || (bridge && index % 2 === 1)) return;
+      const at = start + step * beat + 0.015;
+      const returning = section === 3 && step >= 4;
+      // A quieter middle eight lets the lower, open fifths answer between phrases.
+      const root = bass[Math.floor(step / 2)] ?? 0;
+      const pitch = bridge
+        ? root + (index % 4 === 0 ? 12 : 7)
+        : returning
+          ? step >= 7
+            ? 0
+            : (track.answer[index] ?? note)
+          : note;
+      const span = Math.min(beat * (bridge ? 1.25 : 0.83), duration - at - 0.025);
+      const f = hz(track.root + 12 + pitch);
+      tone(ctx, bus, at, span, f, f, bridge ? 0.13 : 0.2, bridge ? 'sine' : track.color);
+      // A quiet sympathetic octave gives the plucked voice its wooden resonance.
+      tone(ctx, bus, at + 0.004, span * 0.45, f * 2.002, f * 2, 0.039, 'sine');
+      if (!bridge && index % 3 === 1 && at + beat * 0.65 < duration - 0.1)
+        tone(ctx, bus, at + beat * 0.45, beat * 0.19, f, f, 0.035, 'sine');
+    });
+    bass.forEach((note, index) => {
+      const at = start + 2 * index * beat + 0.012,
+        f = hz(track.root - 12 + note);
+      tone(ctx, bus, at, beat * 1.65, f, f, 0.16, 'sine');
+      tone(ctx, bus, at + beat * 0.5, beat * 0.75, f * 1.5, f * 1.5, 0.06, 'triangle');
+      if (bridge || section === 1) {
+        tone(ctx, bus, at + beat, beat * 0.83, f * 3, f * 3, 0.052, 'sine');
+      }
+    });
+    for (let i = 0; i < 8; i++) {
+      if (bridge && i % 2) continue;
+      const at = start + (i + (id === 'cards' ? 0.32 : 0)) * beat + 0.01;
+      tone(ctx, bus, at, 0.065, i % 2 ? 780 : 150, i % 2 ? 390 : 63, i % 2 ? 0.024 : 0.09, 'sine');
+    }
   }
   // All envelopes reach zero before the boundary. The renderer runs off the live gameplay clock.
   return ctx.startRendering();
@@ -242,7 +307,7 @@ const effects: Record<Sound, readonly Note[]> = {
     [0.29, 0.27, 392, 392],
   ],
 };
-export function synthEffect(ctx: AudioContext, out: AudioNode, sound: Sound, done: () => void) {
+export function synthEffect(ctx: BaseAudioContext, out: AudioNode, sound: Sound, done: () => void) {
   let remaining = effects[sound].length;
   for (const [offset, span, start, end, type = 'sine'] of effects[sound])
     tone(ctx, out, ctx.currentTime + 0.006 + offset, span, start, end, 0.17, type, () => {

@@ -93,12 +93,20 @@ export function useMatchSound(
   const owner = state?.sessionId;
   const finished = state?.status !== 'active';
   const rejected = useRef<string | null>(null);
+  // The match screen can outlive its session ID: a rematch or reconnect may
+  // briefly yield no state. Only leaving the screen should start the home theme.
+  const lastOwner = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (owner) audio.match(game, owner, finished);
-    return () => {
-      if (owner) audio.leave(owner);
-    };
+    if (!owner) return;
+    lastOwner.current = owner;
+    audio.match(game, owner, finished);
   }, [game, owner, finished]);
+  useEffect(
+    () => () => {
+      if (lastOwner.current) audio.leave(lastOwner.current);
+    },
+    [],
+  );
   useEffect(() => {
     if (!state || state.phase !== 'joined') return;
     const latest = state.recent.at(-1);
