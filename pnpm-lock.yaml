@@ -801,6 +801,9 @@ importers:
       '@patriki/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk
+      '@patriki/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       zod:
         specifier: 'catalog:'
         version: 4.6.7
