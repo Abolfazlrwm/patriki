@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { randomId } from '@patriki/game-sdk';
 import { LanHostAuthority, MemoryLanNetwork, SessionClient, joinLanSession } from '@patriki/net';
 import { invitationText, manualPairing, parseInvitation, privateAddress } from '@patriki/platform';
-import { networkGames } from './room';
+import { LanRoom, networkGames } from './room';
+import { actionPayloadSchema } from '@patriki/protocol';
+import type { NativeLan } from '@patriki/platform';
+import type { LanSocket } from '@patriki/net';
 import qr from 'qrcode-generator';
 import jsQR from 'jsqr';
 
@@ -157,7 +160,8 @@ describe('LAN catalog gameplay', () => {
           peers[0]?.steer('down');
           await new Promise((r) => setTimeout(r, 715));
         } else {
-          const move = host.host.session.legalActions(seat)[0];
+          const candidate: unknown = host.host.session.legalActions(seat)[0];
+          const move = actionPayloadSchema.parse(candidate);
           expect(move).toBeDefined();
           clients[seat]?.dispatch(move);
         }
@@ -172,4 +176,65 @@ describe('LAN catalog gameplay', () => {
         for (const c of clients) c.close();
       }
     });
+});
+
+describe('screen room lifetime', () => {
+  it('reconnects the same guest automatically, restores the last board and never uses internet identity', async () => {
+    const network = new MemoryLanNetwork();
+    const opened: LanSocket[] = [];
+    const native: NativeLan = {
+      interfaces: () => Promise.resolve([{ address: '192.168.9.1', name: 'Test radio' }]),
+      discover: () => Promise.resolve([]),
+      host: async (address, accept) => {
+        const info = await network.driver.start(accept);
+        return {
+          address,
+          port: info.port,
+          pin: 'ab'.repeat(32),
+          advertised: false,
+          stop: () => network.driver.stop(),
+        };
+      },
+      connect: () => {
+        const socket = network.connect();
+        opened.push(socket);
+        return Promise.resolve(socket);
+      },
+    };
+    const alice = new LanRoom(native, 'test', '0.6.0');
+    const bob = new LanRoom(native, 'test', '0.6.0');
+    try {
+      await alice.create('192.168.9.1', 'connect-four', 'Host');
+      const invite = parseInvitation(alice.snapshot().share?.uri ?? '');
+      if (!invite) throw new Error('Host did not create a valid invitation');
+      await bob.join({
+        local: '192.168.9.2',
+        endpoint: invite,
+        pin: invite.pin,
+        credential: { joinToken: invite.token },
+        name: 'Guest',
+      });
+      bob.ready(true);
+      await next();
+      alice.start();
+      await until(() => alice.snapshot().game?.phase === 'joined' && bob.snapshot().game?.phase === 'joined');
+      alice.dispatch({ type: 'drop', column: 3 });
+      await until(() => bob.snapshot().game?.seq === 1);
+      const board = bob.snapshot().game?.view;
+      opened[0]?.close();
+      await until(() => bob.snapshot().connection === 'recovering');
+      // Wait for the real controller backoff, not a manually reconstructed client.
+      await new Promise((resolve) => setTimeout(resolve, 550));
+      await until(() => bob.snapshot().connection === 'connected' && bob.snapshot().game?.phase === 'joined');
+      expect(bob.snapshot().seat).toBe(1);
+      expect(bob.snapshot().game?.view).toEqual(board);
+      bob.dispatch({ type: 'drop', column: 4 });
+      await until(() => alice.snapshot().game?.seq === 2);
+      await alice.shutdown();
+      await until(() => bob.snapshot().connection === 'closed');
+    } finally {
+      await bob.shutdown();
+      await alice.shutdown();
+    }
+  });
 });

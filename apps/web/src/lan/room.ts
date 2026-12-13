@@ -7,7 +7,14 @@ import {
   type SessionClientState,
 } from '@patriki/net';
 import { invitationText, type NativeLan, type LanBound, type LanEndpoint } from '@patriki/platform';
-import { TIMING, displayNameSchema, type LanDirection, type LanLobby, type Hello } from '@patriki/protocol';
+import {
+  TIMING,
+  displayNameSchema,
+  actionPayloadSchema,
+  type LanDirection,
+  type LanLobby,
+  type Hello,
+} from '@patriki/protocol';
 import { gameModules } from '../games/registry.generated';
 
 export const networkGames = gameModules.filter(
@@ -223,8 +230,11 @@ export class LanRoom {
   ready(value: boolean) {
     this.#guest?.ready(value);
   }
-  dispatch(action: Parameters<SessionClient<unknown>['dispatch']>[0]) {
-    if (this.#state.connection === 'connected') this.#client?.dispatch(action);
+  dispatch(action: unknown) {
+    if (this.#state.connection !== 'connected') return;
+    const checked = actionPayloadSchema.safeParse(action);
+    if (checked.success) this.#client?.dispatch(checked.data);
+    else this.#set({ issue: 'lan.rejected' });
   }
   steer(dir: LanDirection) {
     if (this.#authority) this.#authority.steer(0, dir);

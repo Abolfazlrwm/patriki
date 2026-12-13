@@ -114,6 +114,7 @@ export function App({
   else if (route.name === 'lan')
     content = platform.lan.native ? (
       <LanScreen
+        initialGame={route.gameId ?? 'connect-four'}
         native={platform.lan.native}
         os={platform.device.os}
         version={platform.device.appVersion}

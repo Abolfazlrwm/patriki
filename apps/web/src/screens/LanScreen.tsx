@@ -14,6 +14,7 @@ import { resultText } from './GameScreen';
 const field = 'mt-1 min-h-11 w-full rounded-ui border border-input bg-surface px-3';
 interface Props {
   native: NativeLan;
+  initialGame: string;
   os: OperatingSystem;
   version: string;
   t: Translate;
@@ -148,7 +149,9 @@ export function LanScreen(props: Props) {
   const [interfaces, setInterfaces] = useState<LanInterface[]>([]);
   const [local, setLocal] = useState('');
   const [name, setName] = useState('');
-  const [gameId, setGame] = useState('connect-four');
+  const [gameId, setGame] = useState(
+    networkGames.some((m) => m.metadata.id === props.initialGame) ? props.initialGame : 'connect-four',
+  );
   const [host, setHost] = useState('');
   const [port, setPort] = useState('');
   const [pair, setPair] = useState('');

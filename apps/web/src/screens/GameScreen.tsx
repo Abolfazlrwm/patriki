@@ -238,6 +238,15 @@ function LoadedGameScreen({ module, ...props }: GameScreenProps & { readonly mod
           >
             {t('game.start')}
           </Button>
+          {metadata.modes.lan && availability.lan && (
+            <a
+              href={hrefOf({ name: 'lan', gameId: metadata.id })}
+              data-testid="play-lan"
+              className="inline-flex min-h-12 items-center rounded-ui border border-input px-6 text-lg font-semibold hover:bg-surface-raised"
+            >
+              {t('lan.create')}
+            </a>
+          )}
           {onlineHere && (
             <a
               href={hrefOf({ name: 'online', gameId: metadata.id })}

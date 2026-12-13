@@ -47,7 +47,8 @@ public final class LanPlugin extends Plugin {
     @PermissionCallback
     private void localNetworkPermission(PluginCall call) {
         if (getPermissionState("lan") != PermissionState.GRANTED) { call.reject("lan.permission"); return; }
-        dispatch(call);
+        // Re-check the bundled origin when returning from a permission prompt.
+        request(call);
     }
 
     private synchronized void acquireMulticast() {
@@ -72,7 +73,14 @@ public final class LanPlugin extends Plugin {
                 try {
                     if (destroyed) { call.reject("lan.closed"); return; }
                     if (!loaded) { System.loadLibrary("patriki_lan"); loaded = true; }
-                    if (op.equals("host") || op.equals("browse")) acquireMulticast();
+                    if (op.equals("host") || op.equals("browse")) {
+                        try { acquireMulticast(); }
+                        catch (SecurityException | UnsupportedOperationException unavailable) {
+                            // A multicast policy must not take down manual TCP admission.
+                            releaseMulticast();
+                            if (op.equals("browse")) { call.reject("lan.discovery"); return; }
+                        }
+                    }
                     JSObject reply = new JSObject(exchange(command.toString()));
                     if (destroyed) { shutdown(); call.reject("lan.closed"); return; }
                     if (reply.has("error")) { call.reject(reply.optString("error")); return; }

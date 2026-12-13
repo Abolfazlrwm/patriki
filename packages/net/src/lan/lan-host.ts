@@ -491,6 +491,10 @@ export class LanHostAuthority<C, S, A, V, E extends GameEvent> {
         this.#action(state.peer.id, message.d.actionId, message.d);
         return;
       case 'session.resync':
+        if (message.d.sessionId !== this.sessionId) {
+          this.#sendTo(state, { t: 'error', d: { code: ERROR_CODES.sessionNotFound, retryable: false } });
+          return;
+        }
         this.#deliver(this.host.handleResync(state.peer.id, message.d.lastSeq));
         return;
     }
