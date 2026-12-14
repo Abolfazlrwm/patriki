@@ -133,6 +133,50 @@ test('real Web Audio starts after a gesture, switches loops once and stops on ga
   await expect(doc).not.toHaveAttribute('data-overlap');
 });
 
+test('both themes keep status text readable on all three surfaces and on filled buttons', async ({
+  page,
+}) => {
+  await page.goto('/#/settings');
+  for (const theme of ['Light', 'Dark']) {
+    await page.getByRole('radio', { name: theme, exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
+    const measurements = await page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      const luminance = (role: string) => {
+        const hex = style.getPropertyValue(`--${role}`).trim();
+        if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`Missing sRGB token: ${role}`);
+        const channel = (offset: number) => {
+          const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+      };
+      const ratios: Record<string, number> = {};
+      function measure(fg: string, bg: string) {
+        const a = luminance(fg);
+        const b = luminance(bg);
+        ratios[`${fg}/${bg}`] = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      }
+      for (const bg of ['background', 'surface', 'surface-raised']) {
+        for (const fg of [
+          'foreground',
+          'muted-foreground',
+          'primary',
+          'warning',
+          'info',
+          'destructive',
+          'success',
+        ])
+          measure(fg, bg);
+      }
+      for (const fill of ['primary', 'destructive', 'accent']) measure(`${fill}-foreground`, fill);
+      return ratios;
+    });
+    for (const [pair, value] of Object.entries(measurements))
+      expect(value, `${theme}: ${pair}`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 test('Persian compact picker remains visible, restores focus, displays all local art and does not advance the board', async ({
   page,
 }) => {
