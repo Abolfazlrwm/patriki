@@ -143,7 +143,12 @@ test('both themes keep status text readable on all three surfaces and on filled 
     const measurements = await page.evaluate(() => {
       const style = getComputedStyle(document.documentElement);
       const luminance = (role: string) => {
-        const hex = style.getPropertyValue(`--${role}`).trim();
+        // CSS minification shortens e.g. #ffffff to #fff. Resolve the actual sRGB
+        // channels in either spelling; missing, invalid and translucent values still fail.
+        const value = style.getPropertyValue(`--${role}`).trim();
+        const hex = /^#[0-9a-f]{3}$/i.test(value)
+          ? '#' + Array.from(value.slice(1), (digit) => digit.repeat(2)).join('')
+          : value;
         if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`Missing sRGB token: ${role}`);
         const channel = (offset: number) => {
           const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;

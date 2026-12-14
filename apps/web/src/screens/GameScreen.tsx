@@ -335,17 +335,29 @@ export function resultText(
 }
 
 /** The game's own explanation of the result (for example "Gammon!"), when it has one. */
-export function reasonText(state: SessionClientState<unknown>, t: Translate, gameId: string): string | null {
-  const key = state.result?.reasonKey;
+export function reasonText(
+  state: SessionClientState<unknown>,
+  t: Translate,
+  gameId: string,
+  nameOf: (seat: number) => string,
+): string | null {
+  const result = state.result;
+  if (!result) return null;
+  const key = result.reasonKey;
   if (state.players.length === 1) {
     const score = state.result?.stats?.['score'];
     return typeof score === 'number' ? t('game.result.score', { score }) : null;
   }
-  if (!key?.startsWith(`${gameId}.`)) return null;
-  // Numeric result details (for example a final score) are available to the message.
-  const details: Record<string, number> = {};
-  for (const [name, value] of Object.entries(state.result?.stats ?? {})) {
+  if (!key.startsWith(`${gameId}.`)) return null;
+  const details: Record<string, string | number> = {};
+  for (const [name, value] of Object.entries(result.stats ?? {})) {
     if (typeof value === 'number') details[name] = value;
+  }
+  // A finished board has no active seat. Name only the winner(s) from the
+  // authority's placements, using the same labels as the result headline.
+  if (result.outcome === 'decisive') {
+    const winners = result.placements.filter((p) => p.rank === 1);
+    if (winners.length) details['player'] = winners.map((p) => nameOf(p.seat)).join(t('game.list.separator'));
   }
   return t(key, details);
 }
@@ -471,6 +483,7 @@ function PlayScreen({
     shown.pendingActionId === null &&
     (!seatViews || (viewSeat !== null && shown.activeSeats.includes(viewSeat)));
   const actingSeat = seatViews ? (viewSeat ?? undefined) : undefined;
+  const detail = finished ? reasonText(state, t, metadata.id, nameOf) : null;
   const Board = renderer.Component;
   const twoPlayers = players.length === 2;
 
@@ -542,9 +555,7 @@ function PlayScreen({
           <Card className="match-result space-y-3 border-primary">
             <OutcomeHeading state={state} seat={setup.mode === 'ai' ? 0 : null} title={status} t={t} />
             <QuickBar t={t} />
-            {reasonText(state, t, metadata.id) && (
-              <p className="text-muted-foreground">{reasonText(state, t, metadata.id)}</p>
-            )}
+            {detail && <p className="text-muted-foreground">{detail}</p>}
             <div className="flex flex-wrap gap-3">
               <Button data-testid="play-again" onClick={() => setGameKey((key) => key + 1)}>
                 {t('game.playAgain')}

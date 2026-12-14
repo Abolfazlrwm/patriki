@@ -936,6 +936,7 @@ function LoadedOnlineGame({
   );
   const nameOf = (seat: number) => state.players.find((player) => player.seat === seat)?.displayName ?? '';
   const active = state.status === 'active';
+  const detail = !active ? reasonText(state, t, metadata.id, nameOf) : null;
   const yourTurn = active && you !== null && state.activeSeats.includes(you);
   const Board = game.renderer.Component;
   const headline = active
@@ -1015,9 +1016,7 @@ function LoadedOnlineGame({
         <Card className="match-result space-y-3 border-primary" data-testid="result-panel">
           <OutcomeHeading state={state} seat={you} title={headline} t={t} />
           <QuickBar t={t} />
-          {reasonText(state, t, metadata.id) && (
-            <p className="text-muted-foreground">{reasonText(state, t, metadata.id)}</p>
-          )}
+          {detail && <p className="text-muted-foreground">{detail}</p>}
           <p className="text-sm text-muted-foreground">
             {t(state.verified ? 'online.result.verified' : 'online.result.unverified')}
           </p>

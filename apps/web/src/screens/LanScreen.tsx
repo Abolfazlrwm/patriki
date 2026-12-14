@@ -13,7 +13,7 @@ import { LanRoom, errorCode, networkGames, type RoomView } from '../lan/room';
 import type { Translate } from '../translate';
 import { useGameModule } from '../games/useGameModule';
 import type { GameModule } from '@patriki/game-sdk/react';
-import { resultText } from './GameScreen';
+import { resultText, reasonText } from './GameScreen';
 
 const field = 'mt-1 min-h-11 w-full rounded-ui border border-input bg-surface px-3';
 interface Props {
@@ -152,6 +152,7 @@ function BoardView({
     state.lobby?.members.every((m) => m.connected) &&
     snapshot.phase === 'joined';
   const name = (seat: number) => snapshot.players.find((p) => p.seat === seat)?.displayName ?? '';
+  const detail = snapshot.status !== 'active' ? reasonText(snapshot, t, module.metadata.id, name) : null;
   const mayAct = Boolean(
     live &&
     snapshot.status === 'active' &&
@@ -200,6 +201,7 @@ function BoardView({
             title={resultText(snapshot, t, name, snapshot.yourSeat)}
             t={t}
           />
+          {detail && <p className="text-muted-foreground">{detail}</p>}
           <p>{t('lan.unranked')}</p>
         </Card>
       )}

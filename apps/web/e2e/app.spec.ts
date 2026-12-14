@@ -49,6 +49,11 @@ test.describe('connect-four (English)', () => {
     for (const column of [4, 5, 4, 5, 4, 5, 4]) await drop(page, column);
     await expect(page.getByTestId('game-status')).toHaveText('Player 1 wins!');
     await expect(page.getByTestId('disc-3-3')).toHaveAttribute('data-seat', '0');
+    const result = page.getByTestId('result-panel');
+    await expect(result).toContainText('Player 1 lined up four in a row!');
+    await page.getByRole('button', { name: 'فارسی', exact: true }).click();
+    await expect(result).toContainText('بازیکن ۱ چهار مهره را در یک ردیف چید!');
+    await expect(result).not.toContainText('{player}');
   });
 
   test('can be played with the keyboard', async ({ page }) => {
