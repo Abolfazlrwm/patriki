@@ -33,6 +33,8 @@ OFFICIAL_RELEASE: v0.7.0
 - The replacement checks RPM metadata, package digests and the declared executable SHA-256, extracts with `bsdtar`, then requires x86-64 ELF headers and the same build ID in all three Linux payloads. On `ad9da088146062ad427e69f8fba2d9fd97c412ef` the [Linux job](https://github.com/Abolfazlrwm/patriki/actions/runs/49334502608/job/151812675690) passed with build ID `2a20751f42a089c364c4313443983414c089e6a5`. [Workspace and browser](https://github.com/Abolfazlrwm/patriki/actions/runs/49334502180), [desktop](https://github.com/Abolfazlrwm/patriki/actions/runs/49334502608) and [Android](https://github.com/Abolfazlrwm/patriki/actions/runs/49334502048) passed all 13 checks on this software tip, including 475 workspace and 44 browser tests. These were before the base change; the new base requires its own fresh checks.
 - The manifest verifier accepted a control set of seven files and rejected an extra file, changed byte, altered manifest and missing file. This is a verifier regression check, not evidence that a release has been uploaded.
 
+- After changing the PR base, [Playwright setup](https://github.com/Abolfazlrwm/patriki/actions/runs/49339453116/job/151830308126) on `1ce6e3c641696f7e2d8b3f6ec200b26619ba5e87` failed before checkout: the runner could not bind Redis on host port 56418. No browser test passed in that job. CI now requests runner-assigned loopback ports for each PostgreSQL and Redis container. Health checks, disposable database names, mandatory services and all test assertions remain in effect. This change does not affect operator or local development ports.
+
 ## Stabilization against the qualification findings
 
 | Area | Change and evidence |
