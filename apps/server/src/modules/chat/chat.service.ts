@@ -1,4 +1,5 @@
 import { Injectable, type OnModuleDestroy, type OnModuleInit, Logger } from '@nestjs/common';
+import { encodeExpression, parseExpression } from '@patriki/protocol';
 import { ApiError } from '../../common/errors.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -10,6 +11,15 @@ const page = 50;
 /** Chat history shares the 30-day notification retention window. */
 const retention = 30 * 86_400_000;
 const notFound = () => new ApiError(404, 'social.not-found');
+
+// Reactions form a set: one per sender, expression, original message and conversation.
+// Ordinary text and standalone expressions are still append-only, including intentional repeats.
+function reactionOf(body: string) {
+  const parsed = parseExpression(body);
+  if (!parsed?.target) return null;
+  const target = parsed.target.toLowerCase();
+  return { target, canonical: encodeExpression(parsed.id, target) };
+}
 
 interface DirectRow {
   readonly peer_id: string;
@@ -58,7 +68,23 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
       // Serialize against friendship changes and blocks, exactly like the social module.
       await tx.$queryRaw`SELECT id FROM users WHERE id IN (${id}::uuid, ${peer}::uuid) ORDER BY id FOR UPDATE`;
       if (!(await this.acceptedEdge(tx, id, peer))) throw notFound();
-      return tx.directMessage.create({ data: { senderId: id, recipientId: peer, body } });
+      const reaction = reactionOf(body);
+      const pair = { senderId: id, recipientId: peer };
+      if (reaction) {
+        // Take the same existing row locks on every server *before* membership and lookup.
+        const original = await tx.directMessage.findFirst({
+          where: { id: reaction.target, OR: [pair, { senderId: peer, recipientId: id }] },
+          select: { body: true },
+        });
+        if (!original || reactionOf(original.body)) throw notFound();
+        const existing = await tx.directMessage.findFirst({
+          where: { ...pair, body: reaction.canonical },
+          select: { id: true, createdAt: true },
+          orderBy: { id: 'asc' },
+        });
+        if (existing) return existing;
+      }
+      return tx.directMessage.create({ data: { ...pair, body: reaction?.canonical ?? body } });
     });
     return { id: message.id, createdAt: message.createdAt };
   }
@@ -150,7 +176,22 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
         }))
       )
         throw new ApiError(403, 'forbidden');
-      return tx.roomMessage.create({ data: { roomId, senderId: id, body } });
+      const reaction = reactionOf(body);
+      if (reaction) {
+        // The room row above serializes this decision with other writers, kicks and closures.
+        const original = await tx.roomMessage.findFirst({
+          where: { id: reaction.target, roomId },
+          select: { body: true },
+        });
+        if (!original || reactionOf(original.body)) throw notFound();
+        const existing = await tx.roomMessage.findFirst({
+          where: { roomId, senderId: id, body: reaction.canonical },
+          select: { id: true, createdAt: true },
+          orderBy: { id: 'asc' },
+        });
+        if (existing) return existing;
+      }
+      return tx.roomMessage.create({ data: { roomId, senderId: id, body: reaction?.canonical ?? body } });
     });
     return { id: message.id, createdAt: message.createdAt };
   }

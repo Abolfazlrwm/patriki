@@ -1,18 +1,20 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { encodeExpression } from '@patriki/protocol';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { api, guest, integration, resetDatabase, startServer, type RunningServer } from './helpers.js';
 
 const headers = { 'x-patriki-client': 'web' };
 
 describe.skipIf(!integration)('Chat API: HTTP + PostgreSQL + Redis', () => {
   let server: RunningServer;
-  beforeAll(async () => {
+  // Isolate the registration quota between examples; keep all limits active within each test.
+  beforeEach(async () => {
+    await resetDatabase();
     server = await startServer({ AUTH_TEST_PASSWORD_MIN: '15', AUTH_JWT_SECRET: randomUUID() });
   });
-  afterAll(async () => {
+  afterEach(async () => {
     await server.close();
   });
-  beforeEach(resetDatabase);
 
   async function account(handle: string) {
     const credentials = { email: `${randomUUID()}@example.invalid`, password: 'Long chat test phrase' };
@@ -103,6 +105,76 @@ describe.skipIf(!integration)('Chat API: HTTP + PostgreSQL + Redis', () => {
     expect((await send(b.token, a.userId, 'still blocked')).status).toBe(404);
     expect((await history(a.token, b.userId)).status).toBe(404);
     expect((await conversations(b.token)).body).toEqual([]);
+  });
+
+  it('stores each direct reaction once across concurrent retries, without collapsing unrelated messages', async () => {
+    const [alice, bob] = await friends();
+    const hello = encodeExpression('s.hello');
+    const first = await send(alice.token, bob.userId, hello);
+    const next = await send(alice.token, bob.userId, hello);
+    expect(first.body.id).not.toBe(next.body.id);
+    const target = first.body.id;
+    const heart = encodeExpression('e.heart', target);
+    const retries = await Promise.all(Array.from({ length: 5 }, () => send(bob.token, alice.userId, heart)));
+    expect(retries.every((r) => r.status === 201)).toBe(true);
+    expect(new Set(retries.map((r) => r.body.id)).size).toBe(1);
+    const original = retries[0]?.body;
+    expect(original).toBeDefined();
+    await api(server.url, `/chat/direct/${bob.userId}/read`, { method: 'POST', token: alice.token });
+    const repeated = await send(bob.token, alice.userId, encodeExpression('e.heart', target.toUpperCase()));
+    expect(repeated.body).toEqual(original);
+    expect((await conversations(alice.token)).body[0]?.unread).toBe(0);
+    expect((await send(alice.token, bob.userId, heart)).status).toBe(201);
+    expect((await send(bob.token, alice.userId, encodeExpression('e.clap', target))).status).toBe(201);
+    expect((await send(bob.token, alice.userId, encodeExpression('e.heart', next.body.id))).status).toBe(201);
+    const feed = await history(alice.token, bob.userId);
+    expect(feed.body).toHaveLength(6);
+    expect(feed.body.filter((m) => m.body === heart && m.senderId === bob.userId)).toHaveLength(1);
+    expect((await send(bob.token, alice.userId, encodeExpression('s.bravo', randomUUID()))).status).toBe(404);
+    expect((await send(bob.token, alice.userId, encodeExpression('e.clap', repeated.body.id))).status).toBe(
+      404,
+    );
+    await api(server.url, '/social/friends', {
+      token: alice.token,
+      body: { peer: bob.userId, action: 'block' },
+    });
+    expect((await send(bob.token, alice.userId, heart)).status).toBe(404);
+  });
+
+  it('serializes linked room stickers and checks membership, room, target and closure before reuse', async () => {
+    const [a, b] = await friends();
+    const outside = await account('Outside');
+    const direct = await send(a.token, b.userId, 'Private');
+    const created = await api<{ roomId: string; code: string }>(server.url, '/rooms', {
+      token: a.token,
+      body: { gameId: 'connect-four', manualStart: true },
+    });
+    const route = `/chat/room/${created.body.roomId}`;
+    const post = (token: string, body: string) =>
+      api<{ id: string; createdAt: string }>(server.url, route, { token, body: { body } });
+    expect(
+      (await api(server.url, '/rooms/join', { token: b.token, body: { code: created.body.code } })).status,
+    ).toBe(200);
+    expect((await post(a.token, encodeExpression('s.hello', direct.body.id))).status).toBe(404);
+    const plain = await post(a.token, 'Ready');
+    const linked = encodeExpression('s.well-played', plain.body.id);
+    expect((await post(outside.token, linked)).status).toBe(403);
+    const batch = await Promise.all(Array.from({ length: 5 }, () => post(b.token, linked)));
+    expect(batch.every((m) => m.status === 201)).toBe(true);
+    expect(new Set(batch.map((m) => m.body.id)).size).toBe(1);
+    expect((await post(b.token, linked)).body).toEqual(batch[0]?.body);
+    expect((await post(a.token, linked)).status).toBe(201);
+    const standalone = encodeExpression('s.well-played');
+    const one = await post(b.token, standalone);
+    const two = await post(b.token, standalone);
+    expect(one.body.id).not.toBe(two.body.id);
+    const feed = await api<{ body: string }[]>(server.url, route, { token: a.token });
+    expect(feed.body).toHaveLength(5);
+    const leave = `/rooms/${created.body.roomId}/leave`;
+    await api(server.url, leave, { token: b.token, body: {} });
+    expect((await post(b.token, linked)).status).toBe(403);
+    await api(server.url, leave, { token: a.token, body: {} });
+    expect((await post(a.token, linked)).status).toBe(404);
   });
 
   it('rate-limits direct messages per account', async () => {
