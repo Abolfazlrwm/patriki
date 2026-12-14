@@ -146,28 +146,42 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export LC_ALL=C
+          trap 'echo "::error::Linux package verification failed at line $LINENO: $BASH_COMMAND"' ERR
           version=$(node -p "require('./package.json').version")
           packages="$RUNNER_TEMP/patriki-native-release"
+          deb_file="$packages/patriki_${version}_amd64.deb"
           rpm_file="$packages/patriki-${version}-1.x86_64.rpm"
-          test "$(rpm -qp --qf '%{VERSION}-%{RELEASE}.%{ARCH}' "$rpm_file")" = "$version-1.x86_64"
-          inspect="$RUNNER_TEMP/linux-verification"
-          mkdir "$inspect"
+          image="$packages/patriki_${version}_amd64.AppImage"
+          deb_fields=$(dpkg-deb -f "$deb_file" Version Architecture)
+          printf 'Debian: %s\n' "$deb_fields"
+          test "$(dpkg-deb -f "$deb_file" Version)" = "$version"
+          test "$(dpkg-deb -f "$deb_file" Architecture)" = amd64
+          rpm_fields=$(rpm --query --package --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}\n' "$rpm_file")
+          printf 'RPM: %q (expected %s-1.x86_64)\n' "$rpm_fields" "$version"
+          test "$rpm_fields" = "${version}-1.x86_64"
+          inspect=$(mktemp -d "$RUNNER_TEMP/patriki-linux-check.XXXXXXXX")
           cd "$inspect"
-          dpkg-deb -x "$packages/patriki_${version}_amd64.deb" deb
+          dpkg-deb -x "$deb_file" deb
           mkdir rpm
           (cd rpm && rpm2cpio "$rpm_file" | cpio -id --quiet --no-absolute-filenames)
-          image="$packages/patriki_${version}_amd64.AppImage"
           "$image" --appimage-extract 'usr/bin/patriki-desktop'
           for folder in deb rpm squashfs-root; do
             exe="$folder/usr/bin/patriki-desktop"
-            test -f "$exe" && test -x "$exe"
+            echo "Checking $exe"
+            test -f "$exe"
+            test -x "$exe"
             test ! -L "$exe"
-            file "$exe" | grep -F 'ELF 64-bit' | grep -F 'x86-64'
+            file "$exe"
+            # Verify ELF fields rather than relying on distribution-specific libmagic prose.
+            header=$(readelf -h "$exe")
+            grep -E 'Class: +ELF64$' <<< "$header"
+            grep -E 'Machine: +Advanced Micro Devices X86-64$' <<< "$header"
             id=$(readelf -n "$exe" | awk '/Build ID:/{print $3}')
+            echo "$folder: $id"
             [[ "$id" =~ ^[0-9a-f]+$ ]]
             if [[ "$folder" == deb ]]; then reference="$id"; fi
             test "$id" = "$reference"
-            echo "$folder: $id"
           done
       - name: Install the Debian package and play a complete match in its native WebView
         if: runner.os == 'Linux'
