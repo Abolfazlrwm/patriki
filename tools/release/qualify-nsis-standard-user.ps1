@@ -4,7 +4,7 @@
 [CmdletBinding()]
 param(
   [switch]$Upgrade, [switch]$Worker, [switch]$MsiProfile,
-  [ValidateSet('0.3.1','0.5.0')][string]$OldVersion = '0.3.1',
+  [ValidateSet('0.3.1','0.5.0','0.7.0')][string]$OldVersion = '0.3.1',
   [ValidateSet('before','after')][string]$Probe
 )
 $ErrorActionPreference = 'Stop'
@@ -68,6 +68,7 @@ if ($Worker) {
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or !$isAdmin) {
   throw 'Account provisioning is restricted to an already elevated, ephemeral GitHub-hosted Windows job. No self-elevation is supported.'
 }
+$baselines = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'windows-upgrade-baselines.psd1')
 $root = (Resolve-Path .).Path
 if ($root -ne (Resolve-Path -LiteralPath $env:GITHUB_WORKSPACE).Path) { throw 'Not in the expected checkout.' }
 $version = (Get-Content -Raw -LiteralPath 'apps/desktop/src-tauri/tauri.conf.json' | ConvertFrom-Json).version
@@ -110,9 +111,7 @@ try {
   if ((Get-FileHash $setup).Hash -ne (Get-FileHash (Join-Path $fixture 'new.exe')).Hash) { throw 'NSIS copy differs from build.' }
   if ($Upgrade) {
     $old = (Resolve-Path "release/$OldVersion/patriki_${OldVersion}_x64-setup.exe").Path
-    $expected = if ($OldVersion -eq '0.5.0') {
-      '93cc200e62ab2d823bf2ec46ae0cb6e6922237f7abbc10f368ce84000332ff96'
-    } else { '934bbc7f724022728fdc886d5a96a910c97f15175d6e009ce08298242173b9e7' }
+    $expected = $baselines[$OldVersion]['x64-setup.exe']
     Copy-Item -LiteralPath $old -Destination (Join-Path $fixture 'old.exe')
     if ((Get-FileHash (Join-Path $fixture 'old.exe')).Hash -ne $expected) { throw "Unexpected $OldVersion installer." }
   }
@@ -192,7 +191,7 @@ process.stdout.write(JSON.stringify(items));
   if (!$MsiProfile) {
     Invoke-Checks ''
   } else {
-    if ($Upgrade -or $OldVersion -ne '0.5.0') { throw 'Invalid MSI profile test parameters.' }
+    if ($Upgrade -or $OldVersion -notin @('0.5.0','0.7.0')) { throw 'Invalid MSI profile test parameters.' }
     # Only this hosted controller ever installs an MSI. All input paths are in the original checkout,
     # never in the standard user's scratch directory. Do not run over another install.
     if ((Test-Path "$env:ProgramFiles/patriki") -or
@@ -201,8 +200,8 @@ process.stdout.write(JSON.stringify(items));
     }
     $oldMsi = (Resolve-Path "release/$OldVersion/patriki_${OldVersion}_x64_en-US.msi").Path
     $newMsi = (Resolve-Path "apps/desktop/src-tauri/target/release/bundle/msi/patriki_${version}_x64_en-US.msi").Path
-    if ((Get-FileHash $oldMsi).Hash -ne '8b4917c02bb23a1dcce0eb254129414b454389b85f94f4442ca7d41ec45c5f20') {
-      throw 'Unexpected 0.5.0 MSI.'
+    if ((Get-FileHash $oldMsi).Hash -ne $baselines[$OldVersion]['x64_en-US.msi']) {
+      throw "Unexpected $OldVersion MSI."
     }
     function Invoke-MachineMsi([string]$verb, [string]$file) {
       $p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList "$verb `"$file`" /qn /norestart"
@@ -220,7 +219,7 @@ process.stdout.write(JSON.stringify(items));
       if ($installed) { Invoke-MachineMsi '/x' $installed }
     }
     if (Test-Path "$env:ProgramFiles/patriki/patriki-desktop.exe") { throw 'MSI was not removed.' }
-    Write-Host 'PASS 0.5.0 MSI upgrade and uninstall with standard-user WebView data'
+    Write-Host "PASS $OldVersion MSI upgrade and uninstall with standard-user WebView data"
   }
 
 } finally {

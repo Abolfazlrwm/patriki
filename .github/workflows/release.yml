@@ -171,7 +171,7 @@ jobs:
       - name: Verify the fresh NSIS install, launch, offline library, reinstall and uninstall
         shell: powershell
         run: ./tools/release/qualify-nsis-standard-user.ps1
-      - name: Qualify installers and profile upgrades from 0.3.1 and 0.5.0
+      - name: Qualify installers and profile upgrades from 0.3.1, 0.5.0 and 0.7.0
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
