@@ -108,7 +108,7 @@ jobs:
         working-directory: apps/server
         run: pnpm exec prisma validate
       - name: Previous release tag (the upgrade starts from its migrations)
-        run: git fetch --no-tags --depth=1 origin refs/tags/v0.3.0:refs/tags/v0.3.0 refs/tags/v0.3.1:refs/tags/v0.3.1
+        run: git fetch --no-tags --depth=1 origin refs/tags/v0.3.0:refs/tags/v0.3.0 refs/tags/v0.3.1:refs/tags/v0.3.1 refs/tags/v0.5.0:refs/tags/v0.5.0
       - name: Fresh install and upgrade from v0.3.0 keep records and match the schema
         working-directory: apps/server
         env:
@@ -116,6 +116,7 @@ jobs:
         run: |
           pnpm run db:check-migrations --from v0.3.0
           pnpm run db:check-migrations --from v0.3.1
+          pnpm run db:check-migrations --from v0.5.0
 
   self-host:
     name: Self-host images, database roles and readiness

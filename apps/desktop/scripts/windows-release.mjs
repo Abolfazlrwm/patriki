@@ -397,6 +397,11 @@ async function upgradeBefore() {
   if (oldHasProgress) {
     if ((await page.locator('html').getAttribute('lang')) !== 'en')
       await page.getByRole('button', { name: 'English' }).click();
+    if (oldVersion === '0.5.0') {
+      await goto(page, '/settings');
+      await page.getByRole('radio', { name: 'Dark', exact: true }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    }
     await goto(page, '/games');
     await page.getByTestId('favorite-hex').click();
     await expect(page.getByTestId('favorite-hex')).toHaveAttribute('aria-pressed', 'true');
@@ -434,10 +439,32 @@ async function upgradeAfter() {
   }
   await goto(page, '/games');
   await expect(page.locator('[data-testid^="game-card-"]')).toHaveCount(30);
+  if (oldVersion === '0.5.0') {
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.getByRole('button', { name: 'English', exact: true }).click();
+    await goto(page, '/settings');
+    await expect(page.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked();
+    const mute = page.getByLabel('Mute all audio', { exact: true });
+    await expect(mute).not.toBeChecked();
+    await mute.check();
+    await page.getByTestId('nav-lan').click();
+    await expect(page.getByRole('button', { name: 'Create LAN room', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'فارسی', exact: true }).click();
+    await goto(page, '/games');
+    check('0.5.0 dark mode preserved, new LAN entry and audio preferences available');
+  }
   await page.getByTestId('favorite-go').click();
   await expect(page.getByTestId('favorite-go')).toHaveAttribute('aria-pressed', 'true');
   await stop();
   const again = await launch(true, true);
+  if (oldVersion === '0.5.0') {
+    await expect(again.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await again.getByRole('button', { name: 'English', exact: true }).click();
+    await goto(again, '/settings');
+    await expect(again.getByLabel('Mute all audio', { exact: true })).toBeChecked();
+    await again.getByRole('button', { name: 'فارسی', exact: true }).click();
+    check('new mute preference persisted through WebView restart');
+  }
   await goto(again, '/games');
   await expect(again.getByTestId('favorite-go')).toHaveAttribute('aria-pressed', 'true');
   await goto(again, '/play/go');
