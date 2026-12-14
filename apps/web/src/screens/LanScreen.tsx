@@ -230,6 +230,9 @@ export function LanScreen(props: Props) {
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const [checking, setChecking] = useState(os !== 'android');
+  const android = os === 'android';
+  const needsExplanation = android && refresh === 0;
   useEffect(
     () => () => {
       void room.shutdown();
@@ -237,23 +240,37 @@ export function LanScreen(props: Props) {
     [room],
   );
   useEffect(() => {
+    // On Android 17+ this call can show the OS permission prompt. Explain why first.
+    if (needsExplanation) return;
     let active = true;
     void native.interfaces().then(
       (items) => {
         if (active) {
+          setChecking(false);
           setInterfaces(items);
           setLocal((current) => items.find((i) => i.address === current)?.address ?? items[0]?.address ?? '');
           setIssue(items.length ? null : 'lan.interface');
         }
       },
       (err) => {
-        if (active) setIssue(errorCode(err));
+        if (!active) return;
+        setChecking(false);
+        setInterfaces([]);
+        setLocal('');
+        setIssue(errorCode(err));
       },
     );
     return () => {
       active = false;
     };
-  }, [native, refresh]);
+  }, [native, needsExplanation, refresh]);
+  const cannotConnect = !local || busy || checking;
+  const selectPhoto = (file: File | undefined) => {
+    if (!file) return;
+    void run(async () => {
+      await joinInvite(await readPhoto(file));
+    });
+  };
   const run = async (work: () => Promise<void>) => {
     setIssue(null);
     setBusy(true);
@@ -342,10 +359,21 @@ export function LanScreen(props: Props) {
         <p>{t(`lan.hotspot.${os === 'unknown' ? 'other' : os}`)}</p>
         <p>{t('lan.troubleshoot')}</p>
       </details>
+      {android && state.role === 'none' && (
+        <p id="lan-android-access" className="text-sm text-muted-foreground">
+          {t('lan.androidAccess')}
+        </p>
+      )}
       {problem && (
         <p role="alert" className="text-destructive">
           {t(
-            problem === 'join.rejected' ? 'lan.denied' : problem.startsWith('lan.') ? problem : 'lan.connect',
+            android && problem === 'lan.permission'
+              ? 'lan.androidDenied'
+              : problem === 'join.rejected'
+                ? 'lan.denied'
+                : problem.startsWith('lan.')
+                  ? problem
+                  : 'lan.connect',
           )}
         </p>
       )}
@@ -382,8 +410,20 @@ export function LanScreen(props: Props) {
                 ))}
               </select>
             </label>
-            <Button variant="ghost" onClick={() => setRefresh((v) => v + 1)}>
-              {t('lan.refreshInterfaces')}
+            <Button
+              variant={needsExplanation ? 'primary' : 'ghost'}
+              aria-describedby={android ? 'lan-android-access' : undefined}
+              disabled={checking || busy}
+              onClick={() => {
+                setFound(null);
+                setIssue(null);
+                setChecking(true);
+                setRefresh((v) => v + 1);
+              }}
+            >
+              {t(
+                checking ? 'status.loading' : needsExplanation ? 'lan.androidCheck' : 'lan.refreshInterfaces',
+              )}
             </Button>
           </Card>
           <div className="grid gap-4 md:grid-cols-2">
@@ -391,7 +431,7 @@ export function LanScreen(props: Props) {
               <h2 className="font-bold">{t('lan.create')}</h2>
               {gamePicker(gameId, setGame)}
               <Button
-                disabled={!local || busy}
+                disabled={cannotConnect}
                 onClick={() =>
                   void run(async () => {
                     const nick = identity();
@@ -406,7 +446,7 @@ export function LanScreen(props: Props) {
               <h2 className="font-bold">{t('lan.joinTitle')}</h2>
               <Button
                 variant="secondary"
-                disabled={!local || busy}
+                disabled={cannotConnect}
                 onClick={() =>
                   void run(async () => {
                     setFound(await native.discover(local));
@@ -463,23 +503,40 @@ export function LanScreen(props: Props) {
                   onChange={(e) => setPair(e.target.value)}
                 />
               </label>
-              <Button disabled={!local || busy} onClick={() => void run(joinManual)}>
+              <Button disabled={cannotConnect} onClick={() => void run(joinManual)}>
                 {t('lan.joinManual')}
               </Button>
+              {android && (
+                <>
+                  <p id="lan-photo-help" className="text-sm text-muted-foreground">
+                    {t('lan.photoHelp')}
+                  </p>
+                  <label className="block">
+                    {t('lan.camera')}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      aria-describedby="lan-photo-help"
+                      disabled={cannotConnect}
+                      onChange={(event) => {
+                        selectPhoto(event.target.files?.[0]);
+                        event.target.value = '';
+                      }}
+                    />
+                  </label>
+                </>
+              )}
               <label className="block">
-                {t('lan.qrPhoto')}
+                {t(android ? 'lan.savedQr' : 'lan.qrPhoto')}
                 <input
                   type="file"
                   accept="image/*"
-                  capture="environment"
-                  disabled={!local || busy}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (file)
-                      void run(async () => {
-                        await joinInvite(await readPhoto(file));
-                      });
+                  aria-describedby={android ? 'lan-photo-help' : undefined}
+                  disabled={cannotConnect}
+                  onChange={(event) => {
+                    selectPhoto(event.target.files?.[0]);
+                    event.target.value = '';
                   }}
                 />
               </label>
@@ -497,7 +554,7 @@ export function LanScreen(props: Props) {
               </label>
               <Button
                 variant="secondary"
-                disabled={!local || busy}
+                disabled={cannotConnect}
                 onClick={() => void run(() => joinInvite(parseInvitation(paste.trim())))}
               >
                 {t('lan.joinInvite')}
