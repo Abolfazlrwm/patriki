@@ -79,7 +79,7 @@ export function BattleshipBoard({
   };
 
   const ownGrid = (
-    <section className="space-y-2">
+    <section data-motion="battleship-own" className="space-y-2">
       <h2 className="font-bold">{t('battleship.own.title')}</h2>
       <GridBoard
         rows={SIZE}
@@ -112,7 +112,7 @@ export function BattleshipBoard({
   if (view.phase === 'placement') {
     const locked = view.ready[me];
     return (
-      <div className="mx-auto w-full max-w-md space-y-3">
+      <div ref={motion} data-game-surface="battleship" className="mx-auto w-full max-w-md space-y-3">
         {ownGrid}
         {locked ? (
           <p role="status">{t('battleship.waiting')}</p>

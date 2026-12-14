@@ -205,6 +205,8 @@ test('Persian compact picker remains visible, restores focus, displays all local
   await quick.click();
   await panel.getByRole('button', { name: 'استیکرهای ناری', exact: true }).click();
   await expect(panel.locator('svg[data-sticker]')).toHaveCount(28);
+  await expect(panel.getByRole('button', { name: 'جشن‌ها', exact: true })).toHaveCount(1);
+  await expect(panel.getByRole('button', { name: 'جشن بگیریم', exact: true })).toHaveCount(1);
   await panel.getByRole('button', { name: 'بازی خوبی بود', exact: true }).click();
   await expect(page.locator('.reaction-flash [data-sticker="good-game"]')).toBeVisible();
   await expect(page.locator('.reaction-flash')).toBeInViewport({ ratio: 0.99 });
@@ -328,4 +330,55 @@ test('two accepted friends exchange emoji, stickers and reactions in their own f
   } finally {
     await Promise.all(contexts.map((c) => c.close()));
   }
+});
+
+test('the celebration filter and the sticker have different accessible names', async ({ page }) => {
+  await playFour(page);
+  await page.getByRole('button', { name: 'Quick reactions', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Nari stickers', exact: true }).click();
+  const sticker = dialog.getByRole('button', { name: 'Celebrate', exact: true });
+  await expect(sticker).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'Celebrations', exact: true }).click();
+  await expect(dialog.locator('svg[data-sticker]')).toHaveCount(4);
+  await sticker.click();
+  await expect(page.locator('.reaction-flash [data-sticker="confetti"]')).toBeInViewport();
+  await expect(page.locator('[data-testid^="disc-"]')).toHaveCount(0);
+});
+
+test('placement shuffle animates only its own noninteractive anchor and respects motion preferences', async ({
+  page,
+}) => {
+  await page.goto('/#/play/battleship');
+  await page.getByTestId('start-game').click();
+  const shuffle = page.getByTestId('battleship-shuffle');
+  await expect(shuffle).toBeEnabled();
+  const fleet = page.locator('[data-testid^="battleship-own-"]');
+  const labels = () => fleet.evaluateAll((cells) => cells.map((c) => c.getAttribute('aria-label')));
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args: Parameters<Element['animate']>) {
+      if (
+        this.matches('.board-ornament.ornament-gentle') &&
+        this.closest('[data-game-surface="battleship"]')
+      ) {
+        const html = document.documentElement.dataset;
+        html['placementRings'] = String(Number(html['placementRings'] ?? 0) + 1);
+        html['ringInput'] = getComputedStyle(this).pointerEvents;
+      }
+      return animate.apply(this, args);
+    };
+  });
+  const before = await labels();
+  await shuffle.click();
+  await expect.poll(labels).not.toEqual(before);
+  await expect(page.locator('html')).toHaveAttribute('data-placement-rings', '1');
+  await expect(page.locator('html')).toHaveAttribute('data-ring-input', 'none');
+  await expect(page.locator('.board-ornament')).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+  const next = await labels();
+  await shuffle.click();
+  await expect.poll(labels).not.toEqual(next);
+  await expect(page.locator('html')).toHaveAttribute('data-placement-rings', '1');
 });
