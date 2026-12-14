@@ -7,11 +7,8 @@ import type { ModeAvailability } from './games/catalog';
 import type { ProgressHook } from './progress';
 import type { RecentHook } from './recent';
 import { hrefOf, useRoute, type Route } from './router';
-import { AboutScreen } from './screens/AboutScreen';
 import { CatalogScreen } from './screens/CatalogScreen';
 import { HomeScreen } from './screens/HomeScreen';
-import { ServerPicker } from './screens/ServerPicker';
-import { SettingsScreen } from './screens/SettingsScreen';
 import type { SettingsHook } from './settings';
 import { useT } from './translate';
 import { audio } from './experience/audio';
@@ -54,6 +51,11 @@ function useOnline(platform: PlatformServices): boolean {
 }
 
 // Screens that need the game runtime or the network stack load on demand, keeping start-up small.
+const SettingsScreen = lazy(async () => ({
+  default: (await import('./screens/SettingsScreen')).SettingsScreen,
+}));
+const AboutScreen = lazy(async () => ({ default: (await import('./screens/AboutScreen')).AboutScreen }));
+const ServerPicker = lazy(async () => ({ default: (await import('./screens/ServerPicker')).ServerPicker }));
 const AccountScreen = lazy(async () => ({
   default: (await import('./screens/AccountScreen')).AccountScreen,
 }));
@@ -63,8 +65,8 @@ const GameScreen = lazy(async () => ({ default: (await import('./screens/GameScr
 
 /**
  * Online play needs the game server's API and Socket.IO endpoint on the same origin, which the
- * browser build has (through the dev/preview proxy or a reverse proxy). The desktop and mobile
- * shells have no configured game server until hosting is decided (Q-08), so they do not offer it.
+ * browser build has (through the dev/preview proxy or a reverse proxy). Native shells
+ * can open a trusted operator separately. Local network discovery needs a native bridge.
  */
 export function modeAvailability(platform: PlatformServices): ModeAvailability {
   return {
