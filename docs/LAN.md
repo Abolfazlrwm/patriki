@@ -1,6 +1,8 @@
-# Local Network — 0.6.0 development branch
+# Local Network — Patriki 0.7.0
 
-[فارسی](LAN.fa.md). Not a release. Physical hotspot qualification is still required.
+[فارسی](LAN.fa.md) · [0.7.0 installation and limits](releases/RELEASE_NOTES_0.7.0.md). The LAN feature developed for 0.6.0 ships with the 0.7.0 desktop software. There is no separate 0.6.0 release. Physical hotspot acceptance: **NOT VERIFIED**.
+
+Quick reactions are optional room events. They do not consume a turn, change scores or update ratings. Keep invitations private. The Android implementation requires an authorized signed build for device testing; the unsigned release artifact is not installable. The system image picker can offer the camera or an existing QR photo. Neither a phone camera nor a real Wi-Fi interruption was qualified.
 
 ## Play without an operator
 

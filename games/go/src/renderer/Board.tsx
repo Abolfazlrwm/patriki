@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Go renderer: an SVG goban (lines, star points, stones on intersections). The last stone is
  * marked; points where the player to move may not play (suicide or a repeated position) are shown
@@ -5,7 +6,7 @@
  * between points and Enter or Space places a stone. The board keeps its orientation in both
  * languages.
  */
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { GameRendererProps } from '@patriki/game-sdk/react';
 import { Button, LiveRegion } from '@patriki/ui';
 import { EMPTY, type GoAction, type GoEvent, type GoView } from '../engine/rules.js';
@@ -28,7 +29,34 @@ function starPoints(size: number): number[] {
   ].map(([r, c]) => (r ?? 0) * size + (c ?? 0));
 }
 
-export function GoBoard({ view, canAct, dispatch, t, players, recent, pendingActionId }: GoBoardProps) {
+export function GoBoard({
+  view,
+  canAct,
+  dispatch,
+  t,
+  players,
+  recent,
+  pendingActionId,
+  reducedMotion,
+}: GoBoardProps) {
+  // The stones this device showed before the newest batch: captured stones are the ones that left.
+  const shown = useRef(view.board);
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'stone.placed') {
+      paint.effect(`go-stone-${event.data.point}`, 'settle');
+      if (event.data.captured) {
+        view.board
+          .flatMap((value, point) => (value === EMPTY && shown.current[point] !== EMPTY ? [point] : []))
+          .slice(0, 8)
+          .forEach((point, index) => paint.ring(`go-point-${point}`, 'impact', 40 + index * 25));
+        paint.effect(`go-score-${event.data.seat}`, 'score', 120);
+      }
+    }
+    if (event.type === 'turn.passed') paint.effect('go-pass-hint', 'lift');
+  });
+  useEffect(() => {
+    shown.current = view.board;
+  }, [view.board]);
   const { size } = view;
   const [focus, setFocus] = useState(Math.floor((size * size) / 2));
   const points = useRef<(SVGGElement | null)[]>([]);
@@ -83,7 +111,7 @@ export function GoBoard({ view, canAct, dispatch, t, players, recent, pendingAct
         : '';
   const stars = new Set(starPoints(size));
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-3">
+    <div ref={motion} data-game-surface="go" className="mx-auto w-full max-w-2xl space-y-3">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
         {([0, 1] as const).map((seat) => (
           <span
@@ -173,6 +201,7 @@ export function GoBoard({ view, canAct, dispatch, t, players, recent, pendingAct
                 )}
                 {value !== EMPTY && (
                   <circle
+                    data-motion={`go-stone-${point}`}
                     cx={x}
                     cy={y}
                     r={GAP * 0.46}

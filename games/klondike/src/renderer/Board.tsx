@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Klondike renderer: stock, waste and foundations on top, seven columns below. Select a card (the
  * waste top, a foundation top or any face-up tableau card, which takes the cards below it too), then
@@ -5,7 +6,7 @@
  * pressing the foundations moves it there; "Collect" moves every card that can go up. Every card is
  * a button, so the whole game works with Tab and Enter.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GameRendererProps } from '@patriki/game-sdk/react';
 import { cardRank, cardSuit, rankLabel, SUITS } from '@patriki/game-sdk';
 import { Button, CardSlot, LiveRegion, PlayingCard } from '@patriki/ui';
@@ -19,7 +20,65 @@ const TABLEAU: readonly To[] = ['t0', 't1', 't2', 't3', 't4', 't5', 't6'];
 const TABLEAU_FROM: readonly From[] = ['t0', 't1', 't2', 't3', 't4', 't5', 't6'];
 const FOUNDATIONS: readonly From[] = ['f0', 'f1', 'f2', 'f3'];
 
-export function KlondikeBoard({ view, canAct, dispatch, t, recent, pendingActionId }: KlondikeBoardProps) {
+export function KlondikeBoard({
+  view,
+  canAct,
+  dispatch,
+  t,
+  recent,
+  pendingActionId,
+  reducedMotion,
+}: KlondikeBoardProps) {
+  // The layout this device showed before the newest batch: which foundation grew, which column
+  // turned a card over. Cards travel from the pile the authority named.
+  const shown = useRef(view);
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    const before = shown.current;
+    const pileOf = (pile: From): string => {
+      if (pile === 'w') return view.waste.length > 0 ? 'klondike-waste' : 'klondike-stock';
+      const index = Number(pile.slice(1));
+      if (pile.startsWith('f')) return `klondike-foundation-${index}`;
+      return (view.tableau[index]?.up.length ?? 0) > 0 ? `klondike-top-${index}` : `klondike-column-${index}`;
+    };
+    const grown = view.foundations.flatMap((count, suit) =>
+      count > (before.foundations[suit] ?? 0) ? [suit] : [],
+    );
+    if (event.type === 'stock.drawn') {
+      if (event.data.recycled) paint.effect('klondike-stock', 'flip');
+      else paint.travel(['klondike-stock'], 'klondike-waste');
+    }
+    if (event.type === 'cards.moved') {
+      const source = pileOf(event.data.from);
+      if (event.data.to === 'f') {
+        for (const suit of grown) paint.travel([source], `klondike-foundation-${suit}`);
+        paint.effect('klondike-score', 'score', 160);
+      } else {
+        const column = Number(event.data.to.slice(1));
+        const run = (view.tableau[column]?.up ?? []).slice(-event.data.count);
+        run.forEach((card, order) =>
+          paint.travel(
+            [source],
+            order === run.length - 1 ? `klondike-top-${column}` : `klondike-card-${card}`,
+          ),
+        );
+      }
+      // A face-down card uncovered by the move turns over.
+      view.tableau.forEach((pile, index) => {
+        if (pile.down < (before.tableau[index]?.down ?? 0))
+          paint.effect(`klondike-top-${index}`, 'flip', 150);
+      });
+    }
+    if (event.type === 'cards.collected') {
+      grown.forEach((suit, order) => {
+        paint.effect(`klondike-foundation-${suit}`, 'settle', order * 70);
+        paint.ring(`klondike-foundation-${suit}`, 'prize', 80 + order * 70);
+      });
+      paint.effect('klondike-score', 'score', 200);
+    }
+  });
+  useEffect(() => {
+    shown.current = view;
+  }, [view]);
   const [selection, setSelection] = useState<Selection | null>(null);
   const enabled = canAct && pendingActionId === null && !view.over;
   const cardName = (card: number) =>
@@ -46,7 +105,12 @@ export function KlondikeBoard({ view, canAct, dispatch, t, recent, pendingAction
             : t('klondike.announce.drew', { count: last.data.count })
           : '';
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4" data-testid="klondike">
+    <div
+      ref={motion}
+      data-game-surface="klondike"
+      className="mx-auto w-full max-w-4xl space-y-4"
+      data-testid="klondike"
+    >
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-semibold">
         <span data-testid="klondike-score">{t('klondike.score', { score: view.score })}</span>
         <span>{t('klondike.moves', { moves: view.moves })}</span>

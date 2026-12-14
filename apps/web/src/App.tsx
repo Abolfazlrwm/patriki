@@ -1,19 +1,17 @@
 import { directionOf, type Locale } from '@patriki/i18n';
 import type { PlatformServices } from '@patriki/platform';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Spinner } from '@patriki/ui';
+import { Spinner, PavilionMark } from '@patriki/ui';
 import { useTranslation } from 'react-i18next';
 import type { ModeAvailability } from './games/catalog';
 import type { ProgressHook } from './progress';
 import type { RecentHook } from './recent';
 import { hrefOf, useRoute, type Route } from './router';
-import { AboutScreen } from './screens/AboutScreen';
 import { CatalogScreen } from './screens/CatalogScreen';
 import { HomeScreen } from './screens/HomeScreen';
-import { ServerPicker } from './screens/ServerPicker';
-import { SettingsScreen } from './screens/SettingsScreen';
 import type { SettingsHook } from './settings';
 import { useT } from './translate';
+import { audio } from './experience/audio';
 
 /** Tracks a CSS media query, for example the system color scheme or reduced motion. */
 function useMediaQuery(query: string): boolean {
@@ -53,6 +51,11 @@ function useOnline(platform: PlatformServices): boolean {
 }
 
 // Screens that need the game runtime or the network stack load on demand, keeping start-up small.
+const SettingsScreen = lazy(async () => ({
+  default: (await import('./screens/SettingsScreen')).SettingsScreen,
+}));
+const AboutScreen = lazy(async () => ({ default: (await import('./screens/AboutScreen')).AboutScreen }));
+const ServerPicker = lazy(async () => ({ default: (await import('./screens/ServerPicker')).ServerPicker }));
 const AccountScreen = lazy(async () => ({
   default: (await import('./screens/AccountScreen')).AccountScreen,
 }));
@@ -62,8 +65,8 @@ const GameScreen = lazy(async () => ({ default: (await import('./screens/GameScr
 
 /**
  * Online play needs the game server's API and Socket.IO endpoint on the same origin, which the
- * browser build has (through the dev/preview proxy or a reverse proxy). The desktop and mobile
- * shells have no configured game server until hosting is decided (Q-08), so they do not offer it.
+ * browser build has (through the dev/preview proxy or a reverse proxy). Native shells
+ * can open a trusted operator separately. Local network discovery needs a native bridge.
  */
 export function modeAvailability(platform: PlatformServices): ModeAvailability {
   return {
@@ -87,7 +90,52 @@ export function App({
   readonly useProgress: ProgressHook;
 }) {
   const theme = useDocumentSettings(useSettings);
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const systemMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const decorativeMotion = useSettings((settings) => settings.decorativeMotion);
+  const reducedMotion = systemMotion || !decorativeMotion;
+  const finish = useSettings((state) => state.finish ?? 'classic');
+  useEffect(() => {
+    document.documentElement.dataset['finish'] = finish;
+  }, [finish]);
+  const audioPrefs = useSettings((settings) => settings.audio);
+  useEffect(() => {
+    document.documentElement.dataset['motion'] = reducedMotion ? 'off' : 'on';
+  }, [reducedMotion]);
+  useEffect(() => {
+    audio.configure(audioPrefs);
+  }, [audioPrefs]);
+  useEffect(() => {
+    const gesture = (event: Event) => {
+      if (event.isTrusted) void audio.unlock();
+    };
+    const click = (event: MouseEvent) => {
+      if (
+        !event.isTrusted ||
+        !(event.target instanceof Element) ||
+        event.target.closest('[data-game-surface]')
+      )
+        return;
+      if (event.target.closest('a[href]')) audio.play('open');
+      else if (event.target.closest('button:not(:disabled)')) audio.play('tap');
+    };
+    const visibility = () => audio.background(document.visibilityState !== 'visible');
+    const paused = platform.lifecycle.onPause(() => audio.background(true));
+    const resumed = platform.lifecycle.onResume(visibility);
+    window.addEventListener('pointerdown', gesture, { capture: true });
+    window.addEventListener('keydown', gesture, { capture: true });
+    document.addEventListener('click', click);
+    document.addEventListener('visibilitychange', visibility);
+    visibility();
+    return () => {
+      paused();
+      resumed();
+      window.removeEventListener('pointerdown', gesture, true);
+      window.removeEventListener('keydown', gesture, true);
+      document.removeEventListener('click', click);
+      document.removeEventListener('visibilitychange', visibility);
+      audio.background(true);
+    };
+  }, [platform]);
   const t = useT(useSettings);
   const route = useRoute();
   const online = useOnline(platform);
@@ -185,12 +233,16 @@ export function App({
       >
         {t('a11y.skipToContent')}
       </a>
-      <header className="border-b border-border bg-surface">
+      <header className="pavilion-nav border-b border-border bg-surface">
         <nav
           className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3"
           aria-label={t('nav.main')}
         >
-          <a href={hrefOf({ name: 'home' })} className="me-auto text-2xl font-extrabold text-primary">
+          <a
+            href={hrefOf({ name: 'home' })}
+            className="pavilion-brand me-auto text-2xl font-extrabold text-primary"
+          >
+            <PavilionMark />
             {t('app.name')}
           </a>
           <a
@@ -260,7 +312,11 @@ export function App({
         </p>
       )}
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
-        <Suspense fallback={<Spinner label={t('status.loading')} />}>{content}</Suspense>
+        <Suspense fallback={<Spinner label={t('status.loading')} />}>
+          <div key={route.name} className="screen-enter" data-screen={route.name}>
+            {content}
+          </div>
+        </Suspense>
       </main>
       <footer className="border-t border-border px-4 py-4 text-center text-sm text-muted-foreground">
         <a href={hrefOf({ name: 'about' })} className="me-3 text-primary underline">

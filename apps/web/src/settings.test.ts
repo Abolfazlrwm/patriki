@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { initialLocale, parseSettings } from './settings';
+import { defaultAudio } from './experience/audio';
 import { parseRoute } from './router';
 
 describe('settings', () => {
-  const fallback = { locale: 'fa', theme: 'system', digits: 'native' } as const;
+  const fallback = {
+    locale: 'fa',
+    theme: 'system',
+    digits: 'native',
+    decorativeMotion: true,
+    audio: defaultAudio,
+  } as const;
 
   it('defaults to Persian unless the browser prefers only other languages', () => {
     expect(initialLocale(['fa-IR', 'en-US'])).toBe('fa');

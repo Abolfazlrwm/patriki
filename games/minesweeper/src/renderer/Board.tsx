@@ -1,9 +1,10 @@
+import { useBoardMotion, gridKey } from '@patriki/ui';
 /**
  * Minesweeper renderer: an accessible grid (arrow keys move, Enter reveals, F flags; right-click
  * flags with a mouse). On touch screens the flag-mode switch turns taps into flags. Clicking a
  * revealed number whose flags are complete opens its neighbours.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GameRendererProps } from '@patriki/game-sdk/react';
 import { Button, GridBoard, LiveRegion } from '@patriki/ui';
 import {
@@ -38,7 +39,41 @@ export function MinesweeperBoard({
   t,
   recent,
   pendingActionId,
+  reducedMotion,
 }: MinesweeperBoardProps) {
+  // What this device showed before the newest batch, and the square the player last acted on:
+  // together they tell the motion plan which squares just opened and where the wave starts.
+  const shown = useRef(view.cells);
+  const origin = useRef<number | null>(null);
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    const key = (cell: number) => gridKey('minesweeper', cell, view.columns);
+    if (event.type === 'flag.toggled') paint.effect(key(event.data.cell), 'lift');
+    if (event.type === 'mine.hit') {
+      paint.ring(key(event.data.cell), 'impact');
+      paint.burst(key(event.data.cell), 70);
+    }
+    if (event.type === 'cells.revealed') {
+      const opened = view.cells.flatMap((code, cell) =>
+        shown.current[cell] === HIDDEN && code !== HIDDEN && code !== FLAG ? [cell] : [],
+      );
+      const start = origin.current !== null && opened.includes(origin.current) ? origin.current : opened[0];
+      if (start === undefined) return;
+      const steps = (cell: number) =>
+        Math.max(
+          Math.abs(Math.floor(cell / view.columns) - Math.floor(start / view.columns)),
+          Math.abs((cell % view.columns) - (start % view.columns)),
+        );
+      const byDistance = opened.map((cell) => [steps(cell), cell] as const).sort((a, b) => a[0] - b[0]);
+      const farthest = byDistance.at(-1)?.[0] ?? 0;
+      // One ring carries a large opening; the nearest squares develop in a short wave behind it.
+      if (farthest > 0) paint.ripple(key(start), farthest + 0.5);
+      for (const [distance, cell] of byDistance.slice(0, 20))
+        paint.fade(key(cell), Math.min(260, distance * 26));
+    }
+  });
+  useEffect(() => {
+    shown.current = view.cells;
+  }, [view.cells]);
   const [flagMode, setFlagMode] = useState(false);
   const enabled = canAct && pendingActionId === null && view.phase === 'playing';
   const index = (row: number, column: number) => row * view.columns + column;
@@ -55,6 +90,7 @@ export function MinesweeperBoard({
   const activate = (row: number, column: number) => {
     const cell = index(row, column);
     const value = code(row, column);
+    origin.current = cell;
     if (value >= 1 && value <= 8) dispatch({ type: 'chord', cell });
     else if (flagMode || value === FLAG) {
       if (flagMode) dispatch({ type: 'flag', cell });
@@ -74,7 +110,7 @@ export function MinesweeperBoard({
       : '';
   const compact = view.columns > 16;
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-3">
+    <div ref={motion} data-game-surface="minesweeper" className="mx-auto w-full max-w-5xl space-y-3">
       <div className="flex flex-wrap items-center gap-3 font-semibold">
         <span data-testid="minesweeper-flags">{t('minesweeper.flags-left', { count: view.flagsLeft })}</span>
         <span>{t('minesweeper.safe-left', { count: view.safeLeft })}</span>

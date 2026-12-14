@@ -57,7 +57,22 @@ export default defineConfig({
   worker: { format: 'es' },
   // Relative asset URLs so the same build works on http(s), tauri:// and https://localhost (Capacitor).
   base: './',
-  build: { target: 'es2023', sourcemap: true },
+  build: {
+    target: 'es2023',
+    // Production web, Tauri and Capacitor all consume this build. Maps stay out of packages.
+    sourcemap: false,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            // The catalog reads all bilingual titles. A single dictionary avoids 30 startup requests.
+            { name: 'game-messages', test: /[\\/]games[\\/][\w-]+[\\/]src[\\/]i18n[\\/]/ },
+            { name: 'react-runtime', test: /[\\/]node_modules[\\/](?:react-dom|react|scheduler)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   // Dedicated ports (not Vite's defaults) so another local project can never be mistaken for this one.
   server: { proxy: accountProxy, host: '127.0.0.1', port: 5317, strictPort: true },
   // PATRIKI_PREVIEW_PORT moves the preview (and the e2e tests) off 4317 when another local app holds it.

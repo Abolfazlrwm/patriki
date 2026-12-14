@@ -1,3 +1,4 @@
+import { useBoardMotion, gridKey } from '@patriki/ui';
 /**
  * Gomoku renderer: a 15×15 grid of intersections with black and white stones. The last stone and
  * the winning line are marked with rings, not only color.
@@ -8,14 +9,34 @@ import type { GomokuAction, GomokuEvent, GomokuView } from '../engine/rules.js';
 
 export type GomokuBoardProps = GameRendererProps<GomokuView, GomokuAction, GomokuEvent>;
 
-export function GomokuBoard({ view, canAct, dispatch, t, players, pendingActionId }: GomokuBoardProps) {
+export function GomokuBoard({
+  view,
+  canAct,
+  dispatch,
+  t,
+  players,
+  pendingActionId,
+  recent,
+  reducedMotion,
+}: GomokuBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'stone.placed') paint.effect(gridKey('gomoku', event.data.cell, view.size), 'settle');
+    if (event.type === 'game.won')
+      event.data.line
+        .slice(0, 6)
+        .forEach((c, i) => paint.ring(gridKey('gomoku', c, view.size), 'prize', i * 40));
+  });
   const { size, board } = view;
   const winning = new Set(view.line ?? []);
   const name = (seat: number) =>
     players.find((player) => player.seat === seat)?.displayName ?? t(`gomoku.stone.${seat}`);
   const last = view.lastCell;
   return (
-    <div className="mx-auto w-full max-w-[min(94vw,40rem,calc(100dvh_-_20rem))] space-y-3">
+    <div
+      ref={motion}
+      data-game-surface="gomoku"
+      className="mx-auto w-full max-w-[min(94vw,40rem,calc(100dvh_-_20rem))] space-y-3"
+    >
       <GridBoard
         rows={size}
         columns={size}

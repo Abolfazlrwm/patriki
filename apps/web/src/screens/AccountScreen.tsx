@@ -135,8 +135,13 @@ export function AccountScreen({
     }
   }
   return (
-    <section className="mx-auto max-w-md space-y-4">
-      <h1 className="text-3xl font-extrabold">{t('account.title')}</h1>
+    <section className={`pavilion-account mx-auto space-y-4 ${access ? 'max-w-4xl' : 'max-w-xl'}`}>
+      <div className="shelf-heading" data-shelf="party">
+        <div>
+          <div className="eyebrow">{t('pavilion.profile')}</div>
+          <h1 className="text-3xl font-extrabold">{t('account.title')}</h1>
+        </div>
+      </div>
       <p>{t('account.note')}</p>
       {access ? (
         <div className="flex flex-wrap gap-2">

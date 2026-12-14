@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Backgammon renderer. The board keeps one orientation in both languages: points 12–23 across the
  * top, 11–0 across the bottom, the bar in the middle and the bear-off trays on the right. Light
@@ -30,7 +31,9 @@ function Checkers({
   count,
   color,
   fromTop,
+  point,
 }: {
+  readonly point: number;
   readonly count: number;
   readonly color: string;
   readonly fromTop: boolean;
@@ -40,7 +43,18 @@ function Checkers({
     <g>
       {Array.from({ length: shown }, (_, index) => {
         const cy = fromTop ? 9 + index * 17 : 151 - index * 17;
-        return <circle key={index} cx={20} cy={cy} r={8} fill={color} stroke="#121526" strokeWidth={1.5} />;
+        return (
+          <circle
+            key={index}
+            data-motion={index === shown - 1 ? `checker-top-${point}` : undefined}
+            cx={20}
+            cy={cy}
+            r={8}
+            fill={color}
+            stroke="#121526"
+            strokeWidth={1.5}
+          />
+        );
       })}
       {count > 5 ? (
         <text
@@ -67,7 +81,28 @@ export function BackgammonBoard({
   seat,
   recent,
   pendingActionId,
+  reducedMotion,
 }: BackgammonBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'dice.rolled' || event.type === 'turn.skipped')
+      paint.effect('backgammon-dice', 'roll');
+    if (event.type === 'checker.moved') {
+      const to =
+        typeof event.data.to === 'number'
+          ? `backgammon-point-${event.data.to}`
+          : `backgammon-off-${event.data.seat}`;
+      const from = event.data.from === 'bar' ? 'backgammon-bar' : `backgammon-point-${event.data.from}`;
+      const arriving = typeof event.data.to === 'number' ? `checker-top-${event.data.to}` : undefined;
+      paint.flight(
+        from,
+        arriving ?? to,
+        { background: event.data.seat === 0 ? LIGHT : DARK, border: '1.5px solid #352522', size: 22 },
+        arriving,
+      );
+      if (event.data.hit) paint.burst(arriving ?? to, 200);
+      if (!arriving) paint.ring(to, 'prize', 175);
+    }
+  });
   const [selected, setSelected] = useState<From | null>(null);
   const enabled = canAct && pendingActionId === null && !view.over;
   const me: Seat = seat === 1 ? 1 : seat === 0 ? 0 : view.turn;
@@ -92,7 +127,7 @@ export function BackgammonBoard({
   const ownerName = (index: number) => {
     if (countOn(view.points, 0, index) > 0) return t('backgammon.light');
     if (countOn(view.points, 1, index) > 0) return t('backgammon.dark');
-    return 'none';
+    return t('backgammon.empty-point');
   };
   const point = (index: number, top: boolean) => {
     const light = countOn(view.points, 0, index);
@@ -131,8 +166,8 @@ export function BackgammonBoard({
           />
         </svg>
         <svg viewBox="0 0 40 160" className="absolute inset-0 h-full w-full" aria-hidden="true">
-          {light > 0 ? <Checkers count={light} color={LIGHT} fromTop={top} /> : null}
-          {dark > 0 ? <Checkers count={dark} color={DARK} fromTop={top} /> : null}
+          {light > 0 ? <Checkers point={index} count={light} color={LIGHT} fromTop={top} /> : null}
+          {dark > 0 ? <Checkers point={index} count={dark} color={DARK} fromTop={top} /> : null}
         </svg>
       </button>
     );
@@ -193,7 +228,7 @@ export function BackgammonBoard({
       );
   }
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-3">
+    <div ref={motion} data-game-surface="backgammon" className="mx-auto w-full max-w-4xl space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
         <span data-testid="backgammon-pips-0">
           {t('backgammon.pips', { player: name(0), pips: view.pips[0] })}

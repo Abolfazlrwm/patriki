@@ -1,15 +1,19 @@
+import { useMatchSound, OutcomeHeading } from '../experience/MatchFeedback';
+import { QuickBar, ReactionFlash } from '../experience/Expressions';
+import { audio } from '../experience/audio';
+import type { LanReaction } from '@patriki/protocol';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Locale } from '@patriki/game-sdk';
 import { directionOf } from '@patriki/i18n';
 import type { LanEndpoint, LanInterface, NativeLan, OperatingSystem } from '@patriki/platform';
 import { manualPairing, parseInvitation, privateAddress } from '@patriki/platform';
 import { displayNameSchema } from '@patriki/protocol';
-import { Button, Card, Spinner } from '@patriki/ui';
+import { Button, Card, Spinner, Medallion } from '@patriki/ui';
 import { LanRoom, errorCode, networkGames, type RoomView } from '../lan/room';
 import type { Translate } from '../translate';
 import { useGameModule } from '../games/useGameModule';
 import type { GameModule } from '@patriki/game-sdk/react';
-import { resultText } from './GameScreen';
+import { resultText, reasonText } from './GameScreen';
 
 const field = 'mt-1 min-h-11 w-full rounded-ui border border-input bg-surface px-3';
 interface Props {
@@ -83,6 +87,41 @@ async function readPhoto(file: File) {
     bitmap?.close();
   }
 }
+function LocalCheers({ room, t, state }: { room: LanRoom; t: Translate; state: RoomView }) {
+  const [reaction, setReaction] = useState<LanReaction | null>(null);
+  useEffect(
+    () =>
+      room.observeReactions((event) => {
+        setReaction(event);
+        audio.play('sticker');
+      }),
+    [room],
+  );
+  useEffect(() => {
+    if (!reaction) return;
+    const timer = window.setTimeout(() => setReaction(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [reaction]);
+  return (
+    <div className="lan-cheers">
+      <QuickBar
+        t={t}
+        send={(id) => room.react(id)}
+        scope="toRoom"
+        disabled={state.connection !== 'connected'}
+      />
+      {reaction && (
+        <ReactionFlash
+          key={reaction.serial}
+          id={reaction.id}
+          t={t}
+          from={state.lobby?.members.find((m) => m.seat === reaction.seat)?.name ?? '—'}
+        />
+      )}
+    </div>
+  );
+}
+
 function BoardView({
   module,
   state,
@@ -97,6 +136,12 @@ function BoardView({
   room: LanRoom;
 }) {
   const { game, retry } = useGameModule(module);
+  useMatchSound(
+    module.metadata.id,
+    state.game,
+    state.game?.yourSeat ?? null,
+    state.connection === 'connected',
+  );
   if (game.status === 'error') return <Button onClick={retry}>{t('lan.retry')}</Button>;
   const snapshot = state.game;
   if (game.status !== 'ready' || !snapshot || snapshot.view === null)
@@ -107,6 +152,7 @@ function BoardView({
     state.lobby?.members.every((m) => m.connected) &&
     snapshot.phase === 'joined';
   const name = (seat: number) => snapshot.players.find((p) => p.seat === seat)?.displayName ?? '';
+  const detail = snapshot.status !== 'active' ? reasonText(snapshot, t, module.metadata.id, name) : null;
   const mayAct = Boolean(
     live &&
     snapshot.status === 'active' &&
@@ -115,7 +161,13 @@ function BoardView({
   );
   return (
     <section className="space-y-3">
-      <h2 className="text-xl font-bold">{t(module.metadata.nameKey)}</h2>
+      <div className="game-face flex flex-wrap items-center gap-3">
+        <h2 className="me-auto text-xl font-bold">{t(module.metadata.nameKey)}</h2>
+        <span data-mode="lan" className="mode-chip">
+          {t('lan.title')}
+        </span>
+        <LocalCheers room={room} state={state} t={t} />
+      </div>
       <p role="status">
         {snapshot.status === 'active'
           ? mayAct
@@ -141,7 +193,18 @@ function BoardView({
         reducedMotion={reducedMotion}
       />
       {snapshot.lastRejection && <p role="alert">{t('lan.rejected')}</p>}
-      {snapshot.status !== 'active' && <p>{t('lan.unranked')}</p>}
+      {snapshot.status !== 'active' && (
+        <Card className="match-result space-y-2">
+          <OutcomeHeading
+            state={snapshot}
+            seat={snapshot.yourSeat}
+            title={resultText(snapshot, t, name, snapshot.yourSeat)}
+            t={t}
+          />
+          {detail && <p className="text-muted-foreground">{detail}</p>}
+          <p>{t('lan.unranked')}</p>
+        </Card>
+      )}
     </section>
   );
 }
@@ -265,9 +328,15 @@ export function LanScreen(props: Props) {
   const self = lobby?.members.find((m) => m.seat === state.seat);
   const problem = issue ?? state.issue;
   return (
-    <section className="mx-auto max-w-4xl space-y-4" data-testid="local-network">
-      <h1 className="text-3xl font-extrabold">{t('lan.title')}</h1>
-      <p>{t('lan.intro')}</p>
+    <section className="mx-auto max-w-4xl space-y-4" data-testid="local-network" data-phase={lobby?.phase}>
+      <div className="pavilion-shell-intro" data-shelf="arcade">
+        <Medallion kind="leaf" />
+        <div>
+          <div className="eyebrow text-muted-foreground">{t('pavilion.native')}</div>
+          <h1 className="text-3xl font-extrabold">{t('lan.title')}</h1>
+          <p>{t('lan.intro')}</p>
+        </div>
+      </div>
       <details className="rounded-ui border border-border p-3">
         <summary className="cursor-pointer font-semibold">{t('lan.hotspot')}</summary>
         <p>{t(`lan.hotspot.${os === 'unknown' ? 'other' : os}`)}</p>
@@ -438,15 +507,18 @@ export function LanScreen(props: Props) {
         </>
       ) : (
         <>
-          <p role="status">{t(`lan.status.${state.connection}`)}</p>
+          <p role="status" className="connection-stamp" data-connection={state.connection}>
+            {t(`lan.status.${state.connection}`)}
+          </p>
           {lobby && (
-            <Card className="space-y-3">
+            <Card className="space-y-3" data-testid="lan-roster">
               <h2 className="text-lg font-bold">
                 {t('lan.players', { count: lobby.members.length, max: lobby.max })}
               </h2>
-              <ul>
+              <ul className="pavilion-roster">
                 {lobby.members.map((m) => (
-                  <li key={m.seat}>
+                  <li key={m.seat} data-ready={m.ready} data-disconnected={!m.connected}>
+                    <Medallion kind={['sun', 'moon', 'leaf', 'star'][m.seat] ?? 'sun'} />
                     <bdi>{m.name}</bdi> ·{' '}
                     {t(
                       !m.connected

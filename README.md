@@ -4,7 +4,9 @@
 
 Patriki is an Apache-2.0 social gaming platform in Persian and English. Offline games work without an account. Internet multiplayer requires a running Patriki server; LAN play does not; there is **no hosted public service**.
 
-> **0.6.0 development (not released):** [Offline Local Network play and test matrix](docs/LAN.md). The installed apps can host or join on one private Wi-Fi; no public service or account is required. Physical hotspot qualification is pending.
+> **0.7.0 — Play Pavilion:** [Installation and release notes](docs/releases/RELEASE_NOTES_0.7.0.md) · [Build evidence and limitations](docs/releases/PATRIKI_0.7.0_FINAL_RELEASE_REPORT.md) · [GitHub downloads](https://github.com/Abolfazlrwm/patriki/releases/tag/v0.7.0).
+>
+> The 30 games now share a new visual identity, original music, motion controls and Nari stickers. [Local Network](docs/LAN.md) adds 24 host-authoritative games without a public server. Testing on a physical Windows and Android hotspot is **not verified**. Desktop packages lack trusted publisher signatures. Android is an **unsigned build for inspection**, not an installable app or a store release.
 >
 > **Published 0.5.0 pre-release:** [Chat, online platform and Android test build](docs/releases/RELEASE_NOTES_0.5.0.md) · [Self-host](docs/deployment/PRODUCTION_DEPLOYMENT.md).
 
@@ -24,7 +26,9 @@ The Windows installer includes all 30 games: against the computer (four levels),
 | Accounts | Opt-in verified email, rotating sessions, profile, friends and scoped personal-data export. [Security and operator prerequisites](docs/security/SECURITY.md) |
 | Local network | Native room host/join with private IPv4, pinned WebSockets, DNS-SD, QR or manual pairing. See the [qualification matrix](docs/LAN.md). |
 | Desktop | Installed NSIS and MSI tested on Windows. Installed macOS and Linux apps completed offline matches; two installed Linux clients also completed online matches and recovered from a disconnect |
-| Android | Capacitor 9 project; an unsigned debug APK is built in CI. Not installed or tested on a device, not a release target |
+| Android | Capacitor 9, release mode with R8, four native ABIs, no production key. Not tested on a phone. The debug variant is for CI regression only |
+| Sound and motion | Music is off by default. Open Settings → Sound studio to adjust it. System reduced motion takes precedence over decorative animations |
+| iOS | No package or verified support |
 
 ## Quick start
 

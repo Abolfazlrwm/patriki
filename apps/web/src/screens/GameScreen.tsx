@@ -1,3 +1,6 @@
+import { GameArt, Medallion, shelfFor } from '@patriki/ui';
+import { QuickBar } from '../experience/Expressions';
+import { useMatchSound, OutcomeHeading } from '../experience/MatchFeedback';
 import {
   DIFFICULTIES,
   type AnyGameDefinition,
@@ -10,7 +13,7 @@ import {
 import type { AnyReactGameRenderer, GameModule } from '@patriki/game-sdk/react';
 import type { Direction } from '@patriki/i18n';
 import type { SessionClientState } from '@patriki/net';
-import { Badge, Button, Card, cx, SegmentedControl, Spinner } from '@patriki/ui';
+import { Button, Card, cx, SegmentedControl, Spinner } from '@patriki/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Translate } from '../translate';
 import { createWorkerAIRunner } from '../ai/worker-runner';
@@ -143,14 +146,18 @@ function LoadedGameScreen({ module, ...props }: GameScreenProps & { readonly mod
   const onlineHere = metadata.modes.online && availability.online;
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <a href={hrefOf({ name: 'games' })} className="text-sm text-primary underline">
-          {t('nav.allGames')}
-        </a>
-        <h1 className="text-3xl font-extrabold">{t(metadata.nameKey)}</h1>
-        <p className="text-muted-foreground">
-          {playerCountLabel(metadata, t)} · {minutesLabel(metadata, t)}
-        </p>
+      <div className="game-dossier" data-shelf={shelfFor(metadata.id)}>
+        <GameArt id={metadata.id} />
+        <div className="space-y-1">
+          <div className="eyebrow">{t('pavilion.detail')}</div>
+          <a href={hrefOf({ name: 'games' })} className="text-sm text-primary underline">
+            {t('nav.allGames')}
+          </a>
+          <h1 className="text-3xl font-extrabold">{t(metadata.nameKey)}</h1>
+          <p className="text-muted-foreground">
+            {playerCountLabel(metadata, t)} · {minutesLabel(metadata, t)}
+          </p>
+        </div>
       </div>
       <Card className="space-y-5">
         <h2 className="text-xl font-bold">{t('game.mode.title')}</h2>
@@ -328,17 +335,29 @@ export function resultText(
 }
 
 /** The game's own explanation of the result (for example "Gammon!"), when it has one. */
-export function reasonText(state: SessionClientState<unknown>, t: Translate, gameId: string): string | null {
-  const key = state.result?.reasonKey;
+export function reasonText(
+  state: SessionClientState<unknown>,
+  t: Translate,
+  gameId: string,
+  nameOf: (seat: number) => string,
+): string | null {
+  const result = state.result;
+  if (!result) return null;
+  const key = result.reasonKey;
   if (state.players.length === 1) {
     const score = state.result?.stats?.['score'];
     return typeof score === 'number' ? t('game.result.score', { score }) : null;
   }
-  if (!key?.startsWith(`${gameId}.`)) return null;
-  // Numeric result details (for example a final score) are available to the message.
-  const details: Record<string, number> = {};
-  for (const [name, value] of Object.entries(state.result?.stats ?? {})) {
+  if (!key.startsWith(`${gameId}.`)) return null;
+  const details: Record<string, string | number> = {};
+  for (const [name, value] of Object.entries(result.stats ?? {})) {
     if (typeof value === 'number') details[name] = value;
+  }
+  // A finished board has no active seat. Name only the winner(s) from the
+  // authority's placements, using the same labels as the result headline.
+  if (result.outcome === 'decisive') {
+    const winners = result.placements.filter((p) => p.rank === 1);
+    if (winners.length) details['player'] = winners.map((p) => nameOf(p.seat)).join(t('game.list.separator'));
   }
   return t(key, details);
 }
@@ -373,11 +392,12 @@ export function PlayerStrip({
             key={seat}
             aria-current={isActive ? 'true' : undefined}
             className={cx(
-              'flex min-h-10 items-center gap-2 rounded-full border px-4 font-semibold',
+              'progress-player flex min-h-10 items-center gap-2 rounded-full border px-3 font-semibold',
               isActive ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-surface',
             )}
           >
-            <span>{name}</span>
+            <Medallion kind={['sun', 'moon', 'leaf', 'star'][seat % 4] ?? 'sun'} />
+            <bdi>{name}</bdi>
             {isActive && <span className="text-sm">· {t('game.turn.short')}</span>}
             {disconnected.includes(seat) && (
               <span className="text-sm">· {t('online.player.disconnected')}</span>
@@ -427,14 +447,15 @@ function PlayScreen({
   useEffect(() => {
     if (finished) resultRef.current?.focus();
   }, [finished]);
-  // Count each finished game once in the local statistics.
-  const recordedKey = useRef<number | null>(null);
+  // A rematch changes the React key before the next authority has published a view.
+  // Do not credit the previous terminal snapshot to this in-flight round.
+  const recordedSession = useRef<string | null>(null);
   useEffect(() => {
-    if (!finished || !state || recordedKey.current === gameKey) return;
-    recordedKey.current = gameKey;
+    if (!finished || !state || recordedSession.current === state.sessionId) return;
+    recordedSession.current = state.sessionId;
     const counted = localOutcome(state, setup.mode);
     if (counted) onResult?.({ gameId: metadata.id, mode: setup.mode, ...counted, at: Date.now() });
-  }, [finished, state, gameKey, setup.mode, metadata.id, onResult]);
+  }, [finished, state, setup.mode, metadata.id, onResult]);
 
   const computers = players.filter((player) => player.kind === 'ai').length;
   const nameOf = (seat: number) => {
@@ -447,6 +468,7 @@ function PlayScreen({
   };
   const names = players.map((player) => nameOf(player.seat));
 
+  useMatchSound(metadata.id, state, setup.mode === 'ai' ? 0 : null, !seatViews || shownSeat !== null);
   if (!state?.view) return <Spinner label={t('status.loading')} />;
 
   const humanSeats = players.filter((player) => player.kind === 'human').map((player) => player.seat);
@@ -461,6 +483,7 @@ function PlayScreen({
     shown.pendingActionId === null &&
     (!seatViews || (viewSeat !== null && shown.activeSeats.includes(viewSeat)));
   const actingSeat = seatViews ? (viewSeat ?? undefined) : undefined;
+  const detail = finished ? reasonText(state, t, metadata.id, nameOf) : null;
   const Board = renderer.Component;
   const twoPlayers = players.length === 2;
 
@@ -472,13 +495,16 @@ function PlayScreen({
   else status = t('game.turn.player', { player: nameOf(activeHuman) });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="match-table space-y-4" data-shelf={shelfFor(metadata.id)}>
+      <div className="game-face flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-extrabold">{t(metadata.nameKey)}</h1>
         <div className="me-auto">
           {players.length > 1 && <PlayerStrip names={names} active={state.activeSeats} t={t} />}
         </div>
-        <Badge>{t('game.badge.offline')}</Badge>
+        <span className="mode-chip" data-mode={setup.mode}>
+          {t(`catalog.mode.${setup.mode === 'solo' ? 'solo' : setup.mode}`)}
+        </span>
+        <QuickBar t={t} />
       </div>
       <p data-testid="game-status" className="text-lg font-semibold" aria-live="polite">
         {status}
@@ -526,11 +552,10 @@ function PlayScreen({
       )}
       {finished && (
         <div ref={resultRef} tabIndex={-1} data-testid="result-panel">
-          <Card className="space-y-3 border-primary">
-            <h2 className="text-2xl font-extrabold">{status}</h2>
-            {reasonText(state, t, metadata.id) && (
-              <p className="text-muted-foreground">{reasonText(state, t, metadata.id)}</p>
-            )}
+          <Card className="match-result space-y-3 border-primary">
+            <OutcomeHeading state={state} seat={setup.mode === 'ai' ? 0 : null} title={status} t={t} />
+            <QuickBar t={t} />
+            {detail && <p className="text-muted-foreground">{detail}</p>}
             <div className="flex flex-wrap gap-3">
               <Button data-testid="play-again" onClick={() => setGameKey((key) => key + 1)}>
                 {t('game.playAgain')}

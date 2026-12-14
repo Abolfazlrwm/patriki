@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Ludo renderer: a 15 × 15 board drawn in SVG (yards in the corners, the 52-square track around the
  * cross, coloured home columns and the centre). Tokens are absolutely positioned elements over the
@@ -130,7 +131,33 @@ function BoardArt() {
   );
 }
 
-export function LudoBoard({ view, canAct, dispatch, t, players, recent, pendingActionId }: LudoBoardProps) {
+export function LudoBoard({
+  view,
+  canAct,
+  dispatch,
+  t,
+  players,
+  recent,
+  pendingActionId,
+  reducedMotion,
+}: LudoBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'die.rolled') paint.effect('ludo-die', 'roll');
+    if (event.type === 'token.moved') {
+      const { seat: owner, token, from, to, captured } = event.data;
+      const id = `ludo-token-${owner}-${token}`;
+      const color = view.colors[owner] ?? 0;
+      const [x, y] = tokenCell(color, to, token);
+      const positions: Cell[] = [];
+      for (let step = from; step < to && positions.length < 6; step++) {
+        const [sx, sy] = tokenCell(color, step, token);
+        positions.push([(sx - x) / 15, (sy - y) / 15]);
+      }
+      paint.trail(id, 'ludo-track', positions);
+      if (captured.length) paint.burst(id, 180);
+      if (to === HOME) paint.ring(`ludo-home-${owner}`, 'prize', 300);
+    }
+  });
   const enabled = canAct && pendingActionId === null && !view.over;
   const name = (seat: number) => players.find((player) => player.seat === seat)?.displayName ?? '';
   const where = (progress: number) => {
@@ -173,7 +200,7 @@ export function LudoBoard({ view, canAct, dispatch, t, players, recent, pendingA
     for (const event of batch.events) if (event.type === 'die.rolled') lastRoll = event.data;
   }
   return (
-    <div className="mx-auto w-full max-w-xl space-y-3">
+    <div ref={motion} data-game-surface="ludo" className="mx-auto w-full max-w-xl space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
         {view.tokens.map((own, seat) => (
           <span
@@ -198,6 +225,7 @@ export function LudoBoard({ view, canAct, dispatch, t, players, recent, pendingA
       </div>
       <div
         role="group"
+        data-motion="ludo-track"
         aria-label={t('ludo.board.label')}
         dir="ltr"
         className="relative aspect-square w-full overflow-hidden rounded-xl border-2 border-[#121526]"
@@ -213,10 +241,10 @@ export function LudoBoard({ view, canAct, dispatch, t, players, recent, pendingA
           const style = {
             left: `${(piece.x / 15) * 100}%`,
             top: `${(piece.y / 15) * 100}%`,
-            background: COLORS[piece.color],
+            background: 'transparent',
           };
           const className = cx(
-            'absolute flex h-[5.2%] w-[5.2%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#121526] text-[0.6rem] font-extrabold text-white',
+            'absolute flex h-[5.2%] w-[5.2%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-[0.6rem] font-extrabold text-white',
             movable ? 'z-10 cursor-pointer ring-4 ring-accent motion-safe:animate-pulse' : '',
           );
           return movable ? (
@@ -229,7 +257,14 @@ export function LudoBoard({ view, canAct, dispatch, t, players, recent, pendingA
               className={className}
               style={style}
             >
-              {piece.token + 1}
+              <span
+                data-motion-ink=""
+                aria-hidden="true"
+                className="ludo-chip"
+                style={{ background: COLORS[piece.color] }}
+              >
+                {piece.token + 1}
+              </span>
             </button>
           ) : (
             <span
@@ -240,7 +275,14 @@ export function LudoBoard({ view, canAct, dispatch, t, players, recent, pendingA
               className={className}
               style={style}
             >
-              {piece.token + 1}
+              <span
+                data-motion-ink=""
+                aria-hidden="true"
+                className="ludo-chip"
+                style={{ background: COLORS[piece.color] }}
+              >
+                {piece.token + 1}
+              </span>
             </span>
           );
         })}

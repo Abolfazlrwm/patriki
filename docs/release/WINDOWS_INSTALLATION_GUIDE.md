@@ -1,5 +1,7 @@
 # Install and demonstrate patriki 0.1.0
 
+> Archived guide for 0.1.0 only. For current Windows instructions use [0.7.0 English](../releases/RELEASE_NOTES_0.7.0.md) or [فارسی](../releases/RELEASE_NOTES_0.7.0.fa.md).
+
 Use the per-user **NSIS x64 setup** from the handoff, not the account-lab executable. No public download URL exists. The MSI is an alternate packaging artifact; separate lifecycle qualification is required before recommending it. The ordinary build needs a compatible 64-bit Windows environment and Microsoft's Evergreen WebView2 runtime. No Node, Rust, Docker, database, Vite or account is needed for games.
 
 1. Obtain the installer and checksum manifest from a trusted handoff. Run `Get-FileHash -Algorithm SHA256` on the installer and compare **every digit** with `SHA256SUMS.txt`. A checksum detects byte changes; it does not authenticate a publisher.

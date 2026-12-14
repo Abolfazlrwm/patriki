@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Dots and Boxes renderer: an SVG of dots with a transparent, focusable button over every line.
  * Claimed boxes are filled with the owner's color and initial; drawn lines show who drew last.
@@ -29,7 +30,17 @@ export function DotsAndBoxesBoard({
   players,
   recent,
   pendingActionId,
+  reducedMotion,
 }: DotsAndBoxesBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type !== 'line.drawn') return;
+    // The pen stroke is drawn between its two dots; every box it closes is then stamped.
+    paint.draw(`dots-stroke-${event.data.line}`);
+    event.data.claimed.forEach((box, index) => {
+      paint.effect(`dots-box-${box}`, 'settle', 150 + index * 90);
+      paint.ring(`dots-box-${box}`, 'prize', 170 + index * 90);
+    });
+  });
   const { rows, columns, lines, boxes } = view;
   const h = horizontalCount(rows, columns);
   const width = columns * GAP + PAD * 2;
@@ -68,7 +79,11 @@ export function DotsAndBoxesBoard({
         : t('dots-and-boxes.announce', { player: name(drawn.data.seat) });
   }
   return (
-    <div className="mx-auto w-full max-w-[min(92vw,34rem,calc(100dvh_-_22rem))] space-y-3">
+    <div
+      ref={motion}
+      data-game-surface="dots-and-boxes"
+      className="mx-auto w-full max-w-[min(92vw,34rem,calc(100dvh_-_22rem))] space-y-3"
+    >
       <p className="text-center font-semibold">
         {t('dots-and-boxes.score', { first: name(0), second: name(1), a: view.scores[0], b: view.scores[1] })}
       </p>
@@ -80,7 +95,7 @@ export function DotsAndBoxesBoard({
         >
           {boxes.map((owner, box) =>
             owner < 0 ? null : (
-              <g key={box}>
+              <g key={box} data-motion={`dots-box-${box}`}>
                 <rect
                   x={PAD + (box % columns) * GAP + 6}
                   y={PAD + Math.floor(box / columns) * GAP + 6}
@@ -108,6 +123,7 @@ export function DotsAndBoxesBoard({
             return isDrawn ? (
               <line
                 key={line}
+                data-motion={`dots-stroke-${line}`}
                 x1={g.x1}
                 y1={g.y1}
                 x2={g.x2}

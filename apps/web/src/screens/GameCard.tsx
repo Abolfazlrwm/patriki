@@ -1,5 +1,6 @@
 import type { GameModule } from '@patriki/game-sdk/react';
-import { Badge, Card } from '@patriki/ui';
+import { Card, GameArt, shelfFor } from '@patriki/ui';
+import { useId } from 'react';
 import { minutesLabel, modeKeys, playerCountLabel, type ModeAvailability } from '../games/catalog';
 import { hrefOf } from '../router';
 import type { Translate } from '../translate';
@@ -22,21 +23,20 @@ export function GameCard({
   readonly onToggleFavorite?: (gameId: string) => void;
 }) {
   const { metadata } = module;
-  const headingId = `game-${metadata.id}-name`;
+  const headingId = useId();
+  const shelf = shelfFor(metadata.id);
   return (
     <Card
-      className="flex h-full flex-col gap-3"
+      className="game-card flex h-full flex-col gap-3"
+      data-shelf={shelf}
       aria-labelledby={headingId}
       data-testid={`game-card-${metadata.id}`}
     >
+      {!compact && <GameArt id={metadata.id} large />}
       <div className="flex items-start gap-3">
-        <span
-          aria-hidden="true"
-          className="flex size-12 shrink-0 items-center justify-center rounded-ui bg-primary text-xl font-extrabold text-primary-foreground"
-        >
-          {t(metadata.nameKey).slice(0, 1)}
-        </span>
+        {compact && <GameArt id={metadata.id} />}
         <div className="min-w-0 flex-1">
+          <div className="eyebrow text-muted-foreground">{t(`pavilion.shelf.${shelf}`)}</div>
           <h3 id={headingId} className="text-lg font-bold leading-tight">
             {t(metadata.nameKey)}
           </h3>
@@ -62,7 +62,9 @@ export function GameCard({
       <ul className="flex flex-wrap gap-2" aria-label={t('catalog.modes')}>
         {modeKeys(metadata, availability).map((key) => (
           <li key={key}>
-            <Badge>{t(key)}</Badge>
+            <span className="mode-chip" data-mode={key === 'lan.title' ? 'lan' : key.split('.').at(-1)}>
+              {t(key)}
+            </span>
           </li>
         ))}
       </ul>
@@ -70,7 +72,7 @@ export function GameCard({
         href={hrefOf({ name: 'play', gameId: metadata.id })}
         data-testid={`play-${metadata.id}`}
         aria-describedby={headingId}
-        className="mt-auto inline-flex min-h-11 items-center justify-center rounded-ui bg-primary px-4 font-semibold text-primary-foreground hover:brightness-110"
+        className="pavilion-link mt-auto inline-flex min-h-11 items-center justify-center rounded-ui bg-primary px-4 font-semibold text-primary-foreground hover:brightness-110"
       >
         {t('home.play')}
       </a>

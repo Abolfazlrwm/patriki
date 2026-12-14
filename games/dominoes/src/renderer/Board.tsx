@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Dominoes renderer: the line of play (left to right in both languages, scrollable), the
  * opponent's tile count, the boneyard and your hand. Selecting a tile that fits both ends asks for
@@ -95,7 +96,16 @@ export function DominoesBoard({
   seat,
   recent,
   pendingActionId,
+  reducedMotion,
 }: DominoesBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    // The tile that was just laid drops onto its end of the line; a draw taps the boneyard count.
+    if (event.type === 'tile.played') paint.effect(`dominoes-placed-${event.data.tile}`, 'settle');
+    if (event.type === 'tile.drawn') {
+      paint.effect('dominoes-boneyard', 'score');
+      paint.ring('dominoes-boneyard', 'gentle');
+    }
+  });
   const [choosing, setChoosing] = useState<number | null>(null);
   const me = seat === 1 ? 1 : 0;
   const enabled = canAct && pendingActionId === null;
@@ -123,7 +133,7 @@ export function DominoesBoard({
   if (event?.type === 'turn.passed') message = t('dominoes.announce.pass', { player: name(event.data.seat) });
   const opponent = me === 0 ? 1 : 0;
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4">
+    <div ref={motion} data-game-surface="dominoes" className="mx-auto w-full max-w-4xl space-y-4">
       <div className="flex flex-wrap justify-between gap-2 text-sm font-semibold">
         <span data-testid="dominoes-opponent">
           {t('dominoes.opponent', { player: name(opponent), count: view.handSizes[opponent] })}
@@ -140,7 +150,11 @@ export function DominoesBoard({
             <li className="text-white">{t('dominoes.line.empty', { lead: label(view.lead) })}</li>
           )}
           {view.line.map((placed) => (
-            <li key={placed.tile} aria-label={t('dominoes.tile', { a: placed.left, b: placed.right })}>
+            <li
+              key={placed.tile}
+              data-motion={`dominoes-placed-${placed.tile}`}
+              aria-label={t('dominoes.tile', { a: placed.left, b: placed.right })}
+            >
               <Tile left={placed.left} right={placed.right} />
             </li>
           ))}

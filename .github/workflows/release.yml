@@ -1,10 +1,8 @@
-name: Release (Patriki pre-release)
+name: Release (Patriki)
 
-# Tag push vX.Y.Z: validate the version and tag, run every CI check, build the Windows installers
-# (signed only when a certificate is configured), test install/uninstall, checksum them and create
-# a GitHub PRE-release. A stable release is never published by this workflow.
-# Manual run (workflow_dispatch): the same validation, checks and build as a dry run; nothing is
-# published. Setup and secrets: docs/releases/CODE_SIGNING_SETUP.md.
+# Manual runs only build, test and assemble a candidate manifest. Only a verified tag push
+# can enter the write job. The sole official exception to pre-release publication is v0.7.0:
+# see the owner, annotation, release report and exact main rehearsal gates below.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
@@ -20,6 +18,9 @@ concurrency:
 jobs:
   validate:
     name: Version, tag and release notes
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -37,6 +38,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             node tools/release/check-version.mjs "$TAG"
           else
@@ -51,6 +53,23 @@ jobs:
           test "$(git cat-file -t "$TAG")" = tag
           test "$(git rev-parse "$TAG^{commit}")" = "$(git rev-parse HEAD)"
           git merge-base --is-ancestor HEAD origin/main
+      - name: Require the authorized tag and a successful rehearsal of this exact main commit
+        if: github.event_name == 'push' && github.ref == 'refs/tags/v0.7.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'Abolfazlrwm/patriki'
+          test "$GITHUB_ACTOR" = "$GITHUB_REPOSITORY_OWNER"
+          test "$GITHUB_TRIGGERING_ACTOR" = "$GITHUB_REPOSITORY_OWNER"
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          test "$(git for-each-ref --format='%(contents:subject)' refs/tags/v0.7.0)" = 'Patriki 0.7.0 — Play Pavilion'
+          candidate=$(git for-each-ref --format='%(contents:body)' refs/tags/v0.7.0 | sed -n 's/^Candidate-Run: //p')
+          [[ "$candidate" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate" | jq -e --arg sha "$GITHUB_SHA" '
+            .event == "workflow_dispatch" and .path == ".github/workflows/release.yml" and
+            .head_branch == "main" and .head_sha == $sha and .conclusion == "success"'
+          grep -Fxq 'OFFICIAL_RELEASE: v0.7.0' docs/releases/PATRIKI_0.7.0_FINAL_RELEASE_REPORT.md
       - name: English and Persian release notes exist
         run: |
           version="$(node -p "require('./package.json').version")"
@@ -95,6 +114,11 @@ jobs:
           rustup default stable
           rustc --version
       - uses: ./.github/actions/setup
+      - name: Confirm exact Windows source and check the WebView2 startup probe
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --test apps/desktop/scripts/webview2-readiness.test.mjs
       - name: Import the code-signing certificate (only when configured)
         id: signing
         shell: pwsh
@@ -147,7 +171,7 @@ jobs:
       - name: Verify the fresh NSIS install, launch, offline library, reinstall and uninstall
         shell: powershell
         run: ./tools/release/qualify-nsis-standard-user.ps1
-      - name: Qualify the exact release installers against 0.3.1
+      - name: Qualify installers and profile upgrades from 0.3.1 and 0.5.0
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
@@ -177,25 +201,18 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  publish:
-    name: GitHub pre-release
+  assemble:
+    name: Verify seven packages and assemble one manifest
     needs: [validate, checks, windows, desktop-unix, android]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: write
+    outputs:
+      manifest: ${{ steps.manifest.outputs.sha256 }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-release
           path: release-assets
-      - name: Checksums still match after the artifact transfer
-        working-directory: release-assets
-        run: sha256sum --check --strict SHA256SUMS.txt
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: desktop-ubuntu-22.04
@@ -204,7 +221,12 @@ jobs:
         with:
           name: desktop-macos-latest
           path: platform-assets/macos
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-release-apk
+          path: platform-assets/android
       - name: Verify exact current-version artifact names and checksums before publication
+        id: manifest
         shell: bash
         env:
           VERSION: ${{ needs.validate.outputs.version }}
@@ -216,7 +238,9 @@ jobs:
             # Reject extra files, subdirectories and symlinks. Only then read the checksum file.
             diff <(printf '%s\n' SHA256SUMS.txt "$@" | sort) <(find "$dir" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
             for artifact in SHA256SUMS.txt "$@"; do
-              test -f "$dir/$artifact" && test ! -L "$dir/$artifact" && test -s "$dir/$artifact"
+              test -f "$dir/$artifact"
+              test ! -L "$dir/$artifact"
+              test -s "$dir/$artifact"
             done
             (cd "$dir" && sha256sum -- "$@") > "$RUNNER_TEMP/computed-sums.txt"
             diff <(sort "$RUNNER_TEMP/computed-sums.txt") <(tr -d '\r' < "$dir/SHA256SUMS.txt" | sort)
@@ -228,35 +252,57 @@ jobs:
           else
             mac="patriki_${VERSION}_x86_64.dmg"
           fi
+          apk="patriki_${VERSION}_android_release_unsigned.apk"
+          verify_set platform-assets/android "$apk"
           verify_set release-assets "${windows[@]}"
           verify_set platform-assets/linux "${linux[@]}"
           verify_set platform-assets/macos "$mac"
           for name in "${linux[@]}"; do cp "platform-assets/linux/$name" release-assets/; done
           cp "platform-assets/macos/$mac" release-assets/
+          cp "platform-assets/android/$apk" release-assets/
           cd release-assets
-          sha256sum -- "${windows[@]}" "${linux[@]}" "$mac" > SHA256SUMS.txt
+          sha256sum -- "${windows[@]}" "${linux[@]}" "$mac" "$apk" > SHA256SUMS.txt
           sha256sum --check --strict SHA256SUMS.txt
+          test "$(wc -l < SHA256SUMS.txt)" -eq 7
+          echo "sha256=$(sha256sum SHA256SUMS.txt | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+          {
+            echo "Verified source: $GITHUB_SHA"
+            echo '```text'
+            stat --printf '%n %s bytes\n' ./*
+            cat SHA256SUMS.txt
+            sha256sum SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-packages-${{ github.sha }}
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Verified GitHub publication and anonymous downloads
+    needs: [validate, checks, windows, desktop-unix, android, assemble]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: android-debug-apk
-          path: platform-assets/android
-      - name: Verify the Android debug APK and add its checksum
-        shell: bash
-        env:
-          VERSION: ${{ needs.validate.outputs.version }}
-        run: |
-          set -euo pipefail
-          count=$(find platform-assets/android -mindepth 1 -maxdepth 1 -type f -name '*.apk' | wc -l)
-          test "$count" -eq 1
-          apk=$(find platform-assets/android -mindepth 1 -maxdepth 1 -type f -name '*.apk')
-          test -s "$apk"
-          cp "$apk" "release-assets/patriki_${VERSION}_android_debug.apk"
-          (cd release-assets && sha256sum "patriki_${VERSION}_android_debug.apk" >> SHA256SUMS.txt)
-          (cd release-assets && sha256sum --check --strict SHA256SUMS.txt)
-      - name: Publish or verify the same pre-release, then independently download all assets
+          name: verified-packages-${{ github.sha }}
+          path: release-assets
+      - name: Recheck the tag, publish an exact verified draft and verify the public downloads
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.validate.outputs.version }}
+          MANIFEST: ${{ needs.assemble.outputs.manifest }}
           SIGNED: ${{ needs.windows.outputs.signed }}
         run: bash tools/release/publish-prerelease.sh

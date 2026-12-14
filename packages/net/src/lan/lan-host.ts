@@ -18,6 +18,9 @@ import {
   decodeClientFrame,
   displayNameSchema,
   parseLanControl,
+  isExpression,
+  type LanReaction,
+  type ExpressionId,
   TIMING,
   type LanDirection,
   type LanLobby,
@@ -101,6 +104,29 @@ export class LanHostAuthority<C, S, A, V, E extends GameEvent> {
   #clock: unknown = null;
   #directions = new Map<number, LanDirection>();
   #onLobby = new Listeners<LanLobby>();
+  #reactions = new Listeners<LanReaction>();
+  #reactionBudgets = new Map<number, TokenBucket>();
+  #reactionSerial = 0;
+  subscribeReactions(listener: (event: LanReaction) => void) {
+    return this.#reactions.add(listener);
+  }
+  react(id: ExpressionId) {
+    this.#broadcastReaction(0, id);
+  }
+  #broadcastReaction(seat: number, id: ExpressionId) {
+    if (!this.#options.lobby || this.#phase !== 'playing' || !isExpression(id)) return;
+    const now = this.#scheduler.now();
+    const budget = this.#reactionBudgets.get(seat) ?? new TokenBucket(3, 0.5, now);
+    this.#reactionBudgets.set(seat, budget);
+    if (!budget.take(now)) return;
+    const event: LanReaction = { t: 'lan.reaction', seat, id, serial: ++this.#reactionSerial };
+    this.#reactions.emit(event);
+    const text = JSON.stringify(event);
+    for (const peer of this.#peers.values()) {
+      if (peer.joined && peer.resumeToken && this.#resumable.get(peer.resumeToken)?.peer === peer.peer.id)
+        peer.peer.send(text);
+    }
+  }
   #globalJoins: TokenBucket;
   get host() {
     return this.#host;
@@ -298,6 +324,8 @@ export class LanHostAuthority<C, S, A, V, E extends GameEvent> {
     this.#resumable.clear();
     this.#directions.clear();
     this.#onLobby.clear();
+    this.#reactions.clear();
+    this.#reactionBudgets.clear();
   }
   #action(id: string, d: string, envelope: Parameters<SessionHost<C, S, A, V, E>['handleAction']>[1]) {
     if (
@@ -426,7 +454,9 @@ export class LanHostAuthority<C, S, A, V, E extends GameEvent> {
         this.#reject(state, ERROR_CODES.notMember, CLOSE_POLICY);
         return;
       }
-      if (control.data.t === 'lan.leave') {
+      if (control.data.t === 'lan.react') {
+        this.#broadcastReaction(lease.seat, control.data.id);
+      } else if (control.data.t === 'lan.leave') {
         if (this.#phase === 'playing' && this.host.session.status === 'active') this.close();
         else {
           if (state.resumeToken) this.#resumable.delete(state.resumeToken);

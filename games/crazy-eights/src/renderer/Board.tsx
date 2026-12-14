@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Crazy Eights renderer: the other players (card backs and counts), the stock and the discard pile
  * with the active suit, and the viewer's hand. Playable cards are outlined; choosing an eight opens
@@ -26,7 +27,12 @@ export function CrazyEightsBoard({
   players,
   recent,
   pendingActionId,
+  reducedMotion,
 }: CrazyEightsBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'card.played') paint.effect('crazy-eights-top', 'deal');
+    if (event.type === 'card.drawn') paint.effect('crazy-eights-stock', 'flip');
+  });
   const [eight, setEight] = useState<number | null>(null);
   const enabled = canAct && pendingActionId === null && !view.over;
   const name = (seat: number) => players.find((player) => player.seat === seat)?.displayName ?? '';
@@ -50,7 +56,7 @@ export function CrazyEightsBoard({
   const others = Array.from({ length: view.players }, (_, seat) => seat).filter((seat) => seat !== view.seat);
   const handFor = (seat: number) => (view.revealed ? (view.revealed[seat] ?? []) : null);
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5">
+    <div ref={motion} data-game-surface="crazy-eights" className="mx-auto w-full max-w-4xl space-y-5">
       <ul className="flex flex-wrap justify-center gap-4" aria-label={t('crazy-eights.opponents')}>
         {others.map((seat) => {
           const shown = handFor(seat);

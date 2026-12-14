@@ -30,5 +30,6 @@
   "backgammon.from.bar": "the bar",
   "backgammon.to.off": "off the board",
   "backgammon.result.limit": "Move limit reached. The lower pip count wins.",
-  "backgammon.result.limit-draw": "Move limit reached with equal pip counts. It is a draw."
+  "backgammon.result.limit-draw": "Move limit reached with equal pip counts. It is a draw.",
+  "backgammon.empty-point": "empty"
 }

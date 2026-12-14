@@ -8,6 +8,9 @@ import {
   encodeFrame,
   PROTOCOL_VERSION,
   parseLanLobby,
+  parseLanReaction,
+  type ExpressionId,
+  type LanReaction,
   type LanLobby,
   type LanDirection,
   type ClientMessage,
@@ -34,6 +37,7 @@ export interface LanJoinOptions {
   readonly joinToken?: string;
   readonly resumeToken?: string;
   readonly onLobby?: (state: LanLobby) => void;
+  readonly onReaction?: (event: LanReaction) => void;
 }
 
 export interface LanWelcome {
@@ -51,6 +55,7 @@ export function joinLanSession(options: LanJoinOptions): Promise<{
   ready: (ready: boolean) => void;
   steer: (dir: LanDirection) => void;
   leave: () => void;
+  react: (id: ExpressionId) => void;
 }> {
   const messages = new Listeners<ServerMessage>();
   const closed = new Listeners<string>();
@@ -79,6 +84,13 @@ export function joinLanSession(options: LanJoinOptions): Promise<{
       },
     };
     options.socket.onMessage((text) => {
+      if (welcomed && options.onReaction && text.length < 256) {
+        const event = parseLanReaction(text);
+        if (event.success) {
+          options.onReaction(event.data);
+          return;
+        }
+      }
       if (welcomed && options.onLobby) {
         const lobby = parseLanLobby(text);
         if (lobby.success) {
@@ -96,6 +108,7 @@ export function joinLanSession(options: LanJoinOptions): Promise<{
           const d = message.d;
           resolve({
             transport,
+            react: (id) => options.socket.send(JSON.stringify({ t: 'lan.react', id })),
             ready: (ready) => options.socket.send(JSON.stringify({ t: 'lan.ready', ready })),
             steer: (dir) => options.socket.send(JSON.stringify({ t: 'lan.steer', dir })),
             leave: () => options.socket.send(JSON.stringify({ t: 'lan.leave' })),

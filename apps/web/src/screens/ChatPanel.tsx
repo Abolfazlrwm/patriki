@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { audio } from '../experience/audio';
+import { parseExpression } from '@patriki/protocol';
+import { ExpressComposer, MessageFeed, expressionPreview } from '../experience/Expressions';
+import { Medallion } from '@patriki/ui';
+import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../online/api';
 import type { Translate } from '../translate';
 
@@ -11,12 +15,7 @@ type Conversation = {
 type ChatMessage = { id: string; senderId: string; body: string; createdAt: string; readAt: string | null };
 type Contact = { profile: Person; state: 'incoming' | 'outgoing' | 'friends' };
 
-const field = 'block w-full rounded-ui border border-input bg-surface px-3 py-2';
-const button = 'min-h-11 rounded-ui border border-input px-3 py-2 font-semibold';
-const icon: Record<string, string> = { sun: '☀', moon: '☾', star: '☆', leaf: '❧' };
-const time = new Intl.DateTimeFormat(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' });
-const clock = (at: string) => time.format(new Date(at));
-const preview = (body: string) => (body.length > 40 ? `${body.slice(0, 40)}…` : body);
+const button = 'min-h-11 rounded-ui border border-input bg-surface px-3 py-2 font-semibold';
 
 /**
  * Private chat with accepted friends over the account API. The conversation list and the open
@@ -40,7 +39,11 @@ export function ChatPanel({
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const [threadRevision, setThreadRevision] = useState(0);
-  const listRef = useRef<HTMLUListElement | null>(null);
+  const selectPeer = (person: Person | null) => {
+    setMessages(null);
+    setNotice(null);
+    setPeer(person);
+  };
   const reload = useCallback(() => setRevision((value) => value + 1), []);
   const reloadThread = useCallback(() => setThreadRevision((value) => value + 1), []);
 
@@ -59,8 +62,13 @@ export function ChatPanel({
         if (mine.status === 200) setNotice(null);
       } else if (mine.status === 401 || contacts.status === 401) setNotice('online.error.signIn');
     };
-    void load();
-    const timer = window.setInterval(() => void load(), 8000);
+    const refresh = () => {
+      void load().catch(() => {
+        if (current) setNotice('online.error.unreachable');
+      });
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 8000);
     return () => {
       current = false;
       window.clearInterval(timer);
@@ -83,29 +91,26 @@ export function ChatPanel({
         setMessages(result.body);
         setNotice(null);
         if (result.body.some((m) => m.senderId !== me && !m.readAt))
-          void apiRequest(`/chat/direct/${peer.userId}/read`, { method: 'POST', token });
+          void apiRequest(`/chat/direct/${peer.userId}/read`, { method: 'POST', token }).catch(
+            () => undefined,
+          );
       }
     };
-    void load();
-    const timer = window.setInterval(() => void load(), 4000);
+    const refresh = () => {
+      void load().catch(() => {
+        if (current) setNotice('online.error.unreachable');
+      });
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 4000);
     return () => {
       current = false;
       window.clearInterval(timer);
     };
   }, [peer, token, me, threadRevision]);
 
-  // Keep the newest message in view as the thread grows (the API returns newest first).
-  useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [messages]);
-
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    if (!peer) return;
-    const value = new FormData(form).get('body');
-    const body = typeof value === 'string' ? value.trim() : '';
-    if (!body) return;
+  async function send(body: string): Promise<boolean> {
+    if (!peer || busy) return false;
     setBusy(true);
     setNotice(null);
     try {
@@ -114,9 +119,10 @@ export function ChatPanel({
         body: { peer: peer.userId, body },
       });
       if (result.status === 201) {
-        form.reset();
+        if (parseExpression(body)) audio.play('sticker');
         reload();
         reloadThread();
+        return true;
       } else
         setNotice(
           result.status === 429
@@ -132,12 +138,13 @@ export function ChatPanel({
     } finally {
       setBusy(false);
     }
+    return false;
   }
 
   const conversed = new Set((conversations ?? []).map((c) => c.profile.userId));
   const quiet = (friends ?? []).filter((f) => !conversed.has(f.profile.userId));
   return (
-    <section className="space-y-3 rounded-ui border border-border p-4" aria-label={t('chat.title')}>
+    <section className="pavilion-chat space-y-3 p-4" aria-label={t('chat.title')}>
       <h2 className="text-xl font-bold">{t('chat.title')}</h2>
       {notice && <p aria-live="polite">{t(notice)}</p>}
       {!peer ? (
@@ -151,15 +158,15 @@ export function ChatPanel({
                   <button
                     type="button"
                     className={`${button} flex-1 text-start`}
-                    onClick={() => setPeer(c.profile)}
+                    onClick={() => selectPeer(c.profile)}
                   >
                     <bdi>
-                      {icon[c.profile.avatar] ?? ''} {c.profile.displayName}
+                      <Medallion kind={c.profile.avatar} /> {c.profile.displayName}
                       {c.profile.username && <> · @{c.profile.username}</>}
                     </bdi>{' '}
                     <span className="text-muted-foreground" dir="auto">
                       {c.last.mine ? '› ' : '‹ '}
-                      {preview(c.last.body)}
+                      {expressionPreview(c.last.body, t)}
                     </span>
                   </button>
                   {c.unread > 0 && (
@@ -180,9 +187,9 @@ export function ChatPanel({
                 <ul className="flex flex-wrap gap-2">
                   {quiet.map((f) => (
                     <li key={f.profile.userId}>
-                      <button type="button" className={button} onClick={() => setPeer(f.profile)}>
+                      <button type="button" className={button} onClick={() => selectPeer(f.profile)}>
                         <bdi>
-                          {icon[f.profile.avatar] ?? ''} {f.profile.displayName}
+                          <Medallion kind={f.profile.avatar} /> {f.profile.displayName}
                         </bdi>
                       </button>
                     </li>
@@ -195,36 +202,35 @@ export function ChatPanel({
       ) : (
         <>
           <div className="flex items-center gap-3">
-            <button type="button" className={button} onClick={() => setPeer(null)}>
+            <button type="button" className={button} onClick={() => selectPeer(null)}>
               {t('chat.back')}
             </button>
             <bdi className="font-bold">
-              {icon[peer.avatar] ?? ''} {peer.displayName}
+              <Medallion kind={peer.avatar} /> {peer.displayName}
               {peer.username && <> · @{peer.username}</>}
             </bdi>
           </div>
-          <ul ref={listRef} className="max-h-72 space-y-1 overflow-y-auto" aria-live="polite">
-            {[...(messages ?? [])].reverse().map((m) => (
-              <li key={m.id} className={m.senderId === me ? 'text-primary' : ''}>
-                <bdi>{m.senderId === me ? t('chat.me') : peer.displayName}</bdi>{' '}
-                <span className="text-xs text-muted-foreground">{clock(m.createdAt)}</span>
-                <p dir="auto">{m.body}</p>
-              </li>
-            ))}
-          </ul>
-          <form className="flex gap-2" onSubmit={(e) => void send(e)}>
-            <input
-              className={field}
-              name="body"
-              dir="auto"
-              maxLength={480}
-              required
-              placeholder={t('chat.placeholder')}
-            />
-            <button className={button} disabled={busy}>
-              {t('chat.send')}
-            </button>
-          </form>
+          <MessageFeed
+            key={peer.userId}
+            t={t}
+            busy={busy}
+            send={send}
+            rows={[...(messages ?? [])].reverse().map((m) => ({
+              id: m.id,
+              body: m.body,
+              mine: m.senderId === me,
+              name: m.senderId === me ? t('chat.me') : peer.displayName,
+              actor: m.senderId,
+              at: m.createdAt,
+            }))}
+          />
+          <ExpressComposer
+            key={`compose-${peer.userId}`}
+            t={t}
+            busy={busy}
+            send={send}
+            label={t('expr.compose')}
+          />
         </>
       )}
     </section>

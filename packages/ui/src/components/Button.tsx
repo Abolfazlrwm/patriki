@@ -32,8 +32,9 @@ export function Button({
   return (
     <button
       type={type}
+      data-variant={variant}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-ui font-semibold transition',
+        'pavilion-button inline-flex items-center justify-center gap-2 rounded-ui font-semibold transition',
         'disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
         sizes[size],

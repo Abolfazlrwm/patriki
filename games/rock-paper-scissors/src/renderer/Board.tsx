@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Rock Paper Scissors renderer: three large choice buttons with icons and names, the score, a
  * reveal of the last round and a history. The opponent's pending choice is never in the view.
@@ -28,7 +29,15 @@ export function RockPaperScissorsBoard({
   players,
   seat,
   pendingActionId,
+  recent,
+  reducedMotion,
 }: RockPaperScissorsBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'round.revealed') {
+      paint.effect('rps-last-round', 'flip');
+      paint.effect('rps-score', 'score', 75);
+    }
+  });
   const name = (s: number) => players.find((player) => player.seat === s)?.displayName ?? '';
   const label = (choice: Choice) => t(`rock-paper-scissors.choice.${choice}`);
   const last = view.rounds.at(-1);
@@ -45,7 +54,7 @@ export function RockPaperScissorsBoard({
   };
   const other = seat === 0 ? 1 : seat === 1 ? 0 : null;
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4">
+    <div ref={motion} data-game-surface="rock-paper-scissors" className="mx-auto w-full max-w-2xl space-y-4">
       <p className="text-center text-lg font-bold" data-testid="rps-score">
         {t('rock-paper-scissors.score', {
           first: name(0),

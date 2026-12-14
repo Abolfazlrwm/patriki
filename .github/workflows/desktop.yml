@@ -40,11 +40,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify checkout matches the event commit
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Linux system libraries for Tauri 2 (WebKitGTK 4.1)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb xauth dbus-x11 python3-xlib python3-pil openbox wmctrl python3-pyatspi gir1.2-atspi-2.0 at-spi2-core libatk-adaptor xdotool libnss3-tools
+          sudo apt-get install -y rpm libarchive-tools libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb xauth dbus-x11 python3-xlib python3-pil openbox wmctrl python3-pyatspi gir1.2-atspi-2.0 at-spi2-core libatk-adaptor xdotool libnss3-tools
       - name: Rust stable
         shell: bash
         run: |
@@ -52,6 +55,8 @@ jobs:
           rustup default stable
           rustc --version
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        # Candidates and tag builds start with a clean native target directory.
+        if: ${{ !inputs.unix_only }}
         with:
           path: |
             ~/.cargo/registry
@@ -60,6 +65,9 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
       - uses: ./.github/actions/setup
+      - name: Check WebView2 marker readiness during startup
+        if: runner.os == 'Windows'
+        run: node --test apps/desktop/scripts/webview2-readiness.test.mjs
       - name: Isolate any previously cached bundler outputs before building
         shell: bash
         run: |
@@ -133,6 +141,56 @@ jobs:
           path: ${{ runner.temp }}/patriki-native-release
           if-no-files-found: error
           retention-days: 7
+      - name: Match the Linux payloads by release metadata, ELF architecture and build ID
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          trap 'echo "::error::Linux package verification failed at line $LINENO: $BASH_COMMAND"' ERR
+          version=$(node -p "require('./package.json').version")
+          packages="$RUNNER_TEMP/patriki-native-release"
+          deb_file="$packages/patriki_${version}_amd64.deb"
+          rpm_file="$packages/patriki-${version}-1.x86_64.rpm"
+          image="$packages/patriki_${version}_amd64.AppImage"
+          deb_fields=$(dpkg-deb -f "$deb_file" Version Architecture)
+          printf 'Debian: %s\n' "$deb_fields"
+          test "$(dpkg-deb -f "$deb_file" Version)" = "$version"
+          test "$(dpkg-deb -f "$deb_file" Architecture)" = amd64
+          rpm_fields=$(rpm --query --package --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}\n' "$rpm_file")
+          printf 'RPM: %q (expected %s-1.x86_64)\n' "$rpm_fields" "$version"
+          test "$rpm_fields" = "${version}-1.x86_64"
+          inspect=$(mktemp -d "$RUNNER_TEMP/patriki-linux-check.XXXXXXXX")
+          cd "$inspect"
+          dpkg-deb -x "$deb_file" deb
+          # Read the whole RPM with libarchive, not a streaming converter/reader pipeline.
+          # Check the extracted program against the package's own file table as well as its ELF ID.
+          rpm --checksig "$rpm_file"
+          test "$(rpm -qp --qf '%{FILEDIGESTALGO}' "$rpm_file")" = 8
+          expected=$(rpm -qp --qf '[%{FILENAMES} %{FILEDIGESTS}\n]' "$rpm_file" |
+            awk '$1 == "/usr/bin/patriki-desktop" {print $2}')
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          mkdir rpm
+          bsdtar -xf "$rpm_file" -C rpm
+          printf '%s  rpm/usr/bin/patriki-desktop\n' "$expected" | sha256sum --check --strict
+          "$image" --appimage-extract 'usr/bin/patriki-desktop'
+          for folder in deb rpm squashfs-root; do
+            exe="$folder/usr/bin/patriki-desktop"
+            echo "Checking $exe"
+            test -f "$exe"
+            test -x "$exe"
+            test ! -L "$exe"
+            file "$exe"
+            # Verify ELF fields rather than relying on distribution-specific libmagic prose.
+            header=$(readelf -h "$exe")
+            grep -E 'Class: +ELF64$' <<< "$header"
+            grep -E 'Machine: +Advanced Micro Devices X86-64$' <<< "$header"
+            id=$(readelf -n "$exe" | awk '/Build ID:/{print $3}')
+            echo "$folder: $id"
+            [[ "$id" =~ ^[0-9a-f]+$ ]]
+            if [[ "$folder" == deb ]]; then reference="$id"; fi
+            test "$id" = "$reference"
+          done
       - name: Install the Debian package and play a complete match in its native WebView
         if: runner.os == 'Linux'
         shell: bash
@@ -191,4 +249,6 @@ jobs:
           trap - EXIT
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$dest/Contents/Info.plist")" = 'io.github.abolfazlrwm.patriki'
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$dest/Contents/Info.plist")" = "$version"
+          binary=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$dest/Contents/Info.plist")
+          test "$(lipo -archs "$dest/Contents/MacOS/$binary")" = "$(uname -m)"
           swift tools/release/verify-installed-macos.swift "$dest"

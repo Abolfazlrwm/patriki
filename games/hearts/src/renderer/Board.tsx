@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Hearts renderer: the viewer sits at the bottom, the other three players left, top and right.
  * The current trick is shown in the middle, with the scoreboard beside it. During the pass phase
@@ -27,7 +28,13 @@ export function HeartsBoard({
   players,
   recent,
   pendingActionId,
+  reducedMotion,
 }: HeartsBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'card.played') paint.effect(`hearts-trick-${event.data.seat}`, 'deal');
+    if (event.type === 'hand.scored' || event.type === 'trick.won') paint.effect('hearts-scores', 'score');
+    if (event.type === 'cards.exchanged') paint.ring('hearts-table', 'gentle');
+  });
   const [chosen, setChosen] = useState<readonly number[]>([]);
   const enabled = canAct && pendingActionId === null && !view.over;
   const me = view.seat ?? 0;
@@ -91,7 +98,7 @@ export function HeartsBoard({
     );
   };
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4">
+    <div ref={motion} data-game-surface="hearts" className="mx-auto w-full max-w-5xl space-y-4">
       <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
         <section
           aria-label={t('hearts.table')}

@@ -1,3 +1,4 @@
+import { useBoardMotion, gridKey } from '@patriki/ui';
 /**
  * 2048 renderer: the 4 × 4 board with value-coloured tiles, score and best tile. Play with the
  * arrow keys (or W A S D), by swiping on the board, or with the four direction buttons. The board
@@ -6,6 +7,7 @@
 import { useEffect, useRef } from 'react';
 import type { GameRendererProps } from '@patriki/game-sdk/react';
 import { Button, cx, LiveRegion } from '@patriki/ui';
+import { slideTrails, trailsMatch } from './trails.js';
 import {
   SIZE,
   type Direction,
@@ -44,7 +46,37 @@ const COLORS: readonly (readonly [string, string])[] = [
 const tileColors = (value: number) =>
   COLORS[Math.min(COLORS.length - 1, value === 0 ? 0 : Math.log2(value))] ?? ['#3c3a32', '#ffffff'];
 
-export function Merge2048Board({ view, canAct, dispatch, t, recent, pendingActionId }: Merge2048BoardProps) {
+export function Merge2048Board({
+  view,
+  canAct,
+  dispatch,
+  t,
+  recent,
+  pendingActionId,
+  reducedMotion,
+}: Merge2048BoardProps) {
+  // The board this device showed before the newest committed slide (read by the motion plan,
+  // refreshed after it has run).
+  const shown = useRef(view.board);
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type !== 'tiles.slid') return;
+    const slot = (cell: number) => gridKey('merge-2048-cell', cell, SIZE);
+    const tile = (cell: number) => gridKey('merge-2048-tile', cell, SIZE);
+    const trails = slideTrails(shown.current, event.data.direction);
+    // Only animate a slide this device can fully explain from the board it was showing.
+    if (trailsMatch(trails, shown.current, view.board, event.data.spawned)) {
+      for (const trail of trails) {
+        const farthest = trail.from.at(-1);
+        if (farthest !== undefined && farthest !== trail.to) paint.travel([slot(farthest)], tile(trail.to));
+        if (trail.from.length > 1) paint.effect(tile(trail.to), 'score', 140);
+      }
+    }
+    paint.effect(tile(event.data.spawned), 'settle', 110);
+    if (event.data.gained > 0) paint.effect('merge-2048-score', 'score');
+  });
+  useEffect(() => {
+    shown.current = view.board;
+  }, [view.board]);
   const enabled = canAct && pendingActionId === null && !view.over;
   const options = new Set(view.options);
   const move = (direction: Direction) => {
@@ -77,7 +109,7 @@ export function Merge2048Board({ view, canAct, dispatch, t, recent, pendingActio
         })
       : '';
   return (
-    <div className="mx-auto w-full max-w-md space-y-3">
+    <div ref={motion} data-game-surface="merge-2048" className="mx-auto w-full max-w-md space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
         <span data-testid="merge-2048-score">{t('merge-2048.score', { score: view.score })}</span>
         <span>{t('merge-2048.best', { value: view.best })}</span>
@@ -114,13 +146,21 @@ export function Merge2048Board({ view, canAct, dispatch, t, recent, pendingActio
                   data-testid={`merge-2048-cell-${row}-${column}`}
                   data-value={value}
                   aria-label={value === 0 ? t('merge-2048.empty') : String(value)}
-                  className={cx(
-                    'flex aspect-square items-center justify-center rounded-lg font-extrabold transition-colors',
-                    value >= 1024 ? 'text-xl' : 'text-3xl',
-                  )}
-                  style={{ background, color }}
+                  className="relative aspect-square rounded-lg bg-[#cdc1b4]"
                 >
-                  {value === 0 ? '' : value}
+                  {/* The slot stays put; only the printed tile slides, merges and settles. */}
+                  {value !== 0 && (
+                    <span
+                      data-motion={`merge-2048-tile-${row}-${column}`}
+                      className={cx(
+                        'absolute inset-0 flex items-center justify-center rounded-lg font-extrabold',
+                        value >= 1024 ? 'text-xl' : 'text-3xl',
+                      )}
+                      style={{ background, color }}
+                    >
+                      {value}
+                    </span>
+                  )}
                 </div>
               );
             })}

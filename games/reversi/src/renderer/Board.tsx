@@ -1,3 +1,4 @@
+import { useBoardMotion, gridKey } from '@patriki/ui';
 /**
  * Reversi renderer: a green 8×8 board, legal squares marked with a small dot, the disc count and
  * announcements of flips and automatic passes. Square names (a1–h8) are shown in Latin script in
@@ -39,10 +40,23 @@ export function ReversiBoard({
   players,
   recent,
   pendingActionId,
+  reducedMotion,
 }: ReversiBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'disc.placed') {
+      paint.effect(gridKey('reversi', event.data.cell, 8), 'settle');
+      event.data.flipped
+        .slice(0, 12)
+        .forEach((cell, i) => paint.effect(gridKey('reversi', cell, 8), 'flip', 12 * i));
+    }
+  });
   const legal = new Set(view.legal);
   return (
-    <div className="mx-auto w-full max-w-[min(92vw,34rem,calc(100dvh_-_22rem))] space-y-3">
+    <div
+      ref={motion}
+      data-game-surface="reversi"
+      className="mx-auto w-full max-w-[min(92vw,34rem,calc(100dvh_-_22rem))] space-y-3"
+    >
       <p className="text-center font-semibold" data-testid="reversi-score">
         {t('reversi.score', { dark: view.counts[0], light: view.counts[1] })}
       </p>

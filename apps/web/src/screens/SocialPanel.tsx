@@ -1,3 +1,4 @@
+import { Medallion } from '@patriki/ui';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { gameModules } from '../games/registry.generated';
 import { apiRequest } from '../online/api';
@@ -24,7 +25,7 @@ const button = 'min-h-11 rounded-ui border border-input px-3 py-2 font-semibold'
 const icon: Record<string, string> = { sun: '☀', moon: '☾', star: '☆', leaf: '❧' };
 const name = (p: Person) => (
   <bdi>
-    {icon[p.avatar]} {p.displayName}
+    <Medallion kind={p.avatar} /> {p.displayName}
     {p.username && <> · @{p.username}</>}
   </bdi>
 );
@@ -137,7 +138,16 @@ export function SocialPanel({ token, t }: { readonly token: string; readonly t: 
   );
   const profile = data?.dashboard.profile;
   return (
-    <section className="space-y-4" aria-label={t('social.title')}>
+    <section className="pavilion-social space-y-4 p-4" aria-label={t('social.title')}>
+      {profile && (
+        <div className="game-dossier" data-shelf="party">
+          <Medallion kind={profile.avatar} />
+          <div>
+            <div className="eyebrow">{t('pavilion.profile')}</div>
+            <strong>{profile.displayName}</strong>
+          </div>
+        </div>
+      )}
       {message && <p aria-live="polite">{t(message)}</p>}
       <button type="button" className={button} disabled={busy} onClick={reload}>
         {t('social.retry')}

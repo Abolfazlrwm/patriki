@@ -1,3 +1,4 @@
+import { useBoardMotion } from '@patriki/ui';
 /**
  * Nim renderer: one row per pile. Each object is a button: choosing the k-th object of a pile takes
  * that object and everything after it, so a whole move is one click and works with the keyboard.
@@ -8,11 +9,27 @@ import type { NimAction, NimEvent, NimView } from '../engine/rules.js';
 
 export type NimBoardProps = GameRendererProps<NimView, NimAction, NimEvent>;
 
-export function NimBoard({ view, canAct, dispatch, t, players, recent, pendingActionId }: NimBoardProps) {
+export function NimBoard({
+  view,
+  canAct,
+  dispatch,
+  t,
+  players,
+  recent,
+  pendingActionId,
+  reducedMotion,
+}: NimBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type !== 'objects.taken') return;
+    // The taken objects are gone, so the puff appears where the row now ends.
+    const left = view.piles[event.data.pile] ?? 0;
+    if (left > 0) paint.burst(`nim-take-${event.data.pile}-1`);
+    else paint.ring(`nim-pile-${event.data.pile}`, 'impact');
+  });
   const name = (seat: number) => players.find((player) => player.seat === seat)?.displayName ?? '';
   const taken = recent.at(-1)?.events.find((event) => event.type === 'objects.taken');
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-3">
+    <div ref={motion} data-game-surface="nim" className="mx-auto w-full max-w-2xl space-y-3">
       <p className="text-muted-foreground">{t('nim.choose')}</p>
       <ol aria-label={t('nim.board.label')} className="space-y-3">
         {view.piles.map((size, pile) => (

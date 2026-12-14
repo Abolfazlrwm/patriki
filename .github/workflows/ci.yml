@@ -40,6 +40,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - name: Check the release publisher syntax
+        run: bash -n tools/release/publish-prerelease.sh
       - run: pnpm run format:check
       - run: pnpm run lint
       - run: pnpm run typecheck
@@ -62,19 +64,17 @@ jobs:
           POSTGRES_USER: patriki
           POSTGRES_PASSWORD: patriki-ci-only
           POSTGRES_DB: patriki_test
-        ports: ['55418:5432']
+        ports: ['127.0.0.1::5432']
         options: >-
           --health-cmd "pg_isready -U patriki -d patriki_test"
           --health-interval 2s --health-timeout 3s --health-retries 30
       redis:
         image: redis:8-alpine@sha256:2bde1a2433be5f310d1be735ac9024348caee9e03de84e20f17bc324d8c04177
-        ports: ['56418:6379']
+        ports: ['127.0.0.1::6379']
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 2s --health-timeout 3s --health-retries 30
     env:
-      TEST_DATABASE_URL: postgresql://patriki:patriki-ci-only@127.0.0.1:55418/patriki_test
-      TEST_REDIS_URL: redis://127.0.0.1:56418/1
       # Fail instead of skipping the integration suites when a service is unreachable.
       TEST_REQUIRE_SERVICES: 'true'
     steps:
@@ -82,6 +82,18 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - name: Use the ephemeral host ports assigned to this job's healthy services
+        shell: bash
+        env:
+          PG_PORT: ${{ job.services.postgres.ports['5432'] }}
+          REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+        run: |
+          set -euo pipefail
+          [[ "$PG_PORT" =~ ^[1-9][0-9]*$ && "$REDIS_PORT" =~ ^[1-9][0-9]*$ ]]
+          {
+            echo "TEST_DATABASE_URL=postgresql://patriki:patriki-ci-only@127.0.0.1:${PG_PORT}/patriki_test"
+            echo "TEST_REDIS_URL=redis://127.0.0.1:${REDIS_PORT}/1"
+          } >> "$GITHUB_ENV"
       - run: pnpm run test
 
   database:
@@ -95,7 +107,7 @@ jobs:
           POSTGRES_USER: patriki
           POSTGRES_PASSWORD: patriki-ci-only
           POSTGRES_DB: patriki_test
-        ports: ['55418:5432']
+        ports: ['127.0.0.1::5432']
         options: >-
           --health-cmd "pg_isready -U patriki -d patriki_test"
           --health-interval 2s --health-timeout 3s --health-retries 30
@@ -108,14 +120,15 @@ jobs:
         working-directory: apps/server
         run: pnpm exec prisma validate
       - name: Previous release tag (the upgrade starts from its migrations)
-        run: git fetch --no-tags --depth=1 origin refs/tags/v0.3.0:refs/tags/v0.3.0 refs/tags/v0.3.1:refs/tags/v0.3.1
+        run: git fetch --no-tags --depth=1 origin refs/tags/v0.3.0:refs/tags/v0.3.0 refs/tags/v0.3.1:refs/tags/v0.3.1 refs/tags/v0.5.0:refs/tags/v0.5.0
       - name: Fresh install and upgrade from v0.3.0 keep records and match the schema
         working-directory: apps/server
         env:
-          ADMIN_DATABASE_URL: postgresql://patriki:patriki-ci-only@127.0.0.1:55418/postgres
+          ADMIN_DATABASE_URL: postgresql://patriki:patriki-ci-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/postgres
         run: |
           pnpm run db:check-migrations --from v0.3.0
           pnpm run db:check-migrations --from v0.3.1
+          pnpm run db:check-migrations --from v0.5.0
 
   self-host:
     name: Self-host images, database roles and readiness
@@ -177,19 +190,17 @@ jobs:
           POSTGRES_USER: patriki
           POSTGRES_PASSWORD: patriki-ci-only
           POSTGRES_DB: patriki_test
-        ports: ['55418:5432']
+        ports: ['127.0.0.1::5432']
         options: >-
           --health-cmd "pg_isready -U patriki -d patriki_test"
           --health-interval 2s --health-timeout 3s --health-retries 30
       redis:
         image: redis:8-alpine@sha256:2bde1a2433be5f310d1be735ac9024348caee9e03de84e20f17bc324d8c04177
-        ports: ['56418:6379']
+        ports: ['127.0.0.1::6379']
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 2s --health-timeout 3s --health-retries 30
     env:
-      TEST_DATABASE_URL: postgresql://patriki:patriki-ci-only@127.0.0.1:55418/patriki_test
-      TEST_REDIS_URL: redis://127.0.0.1:56418/1
       # Fail instead of skipping the integration suites when a service is unreachable.
       TEST_REQUIRE_SERVICES: 'true'
       TEST_AUTH_E2E: 'true'
@@ -198,6 +209,18 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - name: Use the ephemeral host ports assigned to this job's healthy services
+        shell: bash
+        env:
+          PG_PORT: ${{ job.services.postgres.ports['5432'] }}
+          REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+        run: |
+          set -euo pipefail
+          [[ "$PG_PORT" =~ ^[1-9][0-9]*$ && "$REDIS_PORT" =~ ^[1-9][0-9]*$ ]]
+          {
+            echo "TEST_DATABASE_URL=postgresql://patriki:patriki-ci-only@127.0.0.1:${PG_PORT}/patriki_test"
+            echo "TEST_REDIS_URL=redis://127.0.0.1:${REDIS_PORT}/1"
+          } >> "$GITHUB_ENV"
       - run: pnpm exec turbo run build --filter @patriki/web --filter @patriki/server
       - run: DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter @patriki/server db:migrate
       - name: Install Chromium for Playwright

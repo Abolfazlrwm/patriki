@@ -1,3 +1,4 @@
+import { useBoardMotion, gridKey } from '@patriki/ui';
 /**
  * Battleship renderer: your own grid (your ships and the shots you received) and the enemy grid
  * (your shots, sunk enemy ships). Coordinates use letters A–J and numbers 1–10 in both languages.
@@ -27,7 +28,22 @@ export function BattleshipBoard({
   seat,
   recent,
   pendingActionId,
+  reducedMotion,
 }: BattleshipBoardProps) {
+  const motion = useBoardMotion(recent, reducedMotion, (event, paint) => {
+    if (event.type === 'shot.fired') {
+      const board = event.data.seat === seat ? 'battleship-target' : 'battleship-own';
+      const key = (cell: number) => gridKey(board, cell, 10);
+      // A miss is a quiet splash; a hit flashes and scatters; a sunk ship is outlined end to end.
+      paint.ring(key(event.data.cell), event.data.hit ? 'impact' : 'gentle');
+      if (event.data.hit) paint.burst(key(event.data.cell), 60);
+      if (event.data.sunk !== null) {
+        const victim = event.data.seat === 0 ? 1 : 0;
+        const ship = view.sunk[victim].find((sunk) => sunk.cells.includes(event.data.cell));
+        ship?.cells.forEach((cell, index) => paint.ring(key(cell), 'prize', 160 + index * 55));
+      }
+    } else if (event.type === 'fleet.shuffled') paint.ring('battleship-own', 'gentle');
+  });
   const me = seat === 1 ? 1 : 0;
   const enemy = me === 0 ? 1 : 0;
   const enabled = canAct && pendingActionId === null;
@@ -63,7 +79,7 @@ export function BattleshipBoard({
   };
 
   const ownGrid = (
-    <section className="space-y-2">
+    <section data-motion="battleship-own" className="space-y-2">
       <h2 className="font-bold">{t('battleship.own.title')}</h2>
       <GridBoard
         rows={SIZE}
@@ -96,7 +112,7 @@ export function BattleshipBoard({
   if (view.phase === 'placement') {
     const locked = view.ready[me];
     return (
-      <div className="mx-auto w-full max-w-md space-y-3">
+      <div ref={motion} data-game-surface="battleship" className="mx-auto w-full max-w-md space-y-3">
         {ownGrid}
         {locked ? (
           <p role="status">{t('battleship.waiting')}</p>
@@ -127,7 +143,11 @@ export function BattleshipBoard({
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-6 md:grid-cols-2">
+    <div
+      ref={motion}
+      data-game-surface="battleship"
+      className="mx-auto grid w-full max-w-4xl gap-6 md:grid-cols-2"
+    >
       <section className="space-y-2">
         <h2 className="font-bold">{t('battleship.target.title')}</h2>
         <GridBoard
