@@ -1,6 +1,6 @@
 # Setup guide
 
-How to install, run, test and build patriki on a development machine. Every command here was run on Windows 11 during Phase 1; commands for macOS and Linux are the same unless noted, but were **not** run on those systems.
+Development setup. For end-user installation see [0.7.0 English](releases/RELEASE_NOTES_0.7.0.md) or [فارسی](releases/RELEASE_NOTES_0.7.0.fa.md). Older Phase 1 measurements are historical. See [release workflow and evidence boundaries](releases/RELEASE_WORKFLOW_0.7.0.md) for current CI and signing limits.
 
 ## 1. Prerequisites
 
@@ -9,7 +9,7 @@ How to install, run, test and build patriki on a development machine. Every comm
 | Node.js | 24.15 or later (`.nvmrc`: 24) | Everything |
 | Corepack | Bundled with Node.js 24 | Provides pnpm 12.28.0 from `package.json` |
 | Docker (Desktop or Engine) | Recent; Compose v2 | PostgreSQL 18 and Redis 8 for the server and its integration tests |
-| Rust | Stable, 1.85 or later, with the platform toolchain (MSVC on Windows) | Desktop builds only |
+| Rust | Stable with the platform toolchain (MSVC on Windows); Android requires the four cross targets below | Desktop and Android |
 | WebView2 runtime (Windows), WebKitGTK 4.1 (Linux) | System packages | Desktop builds only |
 | JDK 21 and the Android SDK (API 37) | Android Studio or command-line tools | Android builds only |
 
@@ -97,12 +97,16 @@ This builds the web app and then the unsigned bundles in `apps/desktop/src-tauri
 
 ## 8. Android (Capacitor 9)
 
+Use JDK 21, Android SDK 37 with build tools, the pinned NDK `27.2.12479018`, Rust stable and the frozen workspace installation. The SDK must also have the NDK installed under its versioned directory. `ANDROID_HOME` points to that SDK. Use the Gradle wrapper for the host (`gradlew.bat` on Windows).
+
 ```bash
-pnpm mobile:sync                                   # builds the web app and copies it into apps/mobile/android
-cd apps/mobile/android && ./gradlew assembleDebug  # gradlew.bat on Windows
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+pnpm install --frozen-lockfile
+pnpm mobile:sync
+(cd apps/mobile/android && ./gradlew assembleDebug assembleRelease --no-daemon)
 ```
 
-This needs JDK 21 and the Android SDK. It was **not** run during Phase 1 (neither was installed); the CI workflow `.github/workflows/android.yml` runs the same steps.
+The Linux CI job runs `python3 tools/release/verify-android.py` on the actual unsigned release APK, passing the SDK build tools directory as its second argument. See [the workflow](../.github/workflows/android.yml) and [LAN requirements](LAN.md). The debug variant is never a release asset. An installable Android build requires the owner's approved signing key, device tests and a separately approved distribution process. Never store a key in this tree.
 
 ## Email account sandbox
 
@@ -117,8 +121,8 @@ pnpm --filter @patriki/server exec node --env-file=.env dist/main.js
 pnpm --filter @patriki/web dev
 ```
 
-Use the **Online account** link on the home screen. Accounts are not enabled in production. Recovery without mail configuration reports unavailable for every address. See [authentication API and policy gates](phase-1/EMAIL_ACCOUNTS.md).
+Use **Online account** in the browser. This loopback sandbox is not a public service. Follow the [operator deployment guide](deployment/PRODUCTION_DEPLOYMENT.md) for production account policy, mail, TLS and data requirements. The desktop opens an operator in a separate HTTPS window.
 
-## Windows release checkpoint
+## Historical Windows checkpoint
 
 For the Windows offline edition build `pnpm build:desktop` without any Cargo feature. The `account-lab` build is a different executable and must never be packaged as the normal app. Follow the [installation guide](release/WINDOWS_INSTALLATION_GUIDE.md) or [engineering handoff](release/WINDOWS_RELEASE_FINAL_REPORT.md).
