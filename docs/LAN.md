@@ -1,8 +1,14 @@
-# Local Network — Patriki 0.7.0
+# Local Network — Patriki 0.7.0 and 0.7.1 qualification
 
 [فارسی](LAN.fa.md) · [0.7.0 installation and limits](releases/RELEASE_NOTES_0.7.0.md). The LAN feature developed for 0.6.0 ships with the 0.7.0 desktop software. There is no separate 0.6.0 release. Physical hotspot acceptance: **NOT VERIFIED**.
 
 Quick reactions are optional room events. They do not consume a turn, change scores or update ratings. Keep invitations private. The Android implementation requires an authorized signed build for device testing; the unsigned release artifact is not installable. The system image picker can offer the camera or an existing QR photo. Neither a phone camera nor a real Wi-Fi interruption was qualified.
+
+## Android permission and photo troubleshooting in 0.7.1
+
+Use an [approved signed build](releases/ANDROID_SIGNING_0.7.1.md), not the unsigned artifact. A physical phone has not been qualified. In Local Network choose **Check local network**. The first check can prompt on Android 17 or later. Offline solo and same-device games do not need that access. If access is denied, use Android Settings → Apps → Patriki → Permissions, allow local network access on the trusted network, return and choose **Refresh interfaces**. A failed refresh clears stale choices. After switching networks choose the current interface rather than an old address.
+
+**Take a photo of the invitation QR** delegates to the system camera. The chooser may fall back to a file picker. No Patriki camera permission is requested. Use **Choose a saved QR image** for a separate file picker. Prefer a sharp, well-lit image of the entire code in PNG, JPEG or WebP format, at most 8 MB. The app processes images locally. System camera or file storage can retain a photo: do not publish it or include it in evidence. Rotate the invitation if exposed. On failure use the full manual code and address. See [physical test record](releases/PATRIKI_0.7.1_FINAL_QUALIFICATION_REPORT.md).
 
 ## Play without an operator
 

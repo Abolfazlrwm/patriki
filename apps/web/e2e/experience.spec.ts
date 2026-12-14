@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type * as Instruments from '../src/experience/instruments';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 test.use({ trace: 'off', locale: 'en-US' });
@@ -381,4 +382,95 @@ test('placement shuffle animates only its own noninteractive anchor and respects
   await shuffle.click();
   await expect.poll(labels).not.toEqual(next);
   await expect(page.locator('html')).toHaveAttribute('data-placement-rings', '1');
+});
+
+test('all nine loops and all 21 cues render with finite samples, headroom and quiet boundaries', async ({
+  page,
+}) => {
+  await page.goto('/#/settings');
+  const settings = page.getByTestId('audio-settings');
+  await expect(settings.getByLabel('Background music', { exact: true })).not.toBeChecked();
+  const script = /\/assets\/instruments-[^/]+\.js$/;
+  const loaded = page.waitForResponse((response) => script.test(response.url()) && response.ok());
+  await settings.getByRole('button', { name: 'Preview sound' }).click();
+  const url = (await loaded).url();
+  expect(new URL(url).origin).toBe(new URL(page.url()).origin);
+  // Exercise the production lazy chunk in Chromium. This does not measure audible quality.
+  const summary = await page.evaluate(async (asset) => {
+    function isSynth(value: unknown): value is typeof Instruments {
+      return (
+        typeof value === 'object' &&
+        value !== null &&
+        'renderScore' in value &&
+        typeof value.renderScore === 'function' &&
+        'synthEffect' in value &&
+        typeof value.synthEffect === 'function'
+      );
+    }
+    const instruments: unknown = await import(asset);
+    if (!isSynth(instruments)) throw new Error('Production audio module did not export its synthesizers');
+    const tracks = [
+      'pavilion',
+      'table',
+      'strategy',
+      'cards',
+      'arcade',
+      'puzzle',
+      'party',
+      'gravity',
+      'dice',
+    ] as const;
+    const cues = [
+      'tap',
+      'open',
+      'join',
+      'notice',
+      'sticker',
+      'move',
+      'drop',
+      'capture',
+      'check',
+      'flip',
+      'roll',
+      'deal',
+      'card',
+      'score',
+      'impact',
+      'puzzle',
+      'reject',
+      'begin',
+      'win',
+      'lose',
+      'draw',
+    ] as const;
+    function measure(id: string, buffer: AudioBuffer) {
+      const values = buffer.getChannelData(0);
+      let peak = 0;
+      let energy = 0;
+      for (const value of values) {
+        if (!Number.isFinite(value)) throw new Error(`Invalid audio buffer: ${id}`);
+        peak = Math.max(peak, Math.abs(value));
+        energy += value * value;
+      }
+      return { id, peak, rms: Math.sqrt(energy / values.length), first: values[0], last: values.at(-1) };
+    }
+    const metrics = [];
+    for (const id of tracks) metrics.push(measure(`track:${id}`, await instruments.renderScore(id)));
+    for (const id of cues) {
+      const context = new OfflineAudioContext(1, 44100, 44100);
+      instruments.synthEffect(context, context.destination, id, () => undefined);
+      metrics.push(measure(`cue:${id}`, await context.startRendering()));
+    }
+    return metrics;
+  }, url);
+  // A track and an effect legitimately share the name "puzzle".
+  expect(summary.filter((row) => row.id.startsWith('track:'))).toHaveLength(9);
+  expect(summary.filter((row) => row.id.startsWith('cue:'))).toHaveLength(21);
+  expect(new Set(summary.map((row) => row.id)).size).toBe(30);
+  for (const metric of summary) {
+    expect(metric.rms, metric.id).toBeGreaterThan(0.0001);
+    expect(metric.peak, metric.id).toBeLessThan(1);
+    expect(metric.first, metric.id).toBe(0);
+    expect(metric.last, metric.id).toBe(0);
+  }
 });

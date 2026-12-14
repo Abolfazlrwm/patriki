@@ -33,6 +33,20 @@ apps/desktop/frontend-dist/
 apps/desktop/src-tauri/gen/schemas/
 apps/server/src/generated/
 
+# Signing inputs stay outside the checkout, even during local qualification.
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.p8
+*.mobileprovision
+*.provisionprofile
+**/keystore.properties
+**/key.properties
+**/signing.properties
+*.idsig
+tools/release/__pycache__/
+
 # Local environment and secrets (examples are committed)
 .env
 .env.*

@@ -4,7 +4,9 @@
 
 Patriki is an Apache-2.0 social gaming platform in Persian and English. Offline games work without an account. Internet multiplayer requires a running Patriki server; LAN play does not; there is **no hosted public service**.
 
-> **0.7.0 — Play Pavilion:** [Installation and release notes](docs/releases/RELEASE_NOTES_0.7.0.md) · [Build evidence and limitations](docs/releases/PATRIKI_0.7.0_FINAL_RELEASE_REPORT.md) · [GitHub downloads](https://github.com/Abolfazlrwm/patriki/releases/tag/v0.7.0).
+> **0.7.1 qualification only — not released.** [Changes](docs/releases/RELEASE_NOTES_0.7.1.md) · [Device evidence and blockers](docs/releases/PATRIKI_0.7.1_FINAL_QUALIFICATION_REPORT.md). The Android build is unsigned and cannot be installed. Physical Windows ↔ Android LAN and human listening are not verified.
+>
+> **Stable 0.7.0 — Play Pavilion:** [Installation and release notes](docs/releases/RELEASE_NOTES_0.7.0.md) · [Build evidence and limitations](docs/releases/PATRIKI_0.7.0_FINAL_RELEASE_REPORT.md) · [GitHub downloads](https://github.com/Abolfazlrwm/patriki/releases/tag/v0.7.0).
 >
 > The 30 games now share a new visual identity, original music, motion controls and Nari stickers. [Local Network](docs/LAN.md) adds 24 host-authoritative games without a public server. Testing on a physical Windows and Android hotspot is **not verified**. Desktop packages lack trusted publisher signatures. Android is an **unsigned build for inspection**, not an installable app or a store release.
 >

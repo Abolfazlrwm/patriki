@@ -26,6 +26,8 @@ public final class LanPlugin extends Plugin {
     private WifiManager.MulticastLock multicast;
     private volatile boolean loaded;
     private volatile boolean destroyed;
+    // Accessed only on the activity thread. Never prompt from polling or retry loops.
+    private boolean askingPermission;
     private String advertisingOwner;
     private static native String exchange(String request);
     private static native void shutdown();
@@ -37,8 +39,17 @@ public final class LanPlugin extends Plugin {
             if (!"https".equals(origin.getScheme()) || !"localhost".equals(origin.getHost()) || origin.getPort() != -1) {
                 call.reject("lan.unavailable"); return;
             }
-            if (Build.VERSION.SDK_INT >= 37 && getPermissionState("lan") != PermissionState.GRANTED) {
-                requestPermissionForAlias("lan", call, "localNetworkPermission"); return;
+            JSObject command = call.getObject("command");
+            if (command == null || destroyed) { call.reject("lan.command"); return; }
+            String op = command.optString("op");
+            // Closing an existing local socket must still work after permission revocation.
+            boolean cleanup = op.equals("stop") || op.equals("drop");
+            if (!cleanup && Build.VERSION.SDK_INT >= 37 && getPermissionState("lan") != PermissionState.GRANTED) {
+                if (!op.equals("interfaces")) { call.reject("lan.permission"); return; }
+                if (askingPermission) { call.reject("lan.busy"); return; }
+                askingPermission = true;
+                requestPermissionForAlias("lan", call, "localNetworkPermission");
+                return;
             }
             dispatch(call);
         });
@@ -46,6 +57,7 @@ public final class LanPlugin extends Plugin {
 
     @PermissionCallback
     private void localNetworkPermission(PluginCall call) {
+        askingPermission = false;
         if (getPermissionState("lan") != PermissionState.GRANTED) { call.reject("lan.permission"); return; }
         // Re-check the bundled origin when returning from a permission prompt.
         request(call);
