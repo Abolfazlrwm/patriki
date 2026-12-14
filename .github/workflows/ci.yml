@@ -40,6 +40,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - name: Check the release publisher syntax
+        run: bash -n tools/release/publish-prerelease.sh
       - run: pnpm run format:check
       - run: pnpm run lint
       - run: pnpm run typecheck

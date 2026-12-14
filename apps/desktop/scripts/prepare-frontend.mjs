@@ -1,6 +1,6 @@
 // Copies the production web build (apps/web/dist) into apps/desktop/frontend-dist for packaging,
 // leaving out source maps and their sourceMappingURL comments: the installers ship only what the
-// app runs. The browser build keeps its maps. Run by `build:desktop` before `tauri build`.
+// app runs. The web build disables maps as well. Run by `build:desktop` before `tauri build`.
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
