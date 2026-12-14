@@ -10,6 +10,7 @@ on:
       - apps/web/**
       - packages/**
       - games/**
+      - tools/release/verify-android.py
       - .github/workflows/android.yml
   workflow_dispatch:
   workflow_call:
@@ -23,7 +24,7 @@ concurrency:
 
 jobs:
   build:
-    name: Debug APK (unsigned)
+    name: Release APK (unsigned) and debug regression
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -55,9 +56,9 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Build the web app and sync it into the Android project
         run: pnpm run mobile:sync
-      - name: Assemble the debug APK (Android SDK preinstalled on the runner)
+      - name: Build both variants; the debug APK is never staged
         working-directory: apps/mobile/android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug assembleRelease --no-daemon
       - name: Check that every supported ABI has the actual LAN library in the assembled APK
         shell: bash
         run: |
@@ -66,8 +67,27 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             unzip -Z1 "$apk" | grep -Fx "lib/$abi/libpatriki_lan.so" >/dev/null
           done
+      - name: Inspect release manifest, minification, QR assets, native ABIs and unsigned status
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?}}"
+          tools=$(find "$sdk/build-tools" -type f -name aapt | sort -V | tail -1)
+          test -x "$tools"
+          apk=apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          python3 tools/release/verify-android.py "$apk" "${tools%/*}"
+          version=$(node -p "require('./package.json').version")
+          name="patriki_${version}_android_release_unsigned.apk"
+          out="$RUNNER_TEMP/patriki-android-release"
+          mkdir "$out"
+          cp "$apk" "$out/$name"
+          cmp "$apk" "$out/$name"
+          cd "$out"
+          sha256sum "$name" > SHA256SUMS.txt
+          sha256sum --check --strict SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-debug-apk
-          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          name: android-release-apk
+          path: ${{ runner.temp }}/patriki-android-release
+          if-no-files-found: error
           retention-days: 7
