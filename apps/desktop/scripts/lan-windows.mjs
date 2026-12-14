@@ -3,11 +3,12 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
+import { readProfileMarkers } from './webview2-readiness.mjs';
 
 const ip = process.env.PATRIKI_LAN_HOST_IP;
 if (process.platform !== 'win32' || !ip) throw new Error('Choose a private test adapter on Windows');
@@ -33,13 +34,7 @@ async function launch(name) {
   const until = Date.now() + 40000;
   while (Date.now() < until && !participant.browser) {
     if (child.exitCode !== null) throw new Error('Test application exited before presenting its UI');
-    for (const file of [
-      join(profile, 'EBWebView', 'DevToolsActivePort'),
-      join(profile, 'DevToolsActivePort'),
-    ]) {
-      if (!existsSync(file)) continue;
-      const [port, path] = readFileSync(file, 'utf8').trim().split(/\r?\n/);
-      if (!/^\d{1,5}$/.test(port) || !/^\/devtools\/browser\/[a-zA-Z0-9-]+$/.test(path)) continue;
+    for (const { port, pathname } of readProfileMarkers(profile)) {
       for (const local of ['127.0.0.1', '[::1]']) {
         try {
           const metadata = await fetch(`http://${local}:${port}/json/version`, {
@@ -47,8 +42,12 @@ async function launch(name) {
             signal: AbortSignal.timeout(650),
           });
           const endpoint = new URL((await metadata.json()).webSocketDebuggerUrl);
-          if (endpoint.protocol === 'ws:' && endpoint.port === port && endpoint.pathname === path) {
-            participant.browser = await chromium.connectOverCDP(`ws://${local}:${port}${path}`);
+          if (
+            endpoint.protocol === 'ws:' &&
+            Number(endpoint.port) === port &&
+            endpoint.pathname === pathname
+          ) {
+            participant.browser = await chromium.connectOverCDP(`ws://${local}:${port}${pathname}`);
             break;
           }
         } catch {

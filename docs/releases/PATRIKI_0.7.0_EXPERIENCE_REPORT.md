@@ -168,6 +168,16 @@ The Windows artifact archive digest and both internal installer digests were ind
 | `patriki_0.7.0_x64-setup.exe` | 2,367,553 | `53fe93fd1b8ce39b8caebfa2c7bc21b1bd6858b945aff6356a8f2047a083c96c` |
 | `patriki_0.7.0_x64_en-US.msi` | 3,043,328 | `ae51323b9d5dcd3291a635379a3804c49e80576461f9cd085bf60ffbfdea81f5` |
 
+## Windows driver follow-up
+
+The [documentation rerun on `33af9e2`](https://github.com/Abolfazlrwm/patriki/actions/runs/49203785958/job/151367177980) exposed a Windows test driver race. When the LAN host launched, its WebView2 startup marker already existed but was still locked. The LAN driver raised `EBUSY` before it could exercise the two clients. This was a failed check, not an installation pass.
+
+The two Windows test drivers now share a single reader. A missing or busy marker means “not ready yet” within the original startup deadline. Unexpected read errors propagate. The checks for an isolated profile, a matching live browser, the actual UI, both boards and a clean exit remain in place. This follow-up changes the test fixture, CI and documentation, not the packaged application.
+
+- `node --test apps/desktop/scripts/webview2-readiness.test.mjs`: 3 passed, 0 failed, 0 skipped. The Windows desktop workflow runs these checks before its build.
+- Local Windows check with an exclusive file handle: a real `EBUSY` left the reader pending. The next sample returned the completed marker after the handle was released.
+- `node apps/desktop/scripts/lan-windows.mjs` against the verified extracted 0.7.0 payload: the sticker reached the host without a turn, both manual and QR image games finished, both apps exited and no test profiles remained. This local rerun was not an installer test or a test of two physical devices.
+
 ## Remaining review
 
 Before distribution, listen on speakers and headphones, exercise mobile interruptions and real device pairs, check a wider range of assistive technology and profile the main bundle on low-end devices. Confirm the LAN branch dependency with the owner. There is no new hosted service, schema change, signing step, tag or release in this work.

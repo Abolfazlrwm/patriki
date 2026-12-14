@@ -9,6 +9,7 @@ import { get as httpGet } from 'node:http';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
+import { readProfileMarkers } from './webview2-readiness.mjs';
 
 const mode = process.argv[2];
 const MODES = ['installed', 'lab', 'upgrade-before', 'upgrade-after', 'integrity-probe'];
@@ -41,30 +42,6 @@ if (
 }
 let observed = false;
 let attachedEndpoint;
-function markers() {
-  const records = [];
-  for (const filename of [
-    join(profile, 'EBWebView', 'DevToolsActivePort'),
-    join(profile, 'DevToolsActivePort'),
-  ]) {
-    try {
-      const [portText, pathname] = readFileSync(filename, 'utf8').trim().split(/\r?\n/);
-      const port = Number(portText);
-      if (
-        Number.isInteger(port) &&
-        port > 0 &&
-        port <= 65535 &&
-        /^\/devtools\/browser\/[a-zA-Z0-9-]+$/.test(pathname ?? '')
-      ) {
-        records.push({ port, pathname });
-      }
-    } catch {
-      /* The runtime creates the marker only after binding the socket. */
-    }
-  }
-  return records;
-}
-
 function reachable(record, hostname) {
   return new Promise((resolveReady) => {
     // Direct, loopback-only, bounded reads. Do not follow a redirect or attach to a
@@ -134,7 +111,7 @@ let service;
 let code;
 const check = (label) => console.log(`PASS ${label}`);
 async function launch(requirePersian = false, keepLanguage = false) {
-  const stale = new Set(markers().map((record) => record.pathname));
+  const stale = new Set(readProfileMarkers(profile).map((record) => record.pathname));
   const started = Date.now();
   active = spawn(exe, [], {
     cwd: profile,
@@ -151,7 +128,7 @@ async function launch(requirePersian = false, keepLanguage = false) {
   while (Date.now() < deadline && !attachedEndpoint) {
     if (active.exitCode !== null)
       throw new Error(`App exited before WebView startup (code ${active.exitCode})`);
-    for (const record of markers()) {
+    for (const record of readProfileMarkers(profile)) {
       if (stale.has(record.pathname)) continue;
       for (const hostname of ['127.0.0.1', '::1']) {
         if (await reachable(record, hostname)) {

@@ -60,6 +60,9 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
       - uses: ./.github/actions/setup
+      - name: Check WebView2 marker readiness during startup
+        if: runner.os == 'Windows'
+        run: node --test apps/desktop/scripts/webview2-readiness.test.mjs
       - name: Isolate any previously cached bundler outputs before building
         shell: bash
         run: |

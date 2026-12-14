@@ -83,7 +83,8 @@ try {
     Add-LocalGroupMember -Group $users.Name -Member $account
   }
   $files = @('tools/release/qualify-nsis-standard-user.ps1','tools/release/verify-windows-installer.ps1',
-    'apps/desktop/src-tauri/tauri.conf.json','apps/desktop/scripts/windows-release.mjs','apps/desktop/scripts/lan-windows.mjs','apps/desktop/scripts/webview2-observation.ps1')
+    'apps/desktop/src-tauri/tauri.conf.json','apps/desktop/scripts/windows-release.mjs','apps/desktop/scripts/lan-windows.mjs',
+    'apps/desktop/scripts/webview2-readiness.mjs','apps/desktop/scripts/webview2-observation.ps1')
   foreach ($relative in $files) {
     $dest = Join-Path $fixture $relative
     New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
