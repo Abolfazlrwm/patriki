@@ -56,6 +56,7 @@ function useOnline(platform: PlatformServices): boolean {
 const AccountScreen = lazy(async () => ({
   default: (await import('./screens/AccountScreen')).AccountScreen,
 }));
+const LanScreen = lazy(async () => ({ default: (await import('./screens/LanScreen')).LanScreen }));
 const OnlineScreen = lazy(async () => ({ default: (await import('./screens/OnlineScreen')).OnlineScreen }));
 const GameScreen = lazy(async () => ({ default: (await import('./screens/GameScreen')).GameScreen }));
 
@@ -65,7 +66,10 @@ const GameScreen = lazy(async () => ({ default: (await import('./screens/GameScr
  * shells have no configured game server until hosting is decided (Q-08), so they do not offer it.
  */
 export function modeAvailability(platform: PlatformServices): ModeAvailability {
-  return { online: platform.device.shell === 'browser' || !!platform.openOnlineServer };
+  return {
+    lan: !!platform.lan.native,
+    online: platform.device.shell === 'browser' || !!platform.openOnlineServer,
+  };
 }
 
 const navLink = (active: boolean) =>
@@ -107,6 +111,21 @@ export function App({
       ) : (
         <p role="status">{t('account.unavailable')}</p>
       );
+  else if (route.name === 'lan')
+    content = platform.lan.native ? (
+      <LanScreen
+        initialGame={route.gameId ?? 'connect-four'}
+        native={platform.lan.native}
+        os={platform.device.os}
+        version={platform.device.appVersion}
+        locale={locale}
+        theme={theme}
+        reducedMotion={reducedMotion}
+        t={t}
+      />
+    ) : (
+      <p role="status">{t('lan.nativeOnly')}</p>
+    );
   else if (route.name === 'games')
     content = <CatalogScreen t={t} availability={availability} useProgress={useProgress} />;
   else if (route.name === 'online')
@@ -189,6 +208,16 @@ export function App({
           >
             {t('nav.games')}
           </a>
+          {platform.lan.native && (
+            <a
+              href={hrefOf({ name: 'lan' })}
+              className={navLink(section === 'lan')}
+              aria-current={section === 'lan' ? 'page' : undefined}
+              data-testid="nav-lan"
+            >
+              {t('lan.title')}
+            </a>
+          )}
           {availability.online && (
             <a
               href={hrefOf({ name: 'online', gameId: null })}

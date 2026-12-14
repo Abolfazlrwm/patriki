@@ -3,5 +3,5 @@
   "identifier": "main",
   "description": "Only the bundled main window may read the version or open the HTTPS online window. No remote capability is granted.",
   "windows": ["main"],
-  "permissions": ["core:app:allow-version", "allow-open-online"]
+  "permissions": ["core:app:allow-version", "allow-open-online", "allow-lan-exchange"]
 }

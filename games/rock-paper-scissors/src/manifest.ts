@@ -20,7 +20,7 @@ export const metadata: GameMetadata = {
   supportsDrawOffer: false,
   hiddenInformation: true,
   randomness: 'none',
-  modes: { online: true, lan: false, offlineAI: true, localMultiplayer: true },
+  modes: { online: true, lan: true, offlineAI: true, localMultiplayer: true },
   rankable: true,
   estimatedMinutes: { min: 1, max: 3 },
   rendererKind: 'react',

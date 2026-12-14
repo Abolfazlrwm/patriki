@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "io.github.abolfazlrwm.patriki"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 500
-        versionName "0.5.0"
+        versionCode 600
+        versionName "0.6.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -50,4 +50,49 @@ try {
     }
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+// Cross-compile the shared pinned LAN transport into the APK. Never silently build a stub.
+def lanSource = new File(rootProject.projectDir, '../../../native/lan').canonicalFile
+def lanOutput = layout.buildDirectory.dir('generated/lan/jniLibs')
+def lanNdk = '27.2.12479018'
+android.ndkVersion = lanNdk
+// AGP 9 SourceSet accepts a concrete directory, not a Gradle Provider.
+android.sourceSets.main.jniLibs.srcDir(lanOutput.get().asFile)
+def lanSdk = androidComponents.sdkComponents.sdkDirectory
+def lanTargets = [
+    'arm64-v8a': ['aarch64-linux-android', 'aarch64-linux-android'],
+    'armeabi-v7a': ['armv7-linux-androideabi', 'armv7a-linux-androideabi'],
+    'x86_64': ['x86_64-linux-android', 'x86_64-linux-android'],
+    'x86': ['i686-linux-android', 'i686-linux-android']
+]
+lanTargets.each { abi, tuple ->
+    def target = tuple[0]
+    def out = lanOutput.map { it.file("${abi}/libpatriki_lan.so") }
+    def task = tasks.register("buildLan${abi.replaceAll('[^a-zA-Z0-9]', '')}", Exec) {
+        workingDir lanSource
+        inputs.files(fileTree(lanSource) { include 'Cargo.toml', 'Cargo.lock', 'src/**/*.rs' })
+        outputs.file(out)
+        def os = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+        def tag = os.contains('windows') ? 'windows-x86_64' : os.contains('mac') ? 'darwin-x86_64' : 'linux-x86_64'
+        def bin = new File(lanSdk.get().asFile, "ndk/${lanNdk}/toolchains/llvm/prebuilt/${tag}/bin")
+        def cc = new File(bin, "${tuple[1]}26-clang" + (os.contains('windows') ? '.cmd' : ''))
+        def ar = new File(bin, 'llvm-ar' + (os.contains('windows') ? '.exe' : ''))
+        environment "CARGO_TARGET_${target.toUpperCase(Locale.ROOT).replace('-', '_')}_LINKER", cc.absolutePath
+        environment "CC_${target.replace('-', '_')}", cc.absolutePath
+        environment "AR_${target.replace('-', '_')}", ar.absolutePath
+        environment 'CARGO_TARGET_DIR', new File(lanSource, 'target').absolutePath
+        if (abi in ['arm64-v8a', 'x86_64']) {
+            environment 'CARGO_ENCODED_RUSTFLAGS', '-Clink-arg=-Wl,-z,max-page-size=16384'
+        }
+        commandLine 'cargo', 'build', '--locked', '--release', '--lib', '--target', target
+        doFirst { if (!cc.exists()) throw new GradleException("Install Android NDK ${lanNdk} and rustup target add ${target}") }
+        doLast {
+            def library = new File(lanSource, "target/${target}/release/libpatriki_lan.so").toPath()
+            def packaged = out.get().asFile.toPath()
+            java.nio.file.Files.createDirectories(packaged.parent)
+            java.nio.file.Files.copy(library, packaged, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+    tasks.named('preBuild').configure { dependsOn task }
 }

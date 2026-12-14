@@ -7,6 +7,7 @@ export { CATALOG_TAGS, type CatalogTag };
 /** Which play modes this build can offer for a game (online needs a reachable game server). */
 export interface ModeAvailability {
   readonly online: boolean;
+  readonly lan?: boolean;
 }
 
 export function playerCountLabel(metadata: GameMetadata, t: Translate): string {
@@ -27,6 +28,7 @@ export function modeKeys(metadata: GameMetadata, availability: ModeAvailability)
   if (isSoloGame(metadata)) keys.push('catalog.mode.solo');
   if (metadata.modes.offlineAI) keys.push('catalog.mode.ai');
   if (metadata.modes.localMultiplayer) keys.push('catalog.mode.local');
+  if (metadata.modes.lan && availability.lan) keys.push('lan.title');
   if (metadata.modes.online && availability.online) keys.push('catalog.mode.online');
   return keys;
 }

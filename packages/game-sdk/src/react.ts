@@ -21,6 +21,8 @@ export interface GameRendererProps<V, A, E extends GameEvent = GameEvent> {
   readonly canAct: boolean;
   /** Action sent and awaiting acknowledgement. */
   readonly pendingActionId: string | null;
+  /** On a remote arcade seat the authority owns the clock; a player only selects their own direction. */
+  readonly networkSteer?: (direction: 'up' | 'down' | 'left' | 'right') => void;
   readonly recent: readonly SequencedEvents<E>[];
   /** Sends an action to the authority, which validates it; the renderer never changes state itself. */
   readonly dispatch: (action: A | CoreAction) => void;

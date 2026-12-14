@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { invoke } from '@tauri-apps/api/core';
+import { createNativeLan } from './lan.js';
 import { getVersion } from '@tauri-apps/api/app';
 import { browserNetwork, detectOs, documentLifecycle, localStorageStore } from './browser.js';
 import { unavailableSecureStorage, type PlatformServices } from './types.js';
@@ -8,8 +9,8 @@ import { unavailableSecureStorage, type PlatformServices } from './types.js';
 export const isTauri = (): boolean => '__TAURI_INTERNALS__' in window;
 
 /**
- * Desktop adapter (Tauri 2). Phase 1 status: settings, lifecycle and network status work through
- * the WebView; secure storage (SP-04) and the LAN host (SP-01) are not wired yet and say so.
+ * The bundled desktop window owns the native private-subnet LAN transport.
+ * Operator windows stay isolated and receive no native command grants.
  */
 export async function createTauriPlatform(): Promise<PlatformServices> {
   const appVersion = await getVersion();
@@ -43,9 +44,10 @@ export async function createTauriPlatform(): Promise<PlatformServices> {
       notify: () => Promise.resolve(),
     },
     lan: {
-      host: { available: false, reason: 'The Rust LAN host (SP-01) is not wired to the app yet' },
-      join: { available: false, reason: 'The native LAN client bridge (SP-03) is not implemented yet' },
-      discovery: { available: false, reason: 'mDNS browsing (SP-01) is not implemented yet' },
+      native: createNativeLan((command) => invoke<unknown>('lan_exchange', { command })),
+      host: { available: true },
+      join: { available: true },
+      discovery: { available: true },
     },
   };
 }

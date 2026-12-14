@@ -36,8 +36,10 @@
         </provider>
     </application>
 
-    <!-- Permissions: network access only. LAN play (SP-02) will add ACCESS_NETWORK_STATE,
-         CHANGE_WIFI_MULTICAST_STATE and NEARBY_WIFI_DEVICES with their own review. -->
+    <!-- The local-network runtime permission is requested only when entering LAN on API 37+.
+         Multicast reception is scoped to room publication or an explicit discovery request. -->
 
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

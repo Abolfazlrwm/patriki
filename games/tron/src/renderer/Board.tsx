@@ -47,7 +47,17 @@ const PAD_CLASS: Readonly<Record<Dir, string>> = {
 };
 const ICONS: Readonly<Record<Dir, string>> = { up: '↑', down: '↓', left: '←', right: '→' };
 
-export function TronBoard({ view, canAct, dispatch, t, players, recent, pendingActionId }: TronBoardProps) {
+export function TronBoard({
+  view,
+  canAct,
+  dispatch,
+  t,
+  players,
+  recent,
+  pendingActionId,
+  seat,
+  networkSteer,
+}: TronBoardProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [running, setRunning] = useState(false);
   const turns = useRef(new Map<number, Dir>());
@@ -61,15 +71,22 @@ export function TronBoard({ view, canAct, dispatch, t, players, recent, pendingA
   const live = !view.over && (canAct || pendingActionId !== null);
   const name = (seat: number) => players.find((player) => player.seat === seat)?.displayName ?? '';
 
-  const steer = useCallback((cycle: number, dir: Dir) => {
-    const current = latest.current.cycles[cycle];
-    if (!current || current.bot || dir === opposite(current.dir)) return;
-    if (dir === current.dir) turns.current.delete(cycle);
-    else turns.current.set(cycle, dir);
-  }, []);
+  const steer = useCallback(
+    (cycle: number, dir: Dir) => {
+      if (networkSteer) {
+        if (canAct && cycle === seat) networkSteer(dir);
+        return;
+      }
+      const current = latest.current.cycles[cycle];
+      if (!current || current.bot || dir === opposite(current.dir)) return;
+      if (dir === current.dir) turns.current.delete(cycle);
+      else turns.current.set(cycle, dir);
+    },
+    [networkSteer, canAct, seat],
+  );
 
   useEffect(() => {
-    if (!running || !live) return;
+    if (networkSteer || !running || !live) return;
     const id = window.setInterval(() => {
       if (pending.current !== null) return;
       const batch = [...turns.current].map(([cycle, dir]) => ({ cycle, dir }));
@@ -77,7 +94,7 @@ export function TronBoard({ view, canAct, dispatch, t, players, recent, pendingA
       dispatch({ type: 'tick', turns: batch });
     }, view.tickMs);
     return () => window.clearInterval(id);
-  }, [running, live, view.tickMs, dispatch]);
+  }, [running, live, view.tickMs, dispatch, networkSteer]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -86,6 +103,14 @@ export function TronBoard({ view, canAct, dispatch, t, players, recent, pendingA
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)
       )
         return;
+      if (networkSteer) {
+        const direction = ARROWS[event.key] ?? WASD[event.key];
+        if (direction && seat !== null) {
+          event.preventDefault();
+          steer(seat, direction);
+        }
+        return;
+      }
       if (event.key === ' ') {
         event.preventDefault();
         if (!latest.current.over) setRunning((value) => !value);
@@ -100,7 +125,7 @@ export function TronBoard({ view, canAct, dispatch, t, players, recent, pendingA
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [steer]);
+  }, [steer, networkSteer, seat]);
 
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
@@ -190,16 +215,20 @@ export function TronBoard({ view, canAct, dispatch, t, players, recent, pendingA
           </span>
         ))}
         <span className="text-sm text-muted-foreground">{t('tron.round', { round: view.round })}</span>
-        <Button
-          variant={running ? 'secondary' : 'primary'}
-          disabled={view.over}
-          onClick={() => setRunning((value) => !value)}
-          data-testid="tron-start"
-        >
-          {running ? t('tron.pause') : t('tron.start')}
-        </Button>
+        {!networkSteer && (
+          <Button
+            variant={running ? 'secondary' : 'primary'}
+            disabled={view.over}
+            onClick={() => setRunning((value) => !value)}
+            data-testid="tron-start"
+          >
+            {running ? t('tron.pause') : t('tron.start')}
+          </Button>
+        )}
       </div>
-      <p className="text-sm text-muted-foreground">{view.shared ? t('tron.help.shared') : t('tron.help')}</p>
+      <p className="text-sm text-muted-foreground">
+        {networkSteer ? t('lan.steerHelp') : view.shared ? t('tron.help.shared') : t('tron.help')}
+      </p>
       <div className="relative">
         <canvas
           ref={canvas}
@@ -220,8 +249,8 @@ export function TronBoard({ view, canAct, dispatch, t, players, recent, pendingA
         )}
       </div>
       <div className="flex flex-wrap justify-center gap-6">
-        {pad(0)}
-        {view.shared && pad(1)}
+        {networkSteer ? seat !== null && pad(seat) : pad(0)}
+        {!networkSteer && view.shared && pad(1)}
       </div>
       <LiveRegion message={message} />
     </div>

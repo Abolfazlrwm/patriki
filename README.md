@@ -2,9 +2,11 @@
 
 **English** · [فارسی](README.fa.md)
 
-Patriki is an Apache-2.0 social gaming platform in Persian and English. Offline games work without an account. Network play requires a running Patriki server; there is **no hosted public service**.
+Patriki is an Apache-2.0 social gaming platform in Persian and English. Offline games work without an account. Internet multiplayer requires a running Patriki server; LAN play does not; there is **no hosted public service**.
 
-> **0.4.0 online platform candidate:** verified email accounts, profile privacy, friends, rooms, matchmaking and server-authoritative play. Desktop and Android can connect to a user-selected operator. [Release notes](docs/releases/RELEASE_NOTES_0.4.0.md) · [Qualification and release status](docs/releases/PATRIKI_0.4.0_FINAL_RELEASE_REPORT.md) · [Self-host](docs/deployment/PRODUCTION_DEPLOYMENT.md).
+> **0.6.0 development (not released):** [Offline Local Network play and test matrix](docs/LAN.md). The installed apps can host or join on one private Wi-Fi; no public service or account is required. Physical hotspot qualification is pending.
+>
+> **Published 0.5.0 pre-release:** [Chat, online platform and Android test build](docs/releases/RELEASE_NOTES_0.5.0.md) · [Self-host](docs/deployment/PRODUCTION_DEPLOYMENT.md).
 
 ## Previous Windows pre-release (0.3.1)
 
@@ -20,7 +22,7 @@ The Windows installer includes all 30 games: against the computer (four levels),
 | Online play | 17 games through the NestJS + Socket.IO server with room codes, lobby, presence, reconnect, resign and leave. Every one of them is tested with two independent clients. Self-hosted site, isolated desktop server window or Android browser tab |
 | Progress | Offline favorites and results stay on the device. Signed-in profiles have separate server favorites and verified match history |
 | Accounts | Opt-in verified email, rotating sessions, profile, friends and scoped personal-data export. [Security and operator prerequisites](docs/security/SECURITY.md) |
-| LAN play | Host authority tested in memory only; hidden in the app |
+| Local network | Native room host/join with private IPv4, pinned WebSockets, DNS-SD, QR or manual pairing. See the [qualification matrix](docs/LAN.md). |
 | Desktop | Installed NSIS and MSI tested on Windows. Installed macOS and Linux apps completed offline matches; two installed Linux clients also completed online matches and recovered from a disconnect |
 | Android | Capacitor 9 project; an unsigned debug APK is built in CI. Not installed or tested on a device, not a release target |
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed (Phase 0); awaiting owner approval with the Phase 0 sign-off |
+| **Status** | Implemented on the 0.6.0 development branch; physical hotspot qualification pending |
 | **Date** | 2026-12-10 |
 | **Decision IDs** | D-12, D-13 |
 | **Supersedes** | — |
@@ -11,7 +11,11 @@
 
 LAN play must work without internet, with one device hosting. WebViews cannot open listening sockets, so a native listener is required on desktop (Rust) and Android (Kotlin). No maintained, verified Socket.IO v4 server exists for Android, and Socket.IO's guarantees (ordering per connection, at-most-once delivery) are already supplemented by the patriki protocol. Android 17 requires `ACCESS_LOCAL_NETWORK` (S-19); macOS 15 applies local network privacy to outgoing connections and multicast but not to accepting incoming TCP (S-21); Capacitor blocks `ws://` from its `https://localhost` origin by default (S-17).
 
-## Decision
+## Implementation amendment for 0.6.0
+
+The original proposal below is retained for context. The implementation uses WebSocket over **pinned TLS 1.3** from the first frame, with one Rust transport for desktop and Android rather than a second implementation in Kotlin. DNS-SD is only a hint; a discovery announcement never supplies the trusted pin or membership secret. Manual entry and locally decoded QR invitations work without it. See the [current design and device matrix](../LAN.md).
+
+## Original decision
 
 LAN uses the **patriki session protocol over plain WebSocket text frames**. The native layer only accepts sockets and relays frames to the host's TypeScript authority. Discovery uses mDNS/DNS-SD (`_patriki._tcp`), with QR invitations and manual address entry as fallbacks (UDP beacon optional). Joiners connect through a native client bridge. Joining requires the room code or the QR join token. LAN results are never rated. Socket.IO remains the online transport (pending owner confirmation, Q-04).
 
