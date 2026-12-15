@@ -2,6 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { GLICKO2_DEFAULT, updateGlicko2 } from '../src/modules/leaderboards/glicko2.js';
 
 describe('Glicko-2', () => {
+  it.each([0, Number.NaN, Number.POSITIVE_INFINITY])('rejects invalid tau %s', (tau) => {
+    const games = [{ opponent: GLICKO2_DEFAULT, score: 1 }] as const;
+    expect(() => updateGlicko2(GLICKO2_DEFAULT, games, tau)).toThrow(RangeError);
+  });
+
+  it.each([0, -0.06, Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejects invalid volatility %s before calculating a rating',
+    (volatility) => {
+      expect(() => updateGlicko2({ ...GLICKO2_DEFAULT, volatility }, [])).toThrow(RangeError);
+    },
+  );
+
+  it('rejects a negative volatility constraint', () => {
+    expect(() => updateGlicko2(GLICKO2_DEFAULT, [{ opponent: GLICKO2_DEFAULT, score: 0 }], -0.5)).toThrow(
+      RangeError,
+    );
+  });
+
+  it('rejects invalid player and opponent values before updating the rating', () => {
+    expect(() => updateGlicko2({ ...GLICKO2_DEFAULT, rating: Number.NaN }, [])).toThrow(RangeError);
+    const opponent = { ...GLICKO2_DEFAULT, rd: -10 };
+    expect(() => updateGlicko2(GLICKO2_DEFAULT, [{ opponent, score: 0.5 }])).toThrow(RangeError);
+  });
+
   it('matches the worked example in Glickman (2013)', () => {
     const updated = updateGlicko2({ rating: 1500, rd: 200, volatility: 0.06 }, [
       { opponent: { rating: 1400, rd: 30, volatility: 0.06 }, score: 1 },
