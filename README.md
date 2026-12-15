@@ -4,15 +4,20 @@
 
 Patriki is an Apache-2.0 social gaming platform in Persian and English. Offline games work without an account. Internet multiplayer requires a running Patriki server; LAN play does not; there is **no hosted public service**.
 
+[Download the latest release](https://github.com/Abolfazlrwm/patriki/releases/latest) · [Compare releases](https://github.com/Abolfazlrwm/patriki/releases)
+
 > **0.7.0 — Play Pavilion:** [Installation and release notes](docs/releases/RELEASE_NOTES_0.7.0.md) · [Build evidence and limitations](docs/releases/PATRIKI_0.7.0_FINAL_RELEASE_REPORT.md) · [GitHub downloads](https://github.com/Abolfazlrwm/patriki/releases/tag/v0.7.0).
 >
 > The 30 games now share a new visual identity, original music, motion controls and Nari stickers. [Local Network](docs/LAN.md) adds 24 host-authoritative games without a public server. Testing on a physical Windows and Android hotspot is **not verified**. Desktop packages lack trusted publisher signatures. Android is an **unsigned build for inspection**, not an installable app or a store release.
 >
 > **Published 0.5.0 pre-release:** [Chat, online platform and Android test build](docs/releases/RELEASE_NOTES_0.5.0.md) · [Self-host](docs/deployment/PRODUCTION_DEPLOYMENT.md).
 
-## Previous Windows pre-release (0.3.1)
+<details>
+<summary>Previous Windows pre-release (0.3.1)</summary>
 
 The Windows installer includes all 30 games: against the computer (four levels), with other players on the same device, or alone for the puzzles, solitaires and arcade games. It works in Persian or English with no account or internet connection. Online play, accounts, LAN rooms and updates are not enabled in the desktop build. 0.3.1 adds no features: it hardens installation, upgrades from 0.3.0, release automation and data safety. See the [release notes](docs/releases/RELEASE_NOTES_0.3.1.md) (installation, upgrade and uninstall steps), the [code-signing status](docs/releases/CODE_SIGNING_SETUP.md) and the [final release report](docs/releases/PATRIKI_0.3.1_FINAL_RELEASE_REPORT.md). Hosting requirements for online play: [docs/deployment/PRODUCTION_HOSTING.md](docs/deployment/PRODUCTION_HOSTING.md).
+
+</details>
 
 ## What works today
 
