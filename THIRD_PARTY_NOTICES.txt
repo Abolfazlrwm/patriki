@@ -1700,7 +1700,7 @@ MIT License
     SOFTWARE
 
 ================================================================================
-@types/node 24.19.4
+@types/node 24.19.5
 License: MIT
 Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node
 
