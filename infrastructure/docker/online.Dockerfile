@@ -1,4 +1,4 @@
-FROM node:24.16.0-bookworm-slim AS base
+FROM node:26.15.0-bookworm-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl && rm -rf /var/lib/apt/lists/*
 
 FROM base AS build
