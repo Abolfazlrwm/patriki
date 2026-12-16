@@ -61,7 +61,7 @@
   },
   "devDependencies": {
     "@patriki/config": "workspace:*",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
