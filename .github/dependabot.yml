@@ -17,6 +17,12 @@ updates:
       capacitor:
         patterns: ['@capacitor/*']
     ignore:
+      # ADR-0008: runtime declarations follow Node 24. Coordinate major changes
+      # with the runtime matrix and the TypeScript ESLint peer range respectively.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
       # Prisma is pinned to 7.10.1 by an approved decision; majors need explicit approval.
       - dependency-name: prisma
         update-types: ['version-update:semver-major']
