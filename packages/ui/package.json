@@ -23,7 +23,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@fontsource-variable/vazirmatn": "5.3.0"
+    "@fontsource-variable/vazirmatn": "5.3.1"
   },
   "devDependencies": {
     "@patriki/config": "workspace:*",
