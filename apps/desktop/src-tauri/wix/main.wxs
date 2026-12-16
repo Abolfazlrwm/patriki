@@ -1,6 +1,6 @@
 <!--
-  patriki MSI template. Derived from tauri-apps/tauri tauri-cli-v2.13.0
-  crates/tauri-bundler/src/bundle/windows/msi/main.wxs (upstream sha256 8010caf841880a79bdc0734c7e788e00df6e07e277ac5da3b02575230ea8636d).
+  patriki MSI template. Derived from tauri-apps/tauri tauri-cli-v2.13.1
+  crates/tauri-bundler/src/bundle/windows/msi/main.wxs (upstream sha256 e62928468aea8f1282d228d6c3075bab3334f7c95b25d6ad680d278793d54467).
   Single change: the INSTALLDIR registry search for the NSIS installer's location was removed
   (see the "patriki:" comment and docs/releases/PATRIKI_0.3.1_FINAL_RELEASE_REPORT.md, K-1).
   When @tauri-apps/cli is upgraded, re-copy the upstream template of that version, re-apply the
@@ -78,12 +78,17 @@
         <Property Id="ARPURLUPDATEINFO" Value="{{homepage}}"/>
         {{/if}}
 
-        <!-- patriki: only the MSI's own "InstallDir" value is reused, so MSI upgrades keep their
-             folder. Upstream also reads the key's default value, which only the NSIS installer
-             writes (and a normal NSIS uninstall leaves behind); that made a per-machine MSI install
-             into a per-user NSIS folder or into the folder of a side-by-side NSIS installation. -->
+        <!-- patriki: leave out the unnamed NSIS value (K-1). WiX uses the last successful
+             match. Check the legacy per-user MSI path first, then both machine-wide views,
+             preserving the upstream precedence for an existing per-machine installation. -->
         <Property Id="INSTALLDIR">
           <RegistrySearch Id="PrevInstallDirWithName" Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="InstallDir" Type="raw" />
+
+          <!-- Search for "InstallDir" under the 32-bit view of HKLM (this is where x86 msi installers store the path) -->
+          <RegistrySearch Id="PrevInstallDirPerMachine32" Root="HKLM" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="InstallDir" Type="raw" Win64="no" />
+
+          <!-- Search for "InstallDir" under HKLM in this installer's own view which takes priority if found (this is how the msi installer stores the path) -->
+          <RegistrySearch Id="PrevInstallDirPerMachine" Root="HKLM" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="InstallDir" Type="raw" />
         </Property>
 
         <!-- launch app checkbox -->
@@ -122,25 +127,31 @@
         <UIRef Id="WixUI_InstallDir" />
 
         <Directory Id="TARGETDIR" Name="SourceDir">
-            <Directory Id="DesktopFolder" Name="Desktop">
+            <Directory Id="DesktopFolder" Name="Desktop"/>
+            <Directory Id="ProgramMenuFolder"/>
+            <!-- These two resolve to DesktopFolder and ProgramMenuFolder at install time through the
+                 SetDirectory elements below. ICE38, ICE43 and ICE57 treat those standard folders as per-user
+                 and reject per-machine key paths in them, although they are the common folders in this package. -->
+            <Directory Id="PerMachineDesktopFolder" Name="Desktop">
                 <Component Id="ApplicationShortcutDesktop" Guid="*">
                     <Condition>NOT WIX_UPGRADE_DETECTED OR DESKTOPSHORTCUTEXISTS</Condition>
                     <Shortcut Id="ApplicationDesktopShortcut" Name="{{product_name}}" Description="Runs {{product_name}}" Target="[!Path]" WorkingDirectory="INSTALLDIR" />
-                    <RemoveFolder Id="DesktopFolder" On="uninstall" />
-                    <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="Desktop Shortcut" Type="integer" Value="1" KeyPath="yes" />
+                    <RegistryValue Root="HKMU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="Desktop Shortcut" Type="integer" Value="1" KeyPath="yes" />
                 </Component>
             </Directory>
             <Directory Id="$(var.PlatformProgramFilesFolder)" Name="PFiles">
                 <Directory Id="INSTALLDIR" Name="{{product_name}}"/>
             </Directory>
-            <Directory Id="ProgramMenuFolder">
+            <Directory Id="PerMachineProgramMenuFolder" Name="Programs">
                 <Directory Id="ApplicationProgramsFolder" Name="{{product_name}}"/>
             </Directory>
         </Directory>
+        <SetDirectory Id="PerMachineDesktopFolder" Value="[DesktopFolder]" Sequence="both"/>
+        <SetDirectory Id="PerMachineProgramMenuFolder" Value="[ProgramMenuFolder]" Sequence="both"/>
 
         <DirectoryRef Id="INSTALLDIR">
             <Component Id="RegistryEntries" Guid="*">
-                <RegistryKey Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}">
+                <RegistryKey Root="HKMU" Key="Software\\{{manufacturer}}\\{{product_name}}">
                     <RegistryValue Name="InstallDir" Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
                 </RegistryKey>
                 <!-- Change the Root to HKCU for perUser installations -->
@@ -197,7 +208,7 @@
 				<RemoveFolder Id="INSTALLDIR"
 							  On="uninstall" />
 
-				<RegistryValue Root="HKCU"
+				<RegistryValue Root="HKMU"
 							   Key="Software\\{{manufacturer}}\\{{product_name}}"
 							   Name="Uninstaller Shortcut"
 							   Type="integer"
@@ -217,7 +228,7 @@
                     <ShortcutProperty Key="System.AppUserModel.ID" Value="{{bundle_id}}"/>
                 </Shortcut>
                 <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall"/>
-                <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="Start Menu Shortcut" Type="integer" Value="1" KeyPath="yes"/>
+                <RegistryValue Root="HKMU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="Start Menu Shortcut" Type="integer" Value="1" KeyPath="yes"/>
            </Component>
         </DirectoryRef>
 
