@@ -2820,7 +2820,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-helmet 8.3.0
+helmet 9.0.0
 License: MIT
 Homepage: https://helmet.js.org/
 
