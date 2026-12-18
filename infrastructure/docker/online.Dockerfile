@@ -1,4 +1,4 @@
-FROM node:24.16.0-bookworm-slim AS base
+FROM node:26.15.0-bookworm-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl && rm -rf /var/lib/apt/lists/*
 
 FROM base AS build
@@ -27,6 +27,6 @@ USER node
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3317
 ENTRYPOINT ["node", "online-entry.mjs", "server"]
 
-FROM nginxinc/nginx-unprivileged:1.28-alpine AS site
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS site
 COPY --from=build /workspace/apps/web/dist /usr/share/nginx/html
 COPY infrastructure/docker/site.conf /etc/nginx/conf.d/default.conf
