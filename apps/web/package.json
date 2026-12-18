@@ -50,7 +50,7 @@
     "@patriki/platform": "workspace:*",
     "@patriki/protocol": "workspace:*",
     "@patriki/ui": "workspace:*",
-    "i18next": "27.2.11",
+    "i18next": "27.2.12",
     "jsqr": "1.4.0",
     "qrcode-generator": "2.0.4",
     "react": "catalog:",
@@ -61,7 +61,7 @@
   },
   "devDependencies": {
     "@patriki/config": "workspace:*",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
@@ -69,7 +69,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "tailwindcss": "4.3.5",
     "typescript": "catalog:",
-    "vite": "8.4.1",
+    "vite": "8.4.3",
     "vitest": "catalog:"
   }
 }
