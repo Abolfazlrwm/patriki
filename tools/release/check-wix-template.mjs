@@ -31,7 +31,9 @@ const searches = [...installDir.matchAll(/<RegistrySearch\b[^>]*>/g)].map((match
 if (searches.some((search) => !/\bName="InstallDir"/.test(search)))
   problems.push('INSTALLDIR must not read the NSIS location (a RegistrySearch without Name="InstallDir")');
 if (!searches.some((search) => /Id="PrevInstallDirWithName"/.test(search) && /Root="HKCU"/.test(search)))
-  problems.push('INSTALLDIR must keep the MSI InstallDir search used by MSI upgrades');
+  problems.push('INSTALLDIR must keep the HKCU InstallDir search used by MSI upgrades from 0.7.0 and older');
+if (!/Root="HKLM"/.test(searches.at(-1) ?? ''))
+  problems.push('INSTALLDIR must end with the HKLM InstallDir search, where the MSI records its folder');
 if (!/<RegistryValue Name="InstallDir" Type="string" Value="\[INSTALLDIR\]"/.test(template))
   problems.push('the MSI must keep recording its InstallDir value');
 for (const required of ['UpgradeCode="{{upgrade_code}}"', '<MajorUpgrade', 'InstallScope="perMachine"'])

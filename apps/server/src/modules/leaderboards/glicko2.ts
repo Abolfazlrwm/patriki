@@ -25,6 +25,15 @@ const CONVERGENCE = 0.000001;
 const g = (phi: number) => 1 / Math.sqrt(1 + (3 * phi * phi) / (Math.PI * Math.PI));
 const expected = (mu: number, muJ: number, phiJ: number) => 1 / (1 + Math.exp(-g(phiJ) * (mu - muJ)));
 
+function validateRating(player: Glicko2Rating): void {
+  if (!Number.isFinite(player.rating) || !Number.isFinite(player.rd) || player.rd < 0) {
+    throw new RangeError('Glicko-2 requires a finite rating and a finite, non-negative deviation');
+  }
+  if (!Number.isFinite(player.volatility) || player.volatility <= 0) {
+    throw new RangeError('Glicko-2 volatility must be finite and positive');
+  }
+}
+
 /**
  * The player's rating after one rating period. With no games, only the deviation grows.
  * `tau` constrains volatility changes; Glickman suggests 0.3 to 1.2.
@@ -34,6 +43,10 @@ export function updateGlicko2(
   games: readonly Glicko2Game[],
   tau = 0.5,
 ): Glicko2Rating {
+  if (!Number.isFinite(tau) || tau <= 0) {
+    throw new RangeError('Glicko-2 tau must be finite and positive');
+  }
+  validateRating(player);
   const mu = (player.rating - 1500) / SCALE;
   const phi = player.rd / SCALE;
   const sigma = player.volatility;
@@ -44,6 +57,7 @@ export function updateGlicko2(
   let inverseV = 0;
   let deltaSum = 0;
   for (const game of games) {
+    validateRating(game.opponent);
     const muJ = (game.opponent.rating - 1500) / SCALE;
     const phiJ = game.opponent.rd / SCALE;
     const e = expected(mu, muJ, phiJ);
@@ -67,7 +81,11 @@ export function updateGlicko2(
     B = Math.log(delta * delta - phi * phi - v);
   } else {
     let k = 1;
-    while (f(a - k * tau) < 0) k += 1;
+    // Stop if floating-point precision prevents a usable lower bracket.
+    while (f(a - k * tau) < 0) {
+      if (k >= 100) throw new RangeError('Cannot bracket a Glicko-2 volatility update');
+      k += 1;
+    }
     B = a - k * tau;
   }
   let fA = f(A);

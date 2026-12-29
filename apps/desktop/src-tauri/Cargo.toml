@@ -5,7 +5,7 @@ description = "patriki desktop shell: the apps/web build in the system WebView"
 authors = ["patriki contributors"]
 license = "Apache-2.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.88"
 publish = false
 
 [lib]
@@ -26,7 +26,7 @@ serde_json = "1"
 account-lab = ["dep:reqwest", "dep:windows-sys"]
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "=0.61.2", features = ["Win32_Security_Credentials"], optional = true }
+windows-sys = { version = "=0.101.0", features = ["Win32_Security_Credentials"], optional = true }
 reqwest = { version = "=0.13.5", default-features = false, features = ["json"], optional = true }
 
 [profile.release]
