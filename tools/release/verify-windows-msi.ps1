@@ -4,7 +4,8 @@
 # Results go to .cache\msi-test.log (msiexec logs to .cache\msi-*.log). Refuses to run when any
 # patriki installation is registered or C:\Program Files\patriki exists.
 # The NSIS installer records its folder in HKCU\Software\patriki contributors\patriki (default
-# value; a normal NSIS uninstall leaves it behind) and the MSI records its own InstallDir there.
+# value; a normal NSIS uninstall leaves it behind). The MSI records its own InstallDir in the same
+# key under HKLM, and up to 0.7.0 under HKCU.
 # The script exports that key, removes it for the tests, restores it exactly at the end, and
 # checks (K-1 regression) that the MSI ignores a stale or side-by-side NSIS location.
 # Start it minimized: a click into the console starts QuickEdit selection, which pauses the script.
@@ -91,6 +92,10 @@ function Assert-Removed([string]$label) {
   Check (-not ((Test-Path -LiteralPath $commonShortcut) -or (Test-Path -LiteralPath $desktopShortcut) -or (Test-Path -LiteralPath $uninstallShortcut))) "${label}: Start Menu and desktop shortcuts removed"
   if ($userDataBefore) { Check (Test-Path -LiteralPath $userData) "${label}: user app data kept" }
 }
+function Assert-RecordedFolder([string]$folder, [string]$label) {
+  $value = (Get-ItemProperty 'HKLM:\Software\patriki contributors\patriki' -ErrorAction SilentlyContinue).InstallDir
+  Check ($value -and $value.TrimEnd('\') -eq $folder) "${label}: folder recorded for the machine ($value)"
+}
 function Launch-Check([string]$label) {
   $exe = Join-Path $installDir 'patriki-desktop.exe'
   $env:WEBVIEW2_USER_DATA_FOLDER = "$Root\.cache\msi-profile"
@@ -112,12 +117,23 @@ function Launch-Check([string]$label) {
 }
 try {
   # 1. Fresh install, launch, uninstall
-  if ((Msi "/i `"$new`"" 'fresh-install') -eq 0) { Assert-Installed $version "fresh $version"; Launch-Check "fresh $version" } else { $failures++ }
+  if ((Msi "/i `"$new`"" 'fresh-install') -eq 0) { Assert-Installed $version "fresh $version"; Assert-RecordedFolder $installDir "fresh $version"; Launch-Check "fresh $version" } else { $failures++ }
   if ((Msi "/x `"$new`"" 'fresh-uninstall') -eq 0) { Assert-Removed "uninstall $version" } else { $failures++ }
   # 2. Upgrade from the previous release's MSI, then uninstall
   if ((Msi "/i `"$old`"" 'old-install') -eq 0) { Assert-Installed $OldVersion "install $OldVersion" } else { $failures++ }
-  if ((Msi "/i `"$new`"" 'upgrade') -eq 0) { Assert-Installed $version "upgrade $OldVersion -> $version"; Launch-Check "upgraded $version" } else { $failures++ }
+  if ((Msi "/i `"$new`"" 'upgrade') -eq 0) { Assert-Installed $version "upgrade $OldVersion -> $version"; Assert-RecordedFolder $installDir "upgrade $OldVersion -> $version"; Launch-Check "upgraded $version" } else { $failures++ }
   if ((Msi "/x `"$new`"" 'upgrade-uninstall') -eq 0) { Assert-Removed 'uninstall after upgrade' } else { $failures++ }
+  #    An upgrade also keeps a folder that was chosen at the first installation.
+  $chosenDir = "$env:ProgramFiles\patriki chosen folder"
+  if ((Msi "/i `"$old`" INSTALLDIR=`"$chosenDir`"" 'old-install-chosen-folder') -eq 0 -and (Msi "/i `"$new`"" 'upgrade-chosen-folder') -eq 0) {
+    Check (Test-Path -LiteralPath (Join-Path $chosenDir 'patriki-desktop.exe')) "upgrade $OldVersion -> ${version}: stays in the chosen folder"
+    Check (-not (Test-Path -LiteralPath (Join-Path $installDir 'patriki-desktop.exe'))) 'upgrade in a chosen folder: nothing in the default folder'
+    Assert-RecordedFolder $chosenDir 'upgrade in a chosen folder'
+    if ((Msi "/x `"$new`"" 'chosen-folder-uninstall') -eq 0) {
+      Assert-Removed 'uninstall from a chosen folder'
+      Check (-not (Test-Path -LiteralPath (Join-Path $chosenDir 'patriki-desktop.exe'))) 'uninstall from a chosen folder: executable removed'
+    } else { $failures++ }
+  } else { $failures++ }
   # 3. NSIS first, then the MSI (the order that exposed K-1): two separate installations in
   #    separate folders; the MSI must not take the NSIS folder.
   $nsisDir = "$Root\.cache\msi-nsis-coexist"
