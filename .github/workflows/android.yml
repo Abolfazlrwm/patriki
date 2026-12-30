@@ -11,6 +11,8 @@ on:
       - packages/**
       - games/**
       - tools/release/verify-android.py
+      - tools/release/android_signing.py
+      - tools/release/test_android_release.py
       - .github/workflows/android.yml
   workflow_dispatch:
   workflow_call:
@@ -41,6 +43,8 @@ jobs:
           cache-dependency-path: |
             apps/mobile/android/**/*.gradle
             apps/mobile/android/**/gradle-wrapper.properties
+      - name: Test release identity, least permissions, asset and native library checks without any signing key
+        run: python3 -B tools/release/test_android_release.py -v
       - name: Prepare the pinned NDK and Rust targets for the LAN transport
         run: |
           set -euo pipefail
@@ -69,7 +73,7 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             unzip -Z1 "$apk" | grep -Fx "lib/$abi/libpatriki_lan.so" >/dev/null
           done
-      - name: Inspect release manifest, minification, QR assets, native ABIs and unsigned status
+      - name: Internal validation only — release mode, identity, QR, native ABIs, 16 KB pages and unsigned status
         shell: bash
         run: |
           set -euo pipefail
@@ -77,13 +81,14 @@ jobs:
           tools=$(find "$sdk/build-tools" -type f -name aapt | sort -V | tail -1)
           test -x "$tools"
           apk=apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
-          python3 tools/release/verify-android.py "$apk" "${tools%/*}"
+          python3 -B tools/release/verify-android.py "$apk" "${tools%/*}"
           version=$(node -p "require('./package.json').version")
           name="patriki_${version}_android_release_unsigned.apk"
           out="$RUNNER_TEMP/patriki-android-release"
           mkdir "$out"
           cp "$apk" "$out/$name"
           cmp "$apk" "$out/$name"
+          echo 'Unsigned internal validation only; NOT an installable APK.' >> "$GITHUB_STEP_SUMMARY"
           cd "$out"
           sha256sum "$name" > SHA256SUMS.txt
           sha256sum --check --strict SHA256SUMS.txt

@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- The pinned Capacitor chooser resolves this external intent before launching it.
+         Package visibility is not a CAMERA or storage permission. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:fullBackupContent="false"
@@ -36,7 +44,7 @@
         </provider>
     </application>
 
-    <!-- The local-network runtime permission is requested only when entering LAN on API 37+.
+    <!-- The local-network runtime permission is requested only on an explicit interface check on API 37+.
          Multicast reception is scoped to room publication or an explicit discovery request. -->
 
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />

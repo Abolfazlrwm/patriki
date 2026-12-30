@@ -1,5 +1,7 @@
 # Testing guide
 
+> For the [0.7.1 qualification](releases/PATRIKI_0.7.1_FINAL_QUALIFICATION_REPORT.md), the Windows job also checks both pinned 0.7.0 installers with standard-user preferences. The [signing policy tests](../tools/release/test_android_release.py) do not produce signatures. The [Android bridge browser test](../apps/web/e2e/android-lan.spec.ts) is a simulation, not a hardware check.
+>
 > For 0.7.0 see the [automated gates and release procedure](releases/RELEASE_WORKFLOW_0.7.0.md), [LAN device matrix](LAN.md) and [release report](releases/PATRIKI_0.7.0_FINAL_RELEASE_REPORT.md). The Windows runner tests NSIS and MSI upgrades from both 0.3.1 and 0.5.0. Never use those CI installers over a real user installation for testing.
 >
 > For current account, room, queue, database and socket behavior, see the [0.4.0 online contract](ONLINE_PLATFORM.md) and [qualification report](releases/PATRIKI_0.4.0_FINAL_RELEASE_REPORT.md). The earlier phase descriptions below are historical.

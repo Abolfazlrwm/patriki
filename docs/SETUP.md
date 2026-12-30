@@ -97,6 +97,8 @@ This builds the web app and then the unsigned bundles in `apps/desktop/src-tauri
 
 ## 8. Android (Capacitor 9)
 
+For the unreleased 0.7.1 build see [Android signing and recovery](releases/ANDROID_SIGNING_0.7.1.md), [build results](releases/PATRIKI_0.7.1_ANDROID_BUILD_REPORT.md) and [فارسی](releases/RELEASE_NOTES_0.7.1.fa.md). The normal build and PR job require no private key. Do not install their unsigned output.
+
 Use JDK 21, Android SDK 37 with build tools, the pinned NDK `27.2.12479018`, Rust stable and the frozen workspace installation. The SDK must also have the NDK installed under its versioned directory. `ANDROID_HOME` points to that SDK. Use the Gradle wrapper for the host (`gradlew.bat` on Windows).
 
 ```bash

@@ -387,7 +387,21 @@ async function lab() {
 }
 // Favorites and local statistics exist since 0.3.0; older versions only store settings.
 const oldVersion = process.env.PATRIKI_OLD_VERSION ?? '0.2.0';
+const hasPavilion = oldVersion === '0.7.0';
+const hasAppearance = oldVersion === '0.5.0' || hasPavilion;
 const oldHasProgress = !/^0\.[0-2]\./.test(oldVersion);
+/** Exercise actual settings, not a seed written directly into WebView storage. */
+async function assertPavilion(page) {
+  await expect(page.getByRole('radio', { name: 'Ocean', exact: true })).toBeChecked();
+  await expect(page.getByLabel('Decorative animations', { exact: true })).not.toBeChecked();
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+  await expect(page.getByRole('slider', { name: 'Master volume' })).toHaveValue('1');
+  await expect(page.getByLabel('Mute all audio', { exact: true })).toBeChecked();
+  await expect(page.getByLabel('Background music', { exact: true })).toBeChecked();
+  await expect(page.getByLabel('Sound effects', { exact: true })).not.toBeChecked();
+  await expect(page.getByLabel('Mute music for this game', { exact: true })).toBeChecked();
+}
+
 /**
  * Old version: store a favorite and a finished game (0.3.0 and later), choose Persian (a stored
  * setting) and confirm the old version number.
@@ -397,10 +411,23 @@ async function upgradeBefore() {
   if (oldHasProgress) {
     if ((await page.locator('html').getAttribute('lang')) !== 'en')
       await page.getByRole('button', { name: 'English' }).click();
-    if (oldVersion === '0.5.0') {
+    if (hasAppearance) {
       await goto(page, '/settings');
       await page.getByRole('radio', { name: 'Dark', exact: true }).click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      if (hasPavilion) {
+        await page.getByLabel('Mute all audio', { exact: true }).check();
+        await page.getByLabel('Background music', { exact: true }).check();
+        await page.getByLabel('Sound effects', { exact: true }).uncheck();
+        await page.getByLabel('Mute music for this game', { exact: true }).check();
+        await page.getByLabel('Decorative animations', { exact: true }).uncheck();
+        await page.getByRole('radio', { name: 'Ocean', exact: true }).click();
+        const master = page.getByRole('slider', { name: 'Master volume' });
+        await master.press('Home');
+        await master.press('ArrowRight');
+        await assertPavilion(page);
+        check('0.7.0 stored custom table, reduced motion and independent audio choices');
+      }
     }
     await goto(page, '/games');
     await page.getByTestId('favorite-hex').click();
@@ -439,31 +466,39 @@ async function upgradeAfter() {
   }
   await goto(page, '/games');
   await expect(page.locator('[data-testid^="game-card-"]')).toHaveCount(30);
-  if (oldVersion === '0.5.0') {
+  if (hasAppearance) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByRole('button', { name: 'English', exact: true }).click();
     await goto(page, '/settings');
     await expect(page.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked();
-    const mute = page.getByLabel('Mute all audio', { exact: true });
-    await expect(mute).not.toBeChecked();
-    await mute.check();
+    if (hasPavilion) {
+      await assertPavilion(page);
+    } else {
+      const mute = page.getByLabel('Mute all audio', { exact: true });
+      await expect(mute).not.toBeChecked();
+      await mute.check();
+    }
     await page.getByTestId('nav-lan').click();
     await expect(page.getByRole('button', { name: 'Create LAN room', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'فارسی', exact: true }).click();
     await goto(page, '/games');
-    check('0.5.0 dark mode preserved, new LAN entry and audio preferences available');
+    check(`${oldVersion} dark mode preserved, LAN entry and audio preferences available`);
   }
   await page.getByTestId('favorite-go').click();
   await expect(page.getByTestId('favorite-go')).toHaveAttribute('aria-pressed', 'true');
   await stop();
   const again = await launch(true, true);
-  if (oldVersion === '0.5.0') {
+  if (hasAppearance) {
     await expect(again.locator('html')).toHaveAttribute('data-theme', 'dark');
     await again.getByRole('button', { name: 'English', exact: true }).click();
     await goto(again, '/settings');
     await expect(again.getByLabel('Mute all audio', { exact: true })).toBeChecked();
+    if (hasPavilion) {
+      await assertPavilion(again);
+      check('0.7.0 table, motion, volume, effects, mute and per-game music survived upgrade and restart');
+    }
     await again.getByRole('button', { name: 'فارسی', exact: true }).click();
-    check('new mute preference persisted through WebView restart');
+    check('mute preference persisted through WebView restart');
   }
   await goto(again, '/games');
   await expect(again.getByTestId('favorite-go')).toHaveAttribute('aria-pressed', 'true');

@@ -171,7 +171,7 @@ jobs:
       - name: Verify the fresh NSIS install, launch, offline library, reinstall and uninstall
         shell: powershell
         run: ./tools/release/qualify-nsis-standard-user.ps1
-      - name: Qualify installers and profile upgrades from 0.3.1 and 0.5.0
+      - name: Qualify installers and profile upgrades from 0.3.1, 0.5.0 and 0.7.0
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
@@ -253,6 +253,12 @@ jobs:
             mac="patriki_${VERSION}_x86_64.dmg"
           fi
           apk="patriki_${VERSION}_android_release_unsigned.apk"
+          # The 0.7.1 inspection payload must never be copied into a public release.
+          # Keep manual, read-only rehearsal available for gathering qualification data.
+          if [[ "$GITHUB_EVENT_NAME" == push && "$VERSION" == 0.7.1 && "$apk" == *_unsigned.apk ]]; then
+            echo '::error::0.7.1 requires a verified owner-signed Android build and a reviewed delivery workflow.'
+            exit 1
+          fi
           verify_set platform-assets/android "$apk"
           verify_set release-assets "${windows[@]}"
           verify_set platform-assets/linux "${linux[@]}"

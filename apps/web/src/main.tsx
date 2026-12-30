@@ -11,7 +11,11 @@ import { createSettingsStore, loadSettings } from './settings';
 import './styles.css';
 
 async function start(): Promise<void> {
-  const platform = await createPlatform(__APP_VERSION__);
+  // Keep the exact Tauri development origin out of production bundles, including the APK.
+  const platform = await createPlatform(
+    __APP_VERSION__,
+    import.meta.env.DEV ? 'http://127.0.0.1:5317' : undefined,
+  );
   const settings = await loadSettings(platform.storage, navigator.languages);
   const useSettings = createSettingsStore(settings, platform.storage);
   const known = new Set(gameModules.map((game) => game.metadata.id));
