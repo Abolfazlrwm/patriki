@@ -33,7 +33,7 @@
   "dependencies": {
     "@capacitor/app": "9.0.3",
     "@capacitor/browser": "9.0.3",
-    "@capacitor/core": "9.2.0",
+    "@capacitor/core": "9.2.1",
     "@patriki/net": "workspace:*",
     "@tauri-apps/api": "2.13.0"
   },
