@@ -1715,8 +1715,8 @@ importers:
   packages/ui:
     dependencies:
       '@fontsource-variable/vazirmatn':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.1
+        version: 6.0.1
     devDependencies:
       '@patriki/config':
         specifier: workspace:*
@@ -1897,8 +1897,8 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@fontsource-variable/vazirmatn@5.3.1':
-    resolution: {integrity: sha512-xchDk3DMPwF9kN3YiGnj7sVgc6SwHxtsbdYijPyBX9S6O24lw+SNt4EdUZkBABy9RyMPRBPqp5x0CwdUgIbZqg==}
+  '@fontsource-variable/vazirmatn@6.0.1':
+    resolution: {integrity: sha512-yI7AT/UJGlUDlhFdAF5Snr01NUAMDP5ku9+ziht2K4sfS6UyOKVpaEpMoDRbqdrseJkdqph5vvx+DRrL0zKp4g==}
 
   '@formatjs/fast-memoize@3.1.8':
     resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
@@ -4852,7 +4852,7 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@fontsource-variable/vazirmatn@5.3.1': {}
+  '@fontsource-variable/vazirmatn@6.0.1': {}
 
   '@formatjs/fast-memoize@3.1.8': {}
 
