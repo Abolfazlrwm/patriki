@@ -50,14 +50,14 @@
     "@patriki/platform": "workspace:*",
     "@patriki/protocol": "workspace:*",
     "@patriki/ui": "workspace:*",
-    "i18next": "27.2.16",
+    "i18next": "27.2.17",
     "jsqr": "1.4.0",
     "qrcode-generator": "2.0.4",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-i18next": "18.0.4",
+    "react-i18next": "18.0.5",
     "socket.io-client": "4.8.4",
-    "zustand": "5.1.0"
+    "zustand": "5.1.1"
   },
   "devDependencies": {
     "@patriki/config": "workspace:*",
@@ -66,10 +66,10 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     "tailwindcss": "4.3.5",
     "typescript": "catalog:",
-    "vite": "8.4.5",
+    "vite": "8.4.6",
     "vitest": "catalog:"
   }
 }
